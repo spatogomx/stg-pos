@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ReactNode, useEffect } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import { useSesion } from "@/lib/sesion";
 import Logo from "./Logo";
 
 const MENU: { href: string; txt: string; admin?: boolean; gerente?: boolean }[] = [
+  { href: "/dashboard", txt: "Dashboard", admin: true },
   { href: "/", txt: "Inicio" },
   { href: "/venta", txt: "Vender" },
   { href: "/apartados", txt: "Apartados" },
@@ -23,7 +24,12 @@ export default function Marco({ children }: { children: ReactNode }) {
   const { cargando, usuario, ubicacion, turno, salir } = useSesion();
   const path = usePathname();
   const router = useRouter();
-  const publica = path.startsWith("/tester/");   // página del celular para la foto del tester (sin sesión)
+  const publica = path.startsWith("/tester/");
+  const [esCelular, setEsCelular] = useState(false);
+  useEffect(() => {
+    const ver = () => setEsCelular(Math.min(window.innerWidth, window.innerHeight) < 600 && /Mobi|Android|iPhone/i.test(navigator.userAgent));
+    ver(); window.addEventListener("resize", ver); return () => window.removeEventListener("resize", ver);
+  }, []);   // página del celular para la foto del tester (sin sesión)
 
   useEffect(() => {
     if (!cargando && !usuario && path !== "/login" && !publica) router.replace("/login");
@@ -32,6 +38,9 @@ export default function Marco({ children }: { children: ReactNode }) {
   if (path === "/login" || publica) return <>{children}</>;
   if (cargando || !usuario) return <div className="p-10 text-center text-stone-500">Cargando…</div>;
 
+  const enCelular = esCelular;
+  const permitidaEnCelular = ["/mi-stg", "/notificaciones", "/dashboard", "/comisiones"].includes(path);
+
   const esGerente = usuario.rol !== "asesor";
   return (
     <div className="min-h-screen">
@@ -39,7 +48,7 @@ export default function Marco({ children }: { children: ReactNode }) {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3">
           <Link href="/"><Logo claro /></Link>
           <nav className="flex flex-wrap gap-1 text-sm">
-            {MENU.filter((m) => (!m.admin || usuario.rol === "admin") && (!m.gerente || esGerente)).map((m) => (
+            {MENU.filter((m) => (!m.admin || usuario.rol === "admin") && (!m.gerente || esGerente) && (!enCelular || ["/mi-stg", "/notificaciones", "/dashboard", "/comisiones"].includes(m.href))).map((m) => (
               <Link key={m.href} href={m.href}
                 className={`rounded-full px-3.5 py-1.5 transition ${path === m.href ? "bg-oro text-carbon font-medium" : "text-stone-300 hover:text-oro-claro"}`}>
                 {m.txt}
@@ -56,7 +65,19 @@ export default function Marco({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-7xl p-5">{children}</main>
+      <main className="mx-auto max-w-7xl p-5">
+        {enCelular && !permitidaEnCelular ? (
+          <div className="mx-auto max-w-sm rounded-2xl border border-linea bg-white p-6 text-center">
+            <div className="font-serif text-2xl">La caja se usa en laptop o tablet</div>
+            <p className="mt-2 text-sm text-stone-600">En el celular tienes Mi STG{usuario.rol === "admin" ? ", el Dashboard" : ""} y tus notificaciones.</p>
+            <div className="mt-4 flex flex-col gap-2">
+              <Link href="/mi-stg" className="rounded-xl bg-carbon py-3 text-oro-claro">Mi STG</Link>
+              {usuario.rol === "admin" && <Link href="/dashboard" className="rounded-xl border border-linea py-3">Dashboard</Link>}
+              <Link href="/notificaciones" className="rounded-xl border border-linea py-3">Notificaciones</Link>
+            </div>
+          </div>
+        ) : children}
+      </main>
     </div>
   );
 }

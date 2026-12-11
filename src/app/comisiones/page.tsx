@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { $, hoyMX } from "@/lib/fmt";
-import { Tarjeta, inputCls, Aviso } from "@/components/ui";
+import { Tarjeta, inputBase, Aviso } from "@/components/ui";
 import { useSesion } from "@/lib/sesion";
 
 type Row = { usuario_id: string; nombre: string; nivel: string; esquema: string; sucursal: string; periodo: string; venta_con_iva: number; porcentaje: number; base_comision: number; comision: number };
@@ -62,8 +62,8 @@ export default function Comisiones() {
     <div className="space-y-4">
       <Tarjeta titulo="Comisiones" accion={
         <div className="flex items-center gap-2 text-sm">
-          <input type="date" className={inputCls + " w-40"} value={desde} onChange={(e) => setDesde(e.target.value)} /> a
-          <input type="date" className={inputCls + " w-40"} value={hasta} onChange={(e) => setHasta(e.target.value)} />
+          <input type="date" className={inputBase + " w-40"} value={desde} onChange={(e) => setDesde(e.target.value)} /> a
+          <input type="date" className={inputBase + " w-40"} value={hasta} onChange={(e) => setHasta(e.target.value)} />
         </div>}>
         <p className="mb-3 text-sm text-stone-500">Sobre lo cobrado en el periodo (ventas y abonos de apartados), según el % de cada asesor. <b>Islas:</b> sobre el total con IVA. <b>Tiendas:</b> sobre venta ÷1.16 (Brandon y LeoM ÷1.08). Fijos de tienda y especiales van por semana (lunes a domingo): usa semanas completas.</p>
         <table className="w-full text-sm">

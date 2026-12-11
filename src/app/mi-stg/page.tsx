@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { emailDe } from "@/lib/supabase";
 import { $, fecha, hoyMX } from "@/lib/fmt";
-import { Btn, Campo, Tarjeta, Aviso, inputCls } from "@/components/ui";
+import { Btn, Campo, Tarjeta, Aviso, inputCls, inputBase } from "@/components/ui";
 
 // Cliente aparte: la sesión de "Mi STG" vive solo en memoria y no toca la sesión de la caja
 const nuevoCliente = () => createClient(
@@ -121,8 +121,8 @@ function Panel({ sb, yo, salir }: { sb: SupabaseClient; yo: Yo; salir: () => voi
           <p className="text-sm text-stone-500">Nivel {yo.nivel} · {ESQ[yo.esquema] || yo.esquema}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <input type="date" className={inputCls + " w-40"} value={desde} onChange={(e) => setDesde(e.target.value)} /> a
-          <input type="date" className={inputCls + " w-40"} value={hasta} onChange={(e) => setHasta(e.target.value)} />
+          <input type="date" className={inputBase + " w-40"} value={desde} onChange={(e) => setDesde(e.target.value)} /> a
+          <input type="date" className={inputBase + " w-40"} value={hasta} onChange={(e) => setHasta(e.target.value)} />
           <Btn tipo="secundario" onClick={() => { setDesde(lunes(hoy)); setHasta(hoy); }}>Esta semana</Btn>
           <Btn onClick={salir}>Cerrar Mi STG</Btn>
         </div>
@@ -178,7 +178,7 @@ function Panel({ sb, yo, salir }: { sb: SupabaseClient; yo: Yo; salir: () => voi
       )}
 
       {tab === "clientes" && (
-        <Tarjeta titulo="Mis clientes" accion={<input className={inputCls + " w-56"} placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />}>
+        <Tarjeta titulo="Mis clientes" accion={<input className={inputBase + " w-56"} placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />}>
           <table className="w-full text-sm">
             <thead><tr className="text-left text-stone-500"><th>Cliente</th><th>Teléfono</th><th className="text-right">Compras</th><th className="text-right">Comprado (mi parte)</th><th>Última compra</th><th className="text-right">Saldo apartados</th></tr></thead>
             <tbody>{vistaCli.map((c) => {

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useSesion } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
 import { $, fecha, hoyMX } from "@/lib/fmt";
-import { Tarjeta, Aviso, inputCls } from "@/components/ui";
+import { Tarjeta, Aviso, inputBase } from "@/components/ui";
 import DetalleVenta, { VentaRow } from "@/components/DetalleVenta";
 
 export default function Recibos() {
@@ -24,7 +24,7 @@ export default function Recibos() {
   if (!ubicacion) return <Aviso tipo="info">Primero elige la sucursal en Inicio.</Aviso>;
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <Tarjeta titulo={`Recibos · ${ubicacion.nombre}`} accion={<input type="date" className={inputCls + " w-44"} value={dia} onChange={(e) => setDia(e.target.value)} />}>
+      <Tarjeta titulo={`Recibos · ${ubicacion.nombre}`} accion={<input type="date" className={inputBase + " w-44"} value={dia} onChange={(e) => setDia(e.target.value)} />}>
         <ul className="divide-y">
           {lista.map((v) => (
             <li key={v.id}><button onClick={() => setSel(v)} className={`w-full px-2 py-2 text-left hover:bg-stone-50 ${sel?.id === v.id ? "bg-crema" : ""}`}>

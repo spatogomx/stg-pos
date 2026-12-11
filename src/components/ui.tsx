@@ -21,7 +21,8 @@ export const Campo = ({ label, children }: { label: string; children: ReactNode 
   </label>
 );
 
-export const inputCls = "w-full rounded-xl border border-linea bg-white px-3 py-2.5";
+export const inputBase = "rounded-xl border border-linea bg-white px-3 py-2.5";
+export const inputCls = "w-full " + inputBase;
 
 export const Tarjeta = ({ titulo, children, accion }: { titulo?: string; children: ReactNode; accion?: ReactNode }) => (
   <section className="rounded-2xl border border-linea bg-white p-5 shadow-[0_1px_2px_rgba(28,26,23,0.04),0_8px_24px_-12px_rgba(28,26,23,0.08)]">

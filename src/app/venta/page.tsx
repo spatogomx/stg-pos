@@ -8,7 +8,7 @@ import { Btn, Tarjeta, Aviso, inputCls } from "@/components/ui";
 import BuscarCliente, { Cliente } from "@/components/BuscarCliente";
 import { avisar } from "@/lib/avisar";
 
-type Producto = { id: number; sku: string; nombre: string; proveedor: string | null; precio_minimo: number; precio_lista: number; existencia: number; imagen_url: string | null };
+type Producto = { id: number; sku: string; nombre: string; proveedor: string | null; precio_minimo: number; precio_lista: number; existencia: number; imagen_url: string | null; es_paquete: boolean };
 type Linea = { p: Producto; cantidad: number; precio: string };
 type Asesor = { id: string; nombre: string };
 type Pago = { metodo: string; monto: string; ultimos4: string };
@@ -32,12 +32,23 @@ export default function Venta() {
   useEffect(() => {
     if (!ubicacion) return;
     (async () => {
-      const { data: ps } = await supabase.from("productos").select("id,sku,nombre,proveedor,precio_minimo,precio_lista,imagen_url").eq("activo", true).order("nombre");
+      const { data: ps } = await supabase.from("productos").select("id,sku,nombre,proveedor,precio_minimo,precio_lista,imagen_url,es_paquete").eq("activo", true).order("nombre");
       const { data: inv } = await supabase.from("inventario").select("producto_id,cantidad").eq("ubicacion_id", ubicacion.id);
-      // Solo la mercancía asignada a esta sucursal
+      // Solo la mercancía asignada a esta sucursal; los paquetes aparecen si la sucursal tiene todos sus productos
       const ex = new Map((inv || []).map((i) => [i.producto_id, i.cantidad]));
-      setProductos((ps || []).filter((p) => ex.has(p.id))
-        .map((p) => ({ ...p, precio_minimo: Number(p.precio_minimo), precio_lista: Number(p.precio_lista), existencia: ex.get(p.id) ?? 0 })));
+      const { data: comps } = await supabase.from("paquete_componentes").select("paquete_id,producto_id,cantidad");
+      const porPaquete = new Map<number, { producto_id: number; cantidad: number }[]>();
+      (comps || []).forEach((c) => porPaquete.set(c.paquete_id, [...(porPaquete.get(c.paquete_id) || []), c]));
+      const existencia = (p: { id: number; es_paquete: boolean }) => {
+        if (!p.es_paquete) return ex.get(p.id) ?? 0;
+        const cs = porPaquete.get(p.id) || [];
+        return cs.length ? Math.min(...cs.map((c) => Math.floor((ex.get(c.producto_id) ?? 0) / c.cantidad))) : 0;
+      };
+      const visible = (p: { id: number; es_paquete: boolean }) => p.es_paquete
+        ? (porPaquete.get(p.id) || []).length > 0 && (porPaquete.get(p.id) || []).every((c) => ex.has(c.producto_id))
+        : ex.has(p.id);
+      setProductos((ps || []).filter(visible)
+        .map((p) => ({ ...p, precio_minimo: Number(p.precio_minimo), precio_lista: Number(p.precio_lista), existencia: existencia(p) })));
       const { data: us } = await supabase.from("usuarios").select("id,nombre").eq("activo", true).order("nombre");
       setAsesores((us as Asesor[]) || []);
       const { data: cfg } = await supabase.from("config").select("valor").eq("clave", "anticipo_minimo_pct").single();
@@ -130,7 +141,7 @@ export default function Venta() {
               <button key={p.id} onClick={() => agregar(p)}
                 className="group flex flex-col justify-between rounded-xl border border-linea bg-marfil p-3 text-left transition hover:border-oro hover:bg-white">
                 {p.imagen_url && <img src={p.imagen_url} alt="" className="mb-2 aspect-square w-full rounded-lg bg-white object-contain" />}
-                <span className="text-sm font-medium leading-snug text-carbon">{p.nombre}</span>
+                <span className="text-sm font-medium leading-snug text-carbon">{p.es_paquete && <span className="mr-1 rounded bg-oro/20 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-oro-oscuro">Paquete</span>}{p.nombre}</span>
                 <span className="mt-2 flex items-end justify-between">
                   <span className="font-serif text-lg font-semibold text-oro-oscuro">{$(p.precio_lista)}</span>
                   <span className={`text-xs ${p.existencia > 0 ? "text-stone-500" : "text-[#7a2e22]"}`}>{p.existencia} pz</span>

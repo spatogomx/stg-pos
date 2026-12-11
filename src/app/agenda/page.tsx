@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSesion } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
 import { hoyMX, errorTexto } from "@/lib/fmt";
-import { Btn, Tarjeta, Aviso, inputCls, Campo } from "@/components/ui";
+import { Btn, Tarjeta, Aviso, inputCls, inputBase, Campo } from "@/components/ui";
 import BuscarCliente, { Cliente } from "@/components/BuscarCliente";
 import { avisar } from "@/lib/avisar";
 
@@ -83,13 +83,13 @@ export default function Agenda() {
           <p className="capitalize text-stone-500">{fechaLarga}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <select className={inputCls + " w-48"} value={ubicId ?? ""} onChange={(e) => setUbicId(Number(e.target.value))}>
+          <select className={inputBase + " w-48"} value={ubicId ?? ""} onChange={(e) => setUbicId(Number(e.target.value))}>
             {ubics.map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}
           </select>
           <Btn tipo="secundario" onClick={() => setDia(sumarDias(dia, -1))}>‹</Btn>
           <Btn tipo="secundario" onClick={() => setDia(hoyMX())}>Hoy</Btn>
           <Btn tipo="secundario" onClick={() => setDia(sumarDias(dia, 1))}>›</Btn>
-          <input type="date" className={inputCls + " w-44"} value={dia} onChange={(e) => e.target.value && setDia(e.target.value)} />
+          <input type="date" className={inputBase + " w-44"} value={dia} onChange={(e) => e.target.value && setDia(e.target.value)} />
         </div>
       </div>
 

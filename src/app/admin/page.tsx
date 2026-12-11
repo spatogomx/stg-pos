@@ -3,26 +3,28 @@ import { useCallback, useEffect, useState } from "react";
 import { useSesion } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
 import { $ } from "@/lib/fmt";
-import { Btn, Tarjeta, Aviso, inputCls } from "@/components/ui";
+import { Btn, Tarjeta, Aviso, inputCls, inputBase } from "@/components/ui";
 import Importar from "./Importar";
+import Paquetes from "./Paquetes";
 
 type U = { id: string; usuario: string; nombre: string; rol: string; nivel: string; esquema: string; fecha_ingreso: string | null; activo: boolean; auth_id: string | null };
 type P = { id: number; sku: string; nombre: string; proveedor: string | null; costo: number; precio_minimo: number; precio_lista: number; activo: boolean; imagen_url: string | null; lleva_tester: boolean };
 
 export default function Admin() {
   const { usuario } = useSesion();
-  const [tab, setTab] = useState<"usuarios" | "productos" | "config" | "importar">("usuarios");
+  const [tab, setTab] = useState<"usuarios" | "productos" | "paquetes" | "config" | "importar">("usuarios");
   if (usuario?.rol !== "admin") return <Aviso tipo="error">Solo administradores.</Aviso>;
   return (
     <div className="space-y-4">
       <div className="flex gap-2">
-        {(["usuarios", "productos", "config", "importar"] as const).map((t) => (
+        {(["usuarios", "productos", "paquetes", "config", "importar"] as const).map((t) => (
           <button key={t} onClick={() => setTab(t)} className={`rounded-lg px-4 py-2 ${tab === t ? "bg-carbon text-oro-claro" : "bg-white border border-stone-300"}`}>
-            {{ usuarios: "Usuarios", productos: "Productos y precios", config: "Configuración", importar: "Importar de MasterPOS" }[t]}</button>
+            {{ usuarios: "Usuarios", productos: "Productos y precios", paquetes: "Paquetes", config: "Configuración", importar: "Importar de MasterPOS" }[t]}</button>
         ))}
       </div>
       {tab === "usuarios" && <Usuarios />}
       {tab === "productos" && <Productos />}
+      {tab === "paquetes" && <Paquetes />}
       {tab === "config" && <Config />}
       {tab === "importar" && <Tarjeta titulo="Importar datos de MasterPOS"><Importar /></Tarjeta>}
     </div>
@@ -97,7 +99,7 @@ function Productos() {
   const [ps, setPs] = useState<P[]>([]);
   const [q, setQ] = useState("");
   const [msg, setMsg] = useState("");
-  useEffect(() => { (async () => { const { data } = await supabase.from("productos").select("*").order("nombre"); setPs((data as P[]) || []); })(); }, []);
+  useEffect(() => { (async () => { const { data } = await supabase.from("productos").select("*").eq("es_paquete", false).order("nombre"); setPs((data as P[]) || []); })(); }, []);
   const subirFoto = async (p: P, f: File) => {
     const ext = (f.name.split(".").pop() || "jpg").toLowerCase();
     const ruta = `${p.sku}.${ext}`;
@@ -127,7 +129,7 @@ function Productos() {
     if (!error) setPs(ps.map((x) => (x.id === p.id ? { ...x, [campo]: v } : x)));
   };
   return (
-    <Tarjeta titulo="Productos y precios" accion={<input className={inputCls + " w-56"} placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />}>
+    <Tarjeta titulo="Productos y precios" accion={<input className={inputBase + " w-56"} placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />}>
       <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl bg-crema px-3 py-2 text-sm">
         <span>Subir varias fotos a la vez (el nombre del archivo debe ser el SKU, ej. <code>00000119.jpg</code>):</span>
         <input type="file" accept="image/*" multiple onChange={(e) => e.target.files && subirVarias(e.target.files)} />

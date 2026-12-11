@@ -330,7 +330,7 @@ declare
   v_ubic int := (p->>'ubicacion_id')::int;
   v_turno int; v_tipo tipo_venta := coalesce(p->>'tipo','venta')::tipo_venta;
   v_total numeric := 0; v_pagado numeric := 0; v_pct numeric := 0;
-  v_id bigint; v_codigo text; it jsonb; pr record; v_min_ant numeric;
+  v_id bigint; v_codigo text; it jsonb; pr record; v_min_ant numeric; comp record; v_costo numeric;
 begin
   if mi_usuario() is null then raise exception 'Sesión no válida'; end if;
   select id into v_turno from turnos where ubicacion_id = v_ubic and cerrado is null;
@@ -366,9 +366,21 @@ begin
 
   for it in select * from jsonb_array_elements(p->'items') loop
     select * into pr from productos where id = (it->>'producto_id')::int;
+    if pr.es_paquete then
+      -- Un paquete descuenta cada producto que lo forma; su costo es la suma de sus productos
+      select coalesce(sum(pc.cantidad * p2.costo), 0) into v_costo
+      from paquete_componentes pc join productos p2 on p2.id = pc.producto_id where pc.paquete_id = pr.id;
+      if not exists (select 1 from paquete_componentes where paquete_id = pr.id) then
+        raise exception 'El paquete % no tiene productos asignados', pr.nombre; end if;
+      for comp in select * from paquete_componentes where paquete_id = pr.id loop
+        perform mover_inventario(v_ubic, comp.producto_id, -(comp.cantidad * (it->>'cantidad')::int), 'venta', v_codigo, 'Paquete: ' || pr.nombre);
+      end loop;
+    else
+      v_costo := pr.costo;
+      perform mover_inventario(v_ubic, pr.id, -(it->>'cantidad')::int, 'venta', v_codigo);
+    end if;
     insert into venta_items (venta_id, producto_id, cantidad, precio_lista, precio_unitario, precio_minimo, costo)
-    values (v_id, pr.id, (it->>'cantidad')::int, pr.precio_lista, (it->>'precio_unitario')::numeric, pr.precio_minimo, pr.costo);
-    perform mover_inventario(v_ubic, pr.id, -(it->>'cantidad')::int, 'venta', v_codigo);
+    values (v_id, pr.id, (it->>'cantidad')::int, pr.precio_lista, (it->>'precio_unitario')::numeric, pr.precio_minimo, v_costo);
   end loop;
 
   insert into venta_asesores (venta_id, usuario_id, porcentaje)

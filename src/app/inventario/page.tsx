@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSesion } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
 import { fecha, errorTexto } from "@/lib/fmt";
-import { Btn, Tarjeta, Aviso, inputCls } from "@/components/ui";
+import { Btn, Tarjeta, Aviso, inputCls, inputBase } from "@/components/ui";
 import AbrirTester from "@/components/AbrirTester";
 import { avisar } from "@/lib/avisar";
 
@@ -135,7 +135,7 @@ export default function Inventario() {
           </div>
         </Tarjeta>
       )}
-      <Tarjeta titulo={`Existencias · ${ubicacion.nombre}`} accion={<input className={inputCls + " w-56"} placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />}>
+      <Tarjeta titulo={`Existencias · ${ubicacion.nombre}`} accion={<input className={inputBase + " w-56"} placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />}>
         <table className="w-full text-sm">
           <thead><tr className="text-left text-stone-500"><th>Producto</th><th>SKU</th><th>Marca</th><th className="text-right">Piezas</th></tr></thead>
           <tbody>{vista.map((f) => (
