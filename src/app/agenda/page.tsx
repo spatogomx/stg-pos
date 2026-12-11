@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { hoyMX, errorTexto } from "@/lib/fmt";
 import { Btn, Tarjeta, Aviso, inputCls, Campo } from "@/components/ui";
 import BuscarCliente, { Cliente } from "@/components/BuscarCliente";
+import { avisar } from "@/lib/avisar";
 
 type Ubic = { id: number; nombre: string; cabinas: number; tipo: string };
 type Cita = { id: number; ubicacion_id: number; cabina: number; inicio: string; duracion_min: number; cliente_id: number | null; cliente_nombre: string;
@@ -180,12 +181,13 @@ function NuevaCita({ ubic, dia, slot, servicios, facialistas, onCancel, onOk, on
   const guardar = async () => {
     if (!cliente) return onError("Elige o da de alta al cliente");
     setGuardando(true);
-    const { error } = await supabase.from("citas").insert({
+    const { data: nuevaCita, error } = await supabase.from("citas").insert({
       ubicacion_id: ubic.id, cabina, inicio: new Date(`${dia}T${hora}:00-06:00`).toISOString(), duracion_min: dur,
       cliente_id: cliente.id, cliente_nombre: cliente.nombre, telefono: cliente.telefono, servicio: servicio || null,
-      facialista_id: facialista || null, notas: notas || null });
+      facialista_id: facialista || null, notas: notas || null }).select("id").single();
     setGuardando(false);
     if (error) return onError(errorTexto(error));
+    if (nuevaCita) avisar("cita_nueva", nuevaCita.id);
     onOk(`Cita agendada: ${cliente.nombre}, ${hora} · ${espacio(ubic, cabina)}`);
   };
 
@@ -227,6 +229,7 @@ function DetalleCita({ cita, ubic, facialistas, esGerente, onCambio, onError, on
   const actualizar = async (campos: Partial<Cita>) => {
     const { data, error } = await supabase.from("citas").update(campos).eq("id", cita.id).select("*").single();
     if (error) return onError(errorTexto(error));
+    if (campos.estatus === "no_asistio") avisar("no_asistio", cita.id);
     onCambio(data as Cita);
   };
   const ini = minutosMX(cita.inicio);

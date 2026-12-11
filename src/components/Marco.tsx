@@ -14,6 +14,7 @@ const MENU: { href: string; txt: string; admin?: boolean; gerente?: boolean }[] 
   { href: "/inventario", txt: "Inventario" },
   { href: "/turno", txt: "Abrir / cerrar día" },
   { href: "/mi-stg", txt: "Mi STG" },
+  { href: "/notificaciones", txt: "🔔" },
   { href: "/comisiones", txt: "Comisiones", admin: true },
   { href: "/admin", txt: "Administración", admin: true },
 ];
@@ -22,12 +23,13 @@ export default function Marco({ children }: { children: ReactNode }) {
   const { cargando, usuario, ubicacion, turno, salir } = useSesion();
   const path = usePathname();
   const router = useRouter();
+  const publica = path.startsWith("/tester/");   // página del celular para la foto del tester (sin sesión)
 
   useEffect(() => {
-    if (!cargando && !usuario && path !== "/login") router.replace("/login");
-  }, [cargando, usuario, path, router]);
+    if (!cargando && !usuario && path !== "/login" && !publica) router.replace("/login");
+  }, [cargando, usuario, path, router, publica]);
 
-  if (path === "/login") return <>{children}</>;
+  if (path === "/login" || publica) return <>{children}</>;
   if (cargando || !usuario) return <div className="p-10 text-center text-stone-500">Cargando…</div>;
 
   const esGerente = usuario.rol !== "asesor";

@@ -4,8 +4,10 @@ import { useSesion } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
 import { fecha, errorTexto } from "@/lib/fmt";
 import { Btn, Tarjeta, Aviso, inputCls } from "@/components/ui";
+import AbrirTester from "@/components/AbrirTester";
+import { avisar } from "@/lib/avisar";
 
-type Fila = { producto_id: number; cantidad: number; productos: { nombre: string; sku: string; proveedor: string | null } };
+type Fila = { producto_id: number; cantidad: number; productos: { nombre: string; sku: string; proveedor: string | null; lleva_tester: boolean } };
 type Tr = { id: number; enviado: string; origen: { nombre: string }; traspaso_items: { producto_id: number; enviado: number; productos: { nombre: string } }[] };
 
 export default function Inventario() {
@@ -17,7 +19,7 @@ export default function Inventario() {
   const [modo, setModo] = useState<"merma" | "traspaso" | null>(null);
   const [prod, setProd] = useState("");
   const [cant, setCant] = useState("1");
-  const [tipoM, setTipoM] = useState("merma");
+  const tipoM = "merma";
   const [com, setCom] = useState("");
   const [destino, setDestino] = useState("");
   const [carrito, setCarrito] = useState<{ producto_id: number; nombre: string; cantidad: number }[]>([]);
@@ -27,7 +29,7 @@ export default function Inventario() {
 
   const cargar = useCallback(async () => {
     if (!ubicacion) return;
-    const { data } = await supabase.from("inventario").select("producto_id,cantidad,productos(nombre,sku,proveedor)").eq("ubicacion_id", ubicacion.id);
+    const { data } = await supabase.from("inventario").select("producto_id,cantidad,productos(nombre,sku,proveedor,lleva_tester)").eq("ubicacion_id", ubicacion.id);
     setFilas(((data as unknown as Fila[]) || []).sort((a, b) => a.productos.nombre.localeCompare(b.productos.nombre)));
     const { data: tr } = await supabase.from("traspasos").select("id,enviado,origen:ubicaciones!traspasos_origen_id_fkey(nombre),traspaso_items(producto_id,enviado,productos(nombre))")
       .eq("destino_id", ubicacion.id).eq("estatus", "en_transito");
@@ -68,7 +70,7 @@ export default function Inventario() {
     const items = t.traspaso_items.map((i) => ({ producto_id: i.producto_id, cantidad: Number(recibido[`${t.id}-${i.producto_id}`] ?? i.enviado) }));
     const { error } = await supabase.rpc("recibir_traspaso", { p_id: t.id, p_items: items });
     if (error) return setMsg({ t: "error", m: errorTexto(error) });
-    setMsg({ t: "ok", m: `Traspaso TR-${t.id} recibido` }); cargar();
+    setMsg({ t: "ok", m: `Traspaso TR-${t.id} recibido` }); avisar("traspaso", t.id); cargar();
   };
 
   return (
@@ -87,12 +89,14 @@ export default function Inventario() {
           <Btn className="mt-2" onClick={() => recibir(t)}>Confirmar recepción</Btn>
         </Tarjeta>
       ))}
+      <AbrirTester ubicacionId={ubicacion.id} onCambio={cargar}
+        productos={filas.filter((f) => f.productos.lleva_tester).map((f) => ({ id: f.producto_id, nombre: f.productos.nombre, cantidad: f.cantidad }))} />
       <div className="flex gap-2">
-        <Btn tipo="secundario" onClick={() => setModo(modo === "merma" ? null : "merma")}>Registrar merma / tester</Btn>
+        <Btn tipo="secundario" onClick={() => setModo(modo === "merma" ? null : "merma")}>Registrar merma</Btn>
         <Btn tipo="secundario" onClick={() => setModo(modo === "traspaso" ? null : "traspaso")}>Enviar traspaso</Btn>
       </div>
       {modo && (
-        <Tarjeta titulo={modo === "merma" ? "Merma o tester" : "Nuevo traspaso"}>
+        <Tarjeta titulo={modo === "merma" ? "Merma / daño" : "Nuevo traspaso"}>
           <div className="grid gap-2 sm:grid-cols-[1fr_100px]">
             <select className={inputCls} value={prod} onChange={(e) => setProd(e.target.value)}>
               <option value="">Producto…</option>
@@ -102,7 +106,7 @@ export default function Inventario() {
           </div>
           {modo === "merma" ? (
             <div className="mt-2 space-y-2">
-              <select className={inputCls} value={tipoM} onChange={(e) => setTipoM(e.target.value)}><option value="merma">Merma / daño</option><option value="tester">Tester / demo</option></select>
+              
               <input className={inputCls} placeholder="Comentario" value={com} onChange={(e) => setCom(e.target.value)} />
               <Btn onClick={guardarMerma} disabled={!prod || !(Number(cant) > 0)}>Guardar</Btn>
             </div>

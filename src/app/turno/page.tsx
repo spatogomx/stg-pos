@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { $, METODOS, errorTexto } from "@/lib/fmt";
 import { Btn, Tarjeta, Aviso, Campo, inputCls } from "@/components/ui";
 import ContadorEfectivo from "@/components/ContadorEfectivo";
+import { avisar } from "@/lib/avisar";
 
 export default function TurnoPage() {
   const { ubicacion, turno, refrescarTurno } = useSesion();
@@ -43,6 +44,7 @@ export default function TurnoPage() {
     const { data, error } = await supabase.rpc("cerrar_turno", { p_turno: turno!.id, p_contado: contado, p_retiro: Number(retiro) || 0, p_notas: notas || null });
     if (error) return setMsg({ t: "error", m: errorTexto(error) });
     const d = data as { sistema: number; contado: number; diferencia: number };
+    avisar("cierre", turno!.id);
     await refrescarTurno();
     setMsg({ t: Math.abs(d.diferencia) < 1 ? "ok" : "error",
       m: `Día cerrado. Sistema: ${$(d.sistema)} · Contado: ${$(d.contado)} · Diferencia: ${$(d.diferencia)}` });

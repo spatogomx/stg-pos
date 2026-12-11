@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { $, METODOS, errorTexto } from "@/lib/fmt";
 import { Btn, Tarjeta, Aviso, inputCls } from "@/components/ui";
 import BuscarCliente, { Cliente } from "@/components/BuscarCliente";
+import { avisar } from "@/lib/avisar";
 
 type Producto = { id: number; sku: string; nombre: string; proveedor: string | null; precio_minimo: number; precio_lista: number; existencia: number; imagen_url: string | null };
 type Linea = { p: Producto; cantidad: number; precio: string };
@@ -113,7 +114,8 @@ export default function Venta() {
     } });
     setEnviando(false);
     if (error) return setError(errorTexto(error));
-    const d = data as { codigo: string; total: number; pagado: number };
+    const d = data as { id: number; codigo: string; total: number; pagado: number };
+    avisar("venta", d.id);
     setHecho({ ...d, tipo });
   };
 

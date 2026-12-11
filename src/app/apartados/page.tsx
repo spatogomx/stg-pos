@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { $, fecha, METODOS, errorTexto } from "@/lib/fmt";
 import { Btn, Tarjeta, Aviso, inputCls } from "@/components/ui";
 import DetalleVenta, { VentaRow } from "@/components/DetalleVenta";
+import { avisar } from "@/lib/avisar";
 
 const SEL = "id,codigo,fecha,tipo,estatus,total,pagado,cliente_nombre,comentarios,ubicaciones(nombre)";
 
@@ -45,6 +46,7 @@ export default function Apartados() {
     const { data, error } = await supabase.rpc("registrar_abono", { p_venta: sel.id, p_ubic: ubicacion.id, p_metodo: metodo, p_monto: Number(monto), p_ultimos4: u4 || null });
     if (error) return setMsg({ t: "error", m: errorTexto(error) });
     const d = data as { pagado: number; pendiente: number; estatus: string };
+    if (d.estatus === "liquidada") avisar("apartado_liquidado", sel.id);
     setMsg({ t: "ok", m: d.estatus === "liquidada" ? "¡Apartado liquidado! Ya se puede entregar el producto." : `Abono registrado. Queda pendiente ${$(d.pendiente)}` });
     setSel({ ...sel, pagado: d.pagado, estatus: d.estatus }); setVer(ver + 1); setMonto(""); setU4(""); buscar();
   };

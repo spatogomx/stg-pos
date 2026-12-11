@@ -1,0 +1,79 @@
+import { NextResponse } from "next/server";
+import { admin, usuarioDeToken } from "@/lib/server/supabaseAdmin";
+import { notificar } from "@/lib/server/push";
+
+export const dynamic = "force-dynamic";
+const $ = (n: number) => Number(n || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
+
+// La app avisa "pasó X con id Y". El servidor revisa en la base qué pasó de verdad y arma el mensaje.
+export async function POST(req: Request) {
+  const yo = await usuarioDeToken(req.headers.get("authorization")?.replace("Bearer ", ""));
+  if (!yo) return NextResponse.json({ error: "Sin sesión" }, { status: 401 });
+  const { tipo, id, prueba } = await req.json();
+  const sb = admin();
+
+  if (prueba) {
+    const { notificarPrueba } = await import("@/lib/server/prueba");
+    return NextResponse.json(await notificarPrueba(yo.id));
+  }
+
+  if (tipo === "venta") {
+    const { data: v } = await sb.from("ventas").select("id,codigo,total,tipo,ubicaciones(nombre)").eq("id", id).single();
+    const { data: cfg } = await sb.from("config").select("valor").eq("clave", "umbral_venta_grande").single();
+    if (!v || Number(v.total) < Number(cfg?.valor ?? 15000)) return NextResponse.json({ ok: true, enviados: 0 });
+    const { data: as } = await sb.from("venta_asesores").select("usuarios(nombre)").eq("venta_id", id);
+    const nombres = (as || []).map((a) => (a.usuarios as unknown as { nombre: string })?.nombre).join(", ");
+    const suc = (v.ubicaciones as unknown as { nombre: string })?.nombre;
+    return NextResponse.json(await notificar("venta_grande", String(id), {
+      titulo: `💰 ${v.tipo === "apartado" ? "Apartado" : "Venta"} de ${$(v.total)} en ${suc}`, cuerpo: `${nombres} · ${v.codigo}`, url: "/recibos" }));
+  }
+
+  if (tipo === "apartado_liquidado") {
+    const { data: v } = await sb.from("ventas").select("id,codigo,total,estatus,cliente_nombre,tipo").eq("id", id).single();
+    if (!v || v.tipo !== "apartado" || v.estatus !== "liquidada") return NextResponse.json({ ok: true, enviados: 0 });
+    const { data: as } = await sb.from("venta_asesores").select("usuario_id").eq("venta_id", id);
+    return NextResponse.json(await notificar("apartado_liquidado", String(id), {
+      titulo: "✅ Apartado liquidado", cuerpo: `${v.cliente_nombre || "Cliente"} liquidó ${$(v.total)} · ${v.codigo}`, url: "/mi-stg" },
+      (as || []).map((a) => a.usuario_id)));
+  }
+
+  if (tipo === "cierre") {
+    const { data: t } = await sb.from("turnos").select("id,efectivo_contado,efectivo_sistema,cerrado,ubicaciones(nombre)").eq("id", id).single();
+    if (!t?.cerrado) return NextResponse.json({ ok: true, enviados: 0 });
+    const dif = Number(t.efectivo_contado) - Number(t.efectivo_sistema);
+    if (Math.abs(dif) < 1) return NextResponse.json({ ok: true, enviados: 0 });
+    const suc = (t.ubicaciones as unknown as { nombre: string })?.nombre;
+    return NextResponse.json(await notificar("cierre_diferencia", String(id), {
+      titulo: `⚠️ ${suc} cerró con ${dif < 0 ? "faltante" : "sobrante"} de ${$(Math.abs(dif))}`,
+      cuerpo: `Sistema ${$(t.efectivo_sistema)} · contado ${$(t.efectivo_contado)} · cerró ${yo.nombre}`, url: "/turno" }));
+  }
+
+  if (tipo === "tester") {
+    const { data: t } = await sb.from("testers").select("id,foto_url,comentario,productos(nombre),ubicaciones(nombre)").eq("id", id).single();
+    if (!t) return NextResponse.json({ ok: true, enviados: 0 });
+    const p = (t.productos as unknown as { nombre: string })?.nombre, suc = (t.ubicaciones as unknown as { nombre: string })?.nombre;
+    return NextResponse.json(await notificar("tester_abierto", String(id), {
+      titulo: `🧴 Tester abierto en ${suc}`, cuerpo: `${p} · lo abrió ${yo.nombre}${t.comentario ? ` · ${t.comentario}` : ""}`, url: "/inventario", imagen: t.foto_url }));
+  }
+
+  if (tipo === "traspaso") {
+    const { data: t } = await sb.from("traspasos").select("id,estatus,origen:ubicaciones!traspasos_origen_id_fkey(nombre),destino:ubicaciones!traspasos_destino_id_fkey(nombre)").eq("id", id).single();
+    if (!t || t.estatus !== "con_diferencias") return NextResponse.json({ ok: true, enviados: 0 });
+    const o = (t.origen as unknown as { nombre: string })?.nombre, d = (t.destino as unknown as { nombre: string })?.nombre;
+    return NextResponse.json(await notificar("traspaso_diferencias", String(id), {
+      titulo: `📦 Traspaso TR-${id} llegó incompleto`, cuerpo: `De ${o} a ${d} · recibió ${yo.nombre}`, url: "/inventario" }));
+  }
+
+  if (tipo === "cita_nueva" || tipo === "no_asistio") {
+    const { data: c } = await sb.from("citas").select("id,inicio,estatus,cliente_nombre,servicio,facialista_id,creado_por,ubicaciones(nombre)").eq("id", id).single();
+    if (!c || (tipo === "no_asistio" && c.estatus !== "no_asistio")) return NextResponse.json({ ok: true, enviados: 0 });
+    const suc = (c.ubicaciones as unknown as { nombre: string })?.nombre;
+    const hora = new Date(c.inicio).toLocaleString("es-MX", { timeZone: "America/Mexico_City", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    const personales = [c.facialista_id, c.creado_por].filter(Boolean) as string[];
+    return NextResponse.json(await notificar(tipo, String(id), tipo === "cita_nueva"
+      ? { titulo: `📅 Cita nueva en ${suc}`, cuerpo: `${c.cliente_nombre} · ${hora} · ${c.servicio || "Facial"}`, url: "/agenda" }
+      : { titulo: `🚫 ${c.cliente_nombre} no asistió`, cuerpo: `${suc} · ${hora}. Hay que reagendar.`, url: "/agenda" }, personales));
+  }
+
+  return NextResponse.json({ error: "Tipo desconocido" }, { status: 400 });
+}

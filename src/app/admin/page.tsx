@@ -7,7 +7,7 @@ import { Btn, Tarjeta, Aviso, inputCls } from "@/components/ui";
 import Importar from "./Importar";
 
 type U = { id: string; usuario: string; nombre: string; rol: string; nivel: string; esquema: string; fecha_ingreso: string | null; activo: boolean; auth_id: string | null };
-type P = { id: number; sku: string; nombre: string; proveedor: string | null; costo: number; precio_minimo: number; precio_lista: number; activo: boolean; imagen_url: string | null };
+type P = { id: number; sku: string; nombre: string; proveedor: string | null; costo: number; precio_minimo: number; precio_lista: number; activo: boolean; imagen_url: string | null; lleva_tester: boolean };
 
 export default function Admin() {
   const { usuario } = useSesion();
@@ -135,7 +135,7 @@ function Productos() {
       </div>
       {msg && <p className="mb-2 text-sm text-oro-oscuro">{msg}</p>}
       <table className="w-full text-sm">
-        <thead><tr className="text-left text-stone-500"><th>Foto</th><th>Producto</th><th>SKU</th><th>Marca</th><th className="text-right">Costo</th><th className="text-right">Mínimo</th><th className="text-right">Lista</th><th>Activo</th></tr></thead>
+        <thead><tr className="text-left text-stone-500"><th>Foto</th><th>Producto</th><th>SKU</th><th>Marca</th><th className="text-right">Costo</th><th className="text-right">Mínimo</th><th className="text-right">Lista</th><th>Tester</th><th>Activo</th></tr></thead>
         <tbody>{ps.filter((p) => !q || p.nombre.toLowerCase().includes(q.toLowerCase()) || p.sku.includes(q)).map((p) => (
           <tr key={p.id} className="border-t">
             <td className="py-1">
@@ -148,6 +148,7 @@ function Productos() {
             {(["precio_minimo", "precio_lista"] as const).map((c) => (
               <td key={c} className="text-right"><input className="w-28 rounded border px-2 py-1 text-right" defaultValue={p[c]} onBlur={(e) => Number(e.target.value) !== Number(p[c]) && guardar(p, c, e.target.value)} /></td>
             ))}
+            <td><input type="checkbox" checked={p.lleva_tester} onChange={(e) => guardar(p, "lleva_tester", e.target.checked)} /></td>
             <td><input type="checkbox" checked={p.activo} onChange={(e) => guardar(p, "activo", e.target.checked)} /></td>
           </tr>
         ))}</tbody>
@@ -158,10 +159,12 @@ function Productos() {
 
 function Config() {
   const [pct, setPct] = useState("");
+  const [umbral, setUmbral] = useState("");
   const [msg, setMsg] = useState("");
   const [ubics, setUbics] = useState<{ id: number; nombre: string; cabinas: number }[]>([]);
   useEffect(() => { (async () => {
     const { data } = await supabase.from("config").select("valor").eq("clave", "anticipo_minimo_pct").single(); if (data) setPct(String(data.valor));
+    const { data: u2 } = await supabase.from("config").select("valor").eq("clave", "umbral_venta_grande").maybeSingle(); if (u2) setUmbral(String(u2.valor));
     const { data: u } = await supabase.from("ubicaciones").select("id,nombre,cabinas").neq("tipo", "bodega").order("id"); setUbics(u || []);
   })(); }, []);
   const guardarCabinas = async (id: number, n: number) => {
@@ -177,6 +180,9 @@ function Config() {
       <label className="flex items-center gap-2">Anticipo mínimo de apartado:
         <input className="w-20 rounded border px-2 py-1 text-right" value={pct} onChange={(e) => setPct(e.target.value)} /> % del total
         <Btn onClick={guardar}>Guardar</Btn></label>
+      <label className="mt-4 flex items-center gap-2">Notificar ventas desde:
+        $<input className="w-28 rounded border px-2 py-1 text-right" value={umbral} onChange={(e) => setUmbral(e.target.value.replace(/[^0-9]/g, ""))} />
+        <Btn tipo="secundario" onClick={async () => { const { error } = await supabase.from("config").upsert({ clave: "umbral_venta_grande", valor: Number(umbral) }); setMsg(error ? error.message : "Guardado"); }}>Guardar</Btn></label>
       <div className="mt-6">
         <div className="mb-2 font-medium">Cabinas de faciales por sucursal</div>
         <p className="mb-2 text-sm text-stone-500">Las sucursales con 1 o más cabinas aparecen en la Agenda de faciales.</p>
