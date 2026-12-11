@@ -14,10 +14,15 @@ export default function Login() {
   const entrar = async (e: React.FormEvent) => {
     e.preventDefault();
     setEnviando(true); setError("");
-    const { error } = await supabase.auth.signInWithPassword({ email: emailDe(usuario), password: pass });
+    const u = usuario.trim();
+    const email = u.includes("@") ? u : emailDe(u);
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password: pass });
+    if (error) { setEnviando(false); return setError(`No se pudo entrar con ${email}: ${error.message === "Invalid login credentials" ? "usuario o contraseña incorrectos" : error.message}`); }
+    const { data: fila } = await supabase.from("usuarios").select("id,activo").eq("auth_id", data.user.id).maybeSingle();
     setEnviando(false);
-    if (error) setError("Usuario o contraseña incorrectos");
-    else router.replace("/");
+    if (!fila) { await supabase.auth.signOut(); return setError(`La contraseña es correcta, pero el acceso ${email} no está ligado a ningún usuario de la app. Pide a un administrador que lo ligue.`); }
+    if (!fila.activo) { await supabase.auth.signOut(); return setError("Este usuario está desactivado."); }
+    router.replace("/");
   };
 
   return (
