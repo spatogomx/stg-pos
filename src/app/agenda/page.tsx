@@ -6,7 +6,7 @@ import { hoyMX, errorTexto } from "@/lib/fmt";
 import { Btn, Tarjeta, Aviso, inputCls, Campo } from "@/components/ui";
 import BuscarCliente, { Cliente } from "@/components/BuscarCliente";
 
-type Ubic = { id: number; nombre: string; cabinas: number };
+type Ubic = { id: number; nombre: string; cabinas: number; tipo: string };
 type Cita = { id: number; ubicacion_id: number; cabina: number; inicio: string; duracion_min: number; cliente_id: number | null; cliente_nombre: string;
   telefono: string | null; servicio: string | null; facialista_id: string | null; estatus: string; notas: string | null };
 
@@ -17,6 +17,7 @@ const minutosMX = (iso: string) => {
   const [h, m] = new Date(iso).toLocaleTimeString("en-GB", { timeZone: "America/Mexico_City", hour: "2-digit", minute: "2-digit" }).split(":").map(Number);
   return h * 60 + m;
 };
+const espacio = (u: Ubic | undefined, n: number) => (u?.tipo === "isla" ? (u.cabinas > 1 ? `Facial ${n}` : "Facial") : `Cabina ${n}`);
 const sumarDias = (d: string, n: number) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const ESTATUS: Record<string, { txt: string; cls: string }> = {
   agendada: { txt: "Agendada", cls: "bg-crema border-oro-claro text-carbon" },
@@ -41,7 +42,7 @@ export default function Agenda() {
 
   useEffect(() => {
     (async () => {
-      const { data } = await supabase.from("ubicaciones").select("id,nombre,cabinas").gt("cabinas", 0).eq("activa", true).order("id");
+      const { data } = await supabase.from("ubicaciones").select("id,nombre,cabinas,tipo").gt("cabinas", 0).eq("activa", true).order("id");
       const u = (data as Ubic[]) || [];
       setUbics(u);
       setUbicId((prev) => prev ?? (u.find((x) => x.id === ubicacion?.id)?.id ?? u[0]?.id ?? null));
@@ -107,13 +108,13 @@ export default function Agenda() {
             <div className="grid min-w-[480px]" style={{ gridTemplateColumns: `64px repeat(${ubic?.cabinas || 1}, minmax(160px,1fr))`, gridTemplateRows: `36px repeat(${SLOTS.length}, 34px)` }}>
               <div />
               {Array.from({ length: ubic?.cabinas || 0 }, (_, i) => (
-                <div key={i} className="border-b border-linea pb-2 text-center font-serif text-lg font-semibold" style={{ gridColumn: i + 2, gridRow: 1 }}>Cabina {i + 1}</div>
+                <div key={i} className="border-b border-linea pb-2 text-center font-serif text-lg font-semibold" style={{ gridColumn: i + 2, gridRow: 1 }}>{espacio(ubic, i + 1)}</div>
               ))}
               {SLOTS.map((m, r) => (
                 <div key={m} className={`pr-2 text-right text-xs text-stone-400 ${m % 60 === 0 ? "" : "opacity-0"}`} style={{ gridColumn: 1, gridRow: r + 2 }}>{hhmm(m)}</div>
               ))}
               {Array.from({ length: ubic?.cabinas || 0 }, (_, c) => SLOTS.map((m, r) => (
-                <button key={`${c}-${m}`} title={`Agendar ${hhmm(m)} · Cabina ${c + 1}`}
+                <button key={`${c}-${m}`} title={`Agendar ${hhmm(m)} · ${espacio(ubic, c + 1)}`}
                   onClick={() => { setSel(null); setMsg(null); setNueva({ cabina: c + 1, min: m }); }}
                   className={`border-l border-linea transition hover:bg-oro/10 ${m % 60 === 0 ? "border-t border-t-linea" : "border-t border-t-crema border-dashed"}`}
                   style={{ gridColumn: c + 2, gridRow: r + 2 }} />
@@ -142,14 +143,14 @@ export default function Agenda() {
         <div className="space-y-4">
           {nueva && ubic && <NuevaCita ubic={ubic} dia={dia} slot={nueva} servicios={servicios} facialistas={facialistas}
             onCancel={() => setNueva(null)} onOk={async (m) => { setNueva(null); setMsg({ t: "ok", m }); await cargar(); }} onError={(m) => setMsg({ t: "error", m })} />}
-          {sel && <DetalleCita cita={sel} facialistas={facialistas} puedeEditar={!!usuario}
+          {sel && <DetalleCita cita={sel} ubic={ubic} facialistas={facialistas} esGerente={usuario?.rol !== "asesor"}
             onCambio={async (c) => { setSel(c); await cargar(); }} onError={(m) => setMsg({ t: "error", m })} onCerrar={() => setSel(null)} />}
           {!nueva && !sel && (
             <Tarjeta titulo="Citas del día">
               <ul className="divide-y divide-crema">
                 {visibles.map((c) => (
                   <li key={c.id}><button className="flex w-full items-center justify-between py-2 text-left" onClick={() => setSel(c)}>
-                    <span><b>{hhmm(minutosMX(c.inicio))}</b> {c.cliente_nombre}<span className="block text-xs text-stone-500">Cabina {c.cabina} · {c.servicio || "Facial"}</span></span>
+                    <span><b>{hhmm(minutosMX(c.inicio))}</b> {c.cliente_nombre}<span className="block text-xs text-stone-500">{espacio(ubic, c.cabina)} · {c.servicio || "Facial"}</span></span>
                     <span className={`rounded-full border px-2 py-0.5 text-xs ${ESTATUS[c.estatus].cls}`}>{ESTATUS[c.estatus].txt}</span>
                   </button></li>
                 ))}
@@ -185,7 +186,7 @@ function NuevaCita({ ubic, dia, slot, servicios, facialistas, onCancel, onOk, on
       facialista_id: facialista || null, notas: notas || null });
     setGuardando(false);
     if (error) return onError(errorTexto(error));
-    onOk(`Cita agendada: ${cliente.nombre}, ${hora} en cabina ${cabina}`);
+    onOk(`Cita agendada: ${cliente.nombre}, ${hora} · ${espacio(ubic, cabina)}`);
   };
 
   return (
@@ -197,8 +198,8 @@ function NuevaCita({ ubic, dia, slot, servicios, facialistas, onCancel, onOk, on
           <Campo label="Duración">
             <select className={inputCls} value={dur} onChange={(e) => setDur(Number(e.target.value))}>{[30, 45, 60, 90, 120].map((d) => <option key={d} value={d}>{d} min</option>)}</select>
           </Campo>
-          <Campo label="Cabina">
-            <select className={inputCls} value={cabina} onChange={(e) => setCabina(Number(e.target.value))}>{Array.from({ length: ubic.cabinas }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select>
+          <Campo label={ubic.tipo === "isla" ? "Espacio" : "Cabina"}>
+            <select className={inputCls} value={cabina} onChange={(e) => setCabina(Number(e.target.value))}>{Array.from({ length: ubic.cabinas }, (_, i) => <option key={i} value={i + 1}>{espacio(ubic, i + 1)}</option>)}</select>
           </Campo>
         </div>
         <Campo label="Servicio">
@@ -218,8 +219,8 @@ function NuevaCita({ ubic, dia, slot, servicios, facialistas, onCancel, onOk, on
   );
 }
 
-function DetalleCita({ cita, facialistas, onCambio, onError, onCerrar }: {
-  cita: Cita; facialistas: { id: string; nombre: string }[]; puedeEditar: boolean;
+function DetalleCita({ cita, ubic, facialistas, esGerente, onCambio, onError, onCerrar }: {
+  cita: Cita; ubic: Ubic | undefined; facialistas: { id: string; nombre: string }[]; esGerente: boolean;
   onCambio: (c: Cita) => void; onError: (m: string) => void; onCerrar: () => void }) {
   const [notas, setNotas] = useState(cita.notas || "");
   useEffect(() => setNotas(cita.notas || ""), [cita]);
@@ -233,19 +234,30 @@ function DetalleCita({ cita, facialistas, onCambio, onError, onCerrar }: {
   return (
     <Tarjeta titulo={cita.cliente_nombre} accion={<button className="text-sm text-stone-500" onClick={onCerrar}>Cerrar</button>}>
       <div className="space-y-1 text-sm">
-        <div><b>{hhmm(ini)} – {hhmm(ini + cita.duracion_min)}</b> · Cabina {cita.cabina}</div>
+        <div><b>{hhmm(ini)} – {hhmm(ini + cita.duracion_min)}</b> · {espacio(ubic, cita.cabina)}</div>
         <div>{cita.servicio || "Facial"}</div>
         {cita.facialista_id && <div className="text-stone-500">Facialista: {facialistas.find((f) => f.id === cita.facialista_id)?.nombre}</div>}
         {tel && <div className="flex gap-3"><a className="underline" href={`tel:${tel}`}>{tel}</a>
           <a className="text-oro-oscuro underline" target="_blank" rel="noreferrer" href={`https://wa.me/52${tel.slice(-10)}`}>WhatsApp</a></div>}
         <div className="pt-1"><span className={`rounded-full border px-2 py-0.5 text-xs ${ESTATUS[cita.estatus].cls}`}>{ESTATUS[cita.estatus].txt}</span></div>
       </div>
-      <div className="mt-4 grid grid-cols-2 gap-2">
-        <Btn tipo="secundario" onClick={() => actualizar({ estatus: "confirmada" })}>Confirmada</Btn>
-        <Btn tipo="secundario" onClick={() => actualizar({ estatus: "asistio" })}>Asistió</Btn>
-        <Btn tipo="secundario" onClick={() => actualizar({ estatus: "no_asistio" })}>No asistió</Btn>
-        <Btn tipo="peligro" onClick={() => actualizar({ estatus: "cancelada" })}>Cancelar</Btn>
-      </div>
+      {(() => {
+        const bloqueada = ["asistio", "no_asistio"].includes(cita.estatus) && !esGerente;
+        return (
+          <>
+            <div className="mt-4 text-xs font-medium uppercase tracking-wider text-stone-500">Asistencia del cliente</div>
+            <div className="mt-1 grid grid-cols-2 gap-2">
+              <Btn tipo={cita.estatus === "asistio" ? "primario" : "secundario"} disabled={bloqueada} onClick={() => actualizar({ estatus: "asistio" })}>✓ Asistió</Btn>
+              <Btn tipo={cita.estatus === "no_asistio" ? "primario" : "secundario"} disabled={bloqueada} onClick={() => actualizar({ estatus: "no_asistio" })}>✕ No asistió</Btn>
+            </div>
+            {bloqueada && <p className="mt-1 text-xs text-stone-500">La asistencia ya quedó marcada. Solo un gerente puede cambiarla.</p>}
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <Btn tipo="secundario" disabled={bloqueada} onClick={() => actualizar({ estatus: "confirmada" })}>Confirmada</Btn>
+              <Btn tipo="peligro" disabled={bloqueada} onClick={() => actualizar({ estatus: "cancelada" })}>Cancelar</Btn>
+            </div>
+          </>
+        );
+      })()}
       <div className="mt-3 flex gap-2">
         <input className={inputCls} value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Notas" />
         <Btn tipo="secundario" onClick={() => actualizar({ notas: notas || null })}>Guardar</Btn>
