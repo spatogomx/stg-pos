@@ -1,6 +1,5 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { supabase, emailDe } from "@/lib/supabase";
 import { Btn, Campo, inputCls, Aviso } from "@/components/ui";
 
@@ -9,7 +8,6 @@ export default function Login() {
   const [pass, setPass] = useState("");
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
-  const router = useRouter();
 
   const entrar = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -22,7 +20,7 @@ export default function Login() {
     setEnviando(false);
     if (!fila) { await supabase.auth.signOut(); return setError(`La contraseña es correcta, pero el acceso ${email} no está ligado a ningún usuario de la app. Pide a un administrador que lo ligue.`); }
     if (!fila.activo) { await supabase.auth.signOut(); return setError("Este usuario está desactivado."); }
-    router.replace("/");
+    window.location.href = "/";
   };
 
   return (
