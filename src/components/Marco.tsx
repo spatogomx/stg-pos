@@ -9,6 +9,7 @@ const MENU = [
   { href: "/", txt: "Inicio" },
   { href: "/venta", txt: "Vender" },
   { href: "/apartados", txt: "Apartados" },
+  { href: "/agenda", txt: "Agenda de faciales" },
   { href: "/recibos", txt: "Recibos" },
   { href: "/inventario", txt: "Inventario" },
   { href: "/turno", txt: "Abrir / cerrar día" },

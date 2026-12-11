@@ -7,7 +7,7 @@ import { Btn, Tarjeta, Aviso, inputCls } from "@/components/ui";
 import Importar from "./Importar";
 
 type U = { id: string; usuario: string; nombre: string; rol: string; nivel: string; esquema: string; fecha_ingreso: string | null; activo: boolean; auth_id: string | null };
-type P = { id: number; sku: string; nombre: string; proveedor: string | null; costo: number; precio_minimo: number; precio_lista: number; activo: boolean };
+type P = { id: number; sku: string; nombre: string; proveedor: string | null; costo: number; precio_minimo: number; precio_lista: number; activo: boolean; imagen_url: string | null };
 
 export default function Admin() {
   const { usuario } = useSesion();
@@ -98,6 +98,28 @@ function Productos() {
   const [q, setQ] = useState("");
   const [msg, setMsg] = useState("");
   useEffect(() => { (async () => { const { data } = await supabase.from("productos").select("*").order("nombre"); setPs((data as P[]) || []); })(); }, []);
+  const subirFoto = async (p: P, f: File) => {
+    const ext = (f.name.split(".").pop() || "jpg").toLowerCase();
+    const ruta = `${p.sku}.${ext}`;
+    const { error } = await supabase.storage.from("productos").upload(ruta, f, { upsert: true, contentType: f.type || undefined });
+    if (error) return `${p.nombre}: ${error.message}`;
+    const url = supabase.storage.from("productos").getPublicUrl(ruta).data.publicUrl + `?v=${Date.now()}`;
+    const { error: e2 } = await supabase.from("productos").update({ imagen_url: url }).eq("id", p.id);
+    if (e2) return `${p.nombre}: ${e2.message}`;
+    setPs((prev) => prev.map((x) => (x.id === p.id ? { ...x, imagen_url: url } : x)));
+    return null;
+  };
+  const subirVarias = async (files: FileList) => {
+    let ok = 0; const errores: string[] = []; const sinProducto: string[] = [];
+    for (const f of Array.from(files)) {
+      const base = f.name.replace(/\.[^.]+$/, "").trim();
+      const p = ps.find((x) => x.sku === base) || ps.find((x) => x.nombre.toLowerCase() === base.toLowerCase());
+      if (!p) { sinProducto.push(f.name); continue; }
+      setMsg(`Subiendo ${f.name}…`);
+      const e = await subirFoto(p, f); if (e) errores.push(e); else ok++;
+    }
+    setMsg(`${ok} fotos subidas.` + (sinProducto.length ? ` Sin producto con ese SKU o nombre: ${sinProducto.join(", ")}.` : "") + (errores.length ? ` Errores: ${errores.join("; ")}` : ""));
+  };
   const guardar = async (p: P, campo: keyof P, valor: string | boolean) => {
     const v = typeof valor === "string" ? Number(valor) : valor;
     const { error } = await supabase.from("productos").update({ [campo]: v }).eq("id", p.id);
@@ -106,11 +128,22 @@ function Productos() {
   };
   return (
     <Tarjeta titulo="Productos y precios" accion={<input className={inputCls + " w-56"} placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />}>
+      <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl bg-crema px-3 py-2 text-sm">
+        <span>Subir varias fotos a la vez (el nombre del archivo debe ser el SKU, ej. <code>00000119.jpg</code>):</span>
+        <input type="file" accept="image/*" multiple onChange={(e) => e.target.files && subirVarias(e.target.files)} />
+        <span className="text-stone-500">{ps.filter((p) => !p.imagen_url).length} productos sin foto</span>
+      </div>
       {msg && <p className="mb-2 text-sm text-oro-oscuro">{msg}</p>}
       <table className="w-full text-sm">
-        <thead><tr className="text-left text-stone-500"><th>Producto</th><th>SKU</th><th>Marca</th><th className="text-right">Costo</th><th className="text-right">Mínimo</th><th className="text-right">Lista</th><th>Activo</th></tr></thead>
+        <thead><tr className="text-left text-stone-500"><th>Foto</th><th>Producto</th><th>SKU</th><th>Marca</th><th className="text-right">Costo</th><th className="text-right">Mínimo</th><th className="text-right">Lista</th><th>Activo</th></tr></thead>
         <tbody>{ps.filter((p) => !q || p.nombre.toLowerCase().includes(q.toLowerCase()) || p.sku.includes(q)).map((p) => (
           <tr key={p.id} className="border-t">
+            <td className="py-1">
+              <label className="block h-11 w-11 cursor-pointer overflow-hidden rounded-lg border border-linea bg-marfil" title="Cambiar foto">
+                {p.imagen_url ? <img src={p.imagen_url} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-lg text-stone-300">+</span>}
+                <input type="file" accept="image/*" capture="environment" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) { const r = await subirFoto(p, f); setMsg(r || `Foto de ${p.nombre} actualizada`); } }} />
+              </label>
+            </td>
             <td className="py-1">{p.nombre}</td><td>{p.sku}</td><td>{p.proveedor}</td><td className="text-right">{$(p.costo)}</td>
             {(["precio_minimo", "precio_lista"] as const).map((c) => (
               <td key={c} className="text-right"><input className="w-28 rounded border px-2 py-1 text-right" defaultValue={p[c]} onBlur={(e) => Number(e.target.value) !== Number(p[c]) && guardar(p, c, e.target.value)} /></td>
@@ -126,7 +159,15 @@ function Productos() {
 function Config() {
   const [pct, setPct] = useState("");
   const [msg, setMsg] = useState("");
-  useEffect(() => { (async () => { const { data } = await supabase.from("config").select("valor").eq("clave", "anticipo_minimo_pct").single(); if (data) setPct(String(data.valor)); })(); }, []);
+  const [ubics, setUbics] = useState<{ id: number; nombre: string; cabinas: number }[]>([]);
+  useEffect(() => { (async () => {
+    const { data } = await supabase.from("config").select("valor").eq("clave", "anticipo_minimo_pct").single(); if (data) setPct(String(data.valor));
+    const { data: u } = await supabase.from("ubicaciones").select("id,nombre,cabinas").neq("tipo", "bodega").order("id"); setUbics(u || []);
+  })(); }, []);
+  const guardarCabinas = async (id: number, n: number) => {
+    const { error } = await supabase.from("ubicaciones").update({ cabinas: n }).eq("id", id);
+    setMsg(error ? error.message : "Cabinas actualizadas"); if (!error) setUbics(ubics.map((u) => (u.id === id ? { ...u, cabinas: n } : u)));
+  };
   const guardar = async () => {
     const { error } = await supabase.from("config").update({ valor: Number(pct), actualizado: new Date().toISOString() }).eq("clave", "anticipo_minimo_pct");
     setMsg(error ? error.message : "Guardado");
@@ -136,6 +177,20 @@ function Config() {
       <label className="flex items-center gap-2">Anticipo mínimo de apartado:
         <input className="w-20 rounded border px-2 py-1 text-right" value={pct} onChange={(e) => setPct(e.target.value)} /> % del total
         <Btn onClick={guardar}>Guardar</Btn></label>
+      <div className="mt-6">
+        <div className="mb-2 font-medium">Cabinas de faciales por sucursal</div>
+        <p className="mb-2 text-sm text-stone-500">Las sucursales con 1 o más cabinas aparecen en la Agenda de faciales.</p>
+        <div className="grid gap-2 sm:grid-cols-3">
+          {ubics.map((u) => (
+            <label key={u.id} className="flex items-center justify-between rounded-xl border border-linea px-3 py-2">
+              <span>{u.nombre}</span>
+              <select className="rounded border px-2 py-1" value={u.cabinas} onChange={(e) => guardarCabinas(u.id, Number(e.target.value))}>
+                {[0, 1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </label>
+          ))}
+        </div>
+      </div>
       {msg && <p className="mt-2 text-sm text-oro-oscuro">{msg}</p>}
     </Tarjeta>
   );

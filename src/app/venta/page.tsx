@@ -7,7 +7,7 @@ import { $, METODOS, errorTexto } from "@/lib/fmt";
 import { Btn, Tarjeta, Aviso, inputCls } from "@/components/ui";
 import BuscarCliente, { Cliente } from "@/components/BuscarCliente";
 
-type Producto = { id: number; sku: string; nombre: string; proveedor: string | null; precio_minimo: number; precio_lista: number; existencia: number };
+type Producto = { id: number; sku: string; nombre: string; proveedor: string | null; precio_minimo: number; precio_lista: number; existencia: number; imagen_url: string | null };
 type Linea = { p: Producto; cantidad: number; precio: string };
 type Asesor = { id: string; nombre: string };
 type Pago = { metodo: string; monto: string; ultimos4: string };
@@ -31,7 +31,7 @@ export default function Venta() {
   useEffect(() => {
     if (!ubicacion) return;
     (async () => {
-      const { data: ps } = await supabase.from("productos").select("id,sku,nombre,proveedor,precio_minimo,precio_lista").eq("activo", true).order("nombre");
+      const { data: ps } = await supabase.from("productos").select("id,sku,nombre,proveedor,precio_minimo,precio_lista,imagen_url").eq("activo", true).order("nombre");
       const { data: inv } = await supabase.from("inventario").select("producto_id,cantidad").eq("ubicacion_id", ubicacion.id);
       // Solo la mercancía asignada a esta sucursal
       const ex = new Map((inv || []).map((i) => [i.producto_id, i.cantidad]));
@@ -127,6 +127,7 @@ export default function Venta() {
             {filtrados.map((p) => (
               <button key={p.id} onClick={() => agregar(p)}
                 className="group flex flex-col justify-between rounded-xl border border-linea bg-marfil p-3 text-left transition hover:border-oro hover:bg-white">
+                {p.imagen_url && <img src={p.imagen_url} alt="" className="mb-2 aspect-square w-full rounded-lg bg-white object-contain" />}
                 <span className="text-sm font-medium leading-snug text-carbon">{p.nombre}</span>
                 <span className="mt-2 flex items-end justify-between">
                   <span className="font-serif text-lg font-semibold text-oro-oscuro">{$(p.precio_lista)}</span>
