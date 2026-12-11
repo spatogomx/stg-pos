@@ -1,0 +1,114 @@
+"use client";
+import { useState } from "react";
+import Papa from "papaparse";
+import { supabase } from "@/lib/supabase";
+import { Aviso, inputCls } from "@/components/ui";
+
+type Fila = Record<string, string>;
+const leer = (f: File) => new Promise<Fila[]>((ok, mal) =>
+  Papa.parse<Fila>(f, { header: true, skipEmptyLines: true, dynamicTyping: false, complete: (r) => ok(r.data), error: mal }));
+const limpio = (v?: string) => { const s = (v ?? "").trim(); return !s || s.toLowerCase() === "none" || s === "0000-00-00" ? null : s; };
+const num = (v?: string) => Number(String(v ?? "0").replace(/[^0-9.\-]/g, "")) || 0;
+const lotes = async <T,>(arr: T[], n: number, fn: (lote: T[]) => Promise<string | null>, avance: (p: string) => void) => {
+  for (let i = 0; i < arr.length; i += n) {
+    const e = await fn(arr.slice(i, i + n)); if (e) throw new Error(e);
+    avance(`${Math.min(i + n, arr.length)} de ${arr.length}`);
+  }
+};
+
+// Nombres de sucursal de MasterPOS → id de MasterPOS
+const MP: [RegExp, number][] = [[/tlalne/i, 2], [/delta/i, 7], [/lindavista 2/i, 25], [/lindavista/i, 9], [/adore|stg sat/i, 11],
+  [/sat[eé]lite/i, 10], [/toreo/i, 13], [/tepeyac/i, 21], [/santa fe/i, 24], [/atizap/i, 16]];
+
+export default function Importar() {
+  const [estado, setEstado] = useState("");
+  const [msg, setMsg] = useState<{ t: "error" | "ok"; m: string } | null>(null);
+  const [meses, setMeses] = useState("12");
+
+  const correr = async (nombre: string, f: File | undefined, fn: (rows: Fila[]) => Promise<string>) => {
+    if (!f) return;
+    setMsg(null); setEstado(`${nombre}: leyendo…`);
+    try { const r = await fn(await leer(f)); setMsg({ t: "ok", m: r }); }
+    catch (e) { setMsg({ t: "error", m: `${nombre}: ${(e as Error).message}` }); }
+    setEstado("");
+  };
+
+  const productos = async (rows: Fila[]) => {
+    const data = rows.filter((r) => limpio(r["SKU"])).map((r) => ({
+      sku: r["SKU"].trim(), nombre: r["Product Name"].trim(), proveedor: limpio(r["Supplier"]),
+      costo: num(r["Cost Price"]), precio_minimo: num(r["Min Price"]), precio_lista: num(r["Sale Price"]) }));
+    await lotes(data, 500, async (l) => (await supabase.from("productos").upsert(l, { onConflict: "sku" })).error?.message ?? null, (p) => setEstado(`Productos ${p}`));
+    return `${data.length} productos importados`;
+  };
+
+  const inventario = async (rows: Fila[]) => {
+    const { data: ps } = await supabase.from("productos").select("id,sku");
+    const { data: us } = await supabase.from("ubicaciones").select("id,masterpos_id");
+    const pid = new Map((ps || []).map((p) => [p.sku, p.id]));
+    const uid = new Map((us || []).map((u) => [u.masterpos_id, u.id]));
+    const faltan = new Set<string>();
+    const data = rows.flatMap((r) => {
+      const p = pid.get(r["SKU"]?.trim()); const u = uid.get(Number(r["LOCATION_ID"]));
+      if (!p) { faltan.add(r["SKU"]); return []; } if (!u) return [];
+      return [{ ubicacion_id: u, producto_id: p, cantidad: Math.round(num(r["CURRENT QTY"])), minimo: Math.round(num(r["MIN QTY"])), maximo: Math.round(num(r["MAX QTY"])) }];
+    });
+    await lotes(data, 500, async (l) => (await supabase.from("inventario").upsert(l)).error?.message ?? null, (p) => setEstado(`Inventario ${p}`));
+    return `${data.length} existencias importadas${faltan.size ? ` · ${faltan.size} SKUs no están en el catálogo (se omitieron)` : ""}`;
+  };
+
+  const clientes = async (rows: Fila[]) => {
+    const data = rows.filter((r) => limpio(r["Name"])).map((r) => {
+      const cumple = limpio(r["Birth Day"]);
+      return { nombre: r["Name"].replace(/\s+/g, " ").trim(), email: limpio(r["Email"]),
+        telefono: limpio(r["Phone"])?.replace(/\D/g, "") || null, telefono2: limpio(r["Phone2"])?.replace(/\D/g, "") || null,
+        cumpleanos: cumple && /^\d{4}-\d{2}-\d{2}$/.test(cumple) && !cumple.startsWith("0000") ? cumple : null, notas: limpio(r["Notes"]) };
+    });
+    await lotes(data, 1000, async (l) => (await supabase.from("clientes").insert(l)).error?.message ?? null, (p) => setEstado(`Clientes ${p}`));
+    return `${data.length} clientes importados`;
+  };
+
+  const usuarios = async (rows: Fila[]) => {
+    const data = rows.filter((r) => limpio(r["usuario"])).map((r) => ({
+      usuario: r["usuario"].trim().toLowerCase(), nombre: r["nombre"].trim(), telefono: limpio(r["telefono"]),
+      nivel: limpio(r["nivel"]) || "N1", esquema: limpio(r["esquema"]) || "islas_diario", fecha_ingreso: limpio(r["fecha_ingreso"]) }));
+    await lotes(data, 200, async (l) => (await supabase.from("usuarios").upsert(l, { onConflict: "usuario" })).error?.message ?? null, (p) => setEstado(`Asesores ${p}`));
+    return `${data.length} asesores importados. Ahora crea su acceso en la pestaña Usuarios.`;
+  };
+
+  const apartados = async (rows: Fila[]) => {
+    const limite = new Date(); limite.setMonth(limite.getMonth() - (Number(meses) || 12));
+    const sel = rows.filter((r) => new Date(r["fecha"].replace(" ", "T")) >= limite);
+    let n = 0;
+    for (const r of sel) {
+      const mp = MP.find(([re]) => re.test(r["sucursal"]))?.[1] ?? null;
+      const { error } = await supabase.rpc("importar_apartado", { p: { ...r, masterpos_ubicacion: mp } });
+      if (error) throw new Error(`${r["codigo"]}: ${error.message}`);
+      if (++n % 50 === 0) setEstado(`Apartados ${n} de ${sel.length}`);
+    }
+    return `${n} apartados abiertos importados (últimos ${meses} meses)`;
+  };
+
+  const Fila = ({ titulo, desc, fn }: { titulo: string; desc: string; fn: (rows: Fila[]) => Promise<string> }) => (
+    <div className="flex flex-wrap items-center gap-3 border-t py-3">
+      <div className="min-w-60 flex-1"><div className="font-medium">{titulo}</div><div className="text-xs text-stone-500">{desc}</div></div>
+      <input type="file" accept=".csv" disabled={!!estado} onChange={(e) => correr(titulo, e.target.files?.[0], fn)} />
+    </div>
+  );
+
+  return (
+    <div>
+      <p className="mb-2 text-sm text-stone-600">Sube los archivos de la carpeta <b>datos-masterpos</b> en este orden. Se pueden volver a subir: productos, inventario y asesores se actualizan sin duplicar.</p>
+      {estado && <Aviso tipo="info">{estado}</Aviso>}
+      {msg && <Aviso tipo={msg.t}>{msg.m}</Aviso>}
+      <Fila titulo="1. Productos" desc="catalogo_productos_11dic2026.csv" fn={productos} />
+      <Fila titulo="2. Inventario" desc="stg_inventario_por_sucursal_11dic2026.csv" fn={inventario} />
+      <Fila titulo="3. Asesores" desc="stg_asesores_activos.csv" fn={usuarios} />
+      <Fila titulo="4. Clientes" desc="stg_clientes_11dic2026.csv (45 mil, tarda ~1 minuto; súbelo una sola vez)" fn={clientes} />
+      <div className="flex flex-wrap items-center gap-3 border-t py-3">
+        <div className="min-w-60 flex-1"><div className="font-medium">5. Apartados abiertos</div><div className="text-xs text-stone-500">stg_apartados_abiertos_11dic2026.csv · después de clientes</div></div>
+        <label className="text-sm">Últimos <input className={inputCls + " inline w-16"} value={meses} onChange={(e) => setMeses(e.target.value.replace(/\D/g, ""))} /> meses</label>
+        <input type="file" accept=".csv" disabled={!!estado} onChange={(e) => correr("Apartados", e.target.files?.[0], apartados)} />
+      </div>
+    </div>
+  );
+}

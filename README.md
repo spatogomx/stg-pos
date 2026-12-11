@@ -1,36 +1,22 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# STG POS · Caja de Spa To Go
 
-## Getting Started
+App propia de punto de venta (reemplazo de MasterPOS). Next.js + Supabase, desplegada en Vercel.
 
-First, run the development server:
+## Qué hace (v1)
+- Abrir día con conteo de efectivo en pesos; cerrar día con arqueo obligatorio y diferencia.
+- Venta con precio editable entre mínimo y lista, venta compartida por %, cliente, pagos mixtos.
+- Apartados con anticipo mínimo configurable (1%), abonos y liquidación; búsqueda por código, nombre o teléfono.
+- Inventario por sucursal y bodega: existencias, mermas/testers, traspasos con recepción.
+- Comisiones con las escalas reales (islas diario, tienda semanal, especiales, híbrido ÷1.08) y apoyo a nuevos.
+- Importación de datos de MasterPOS (productos, inventario, asesores, clientes, apartados).
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Instalación
+1. Supabase → SQL Editor → pegar y correr `supabase/schema.sql` (una sola vez).
+2. Supabase → Authentication → Add user: `tom@stg-pos.local` con contraseña y "Auto Confirm". Se liga solo al usuario admin `tom`.
+3. Vercel → importar este repositorio y agregar variables de entorno:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `SUPABASE_SERVICE_ROLE_KEY` (solo para crear accesos de asesores; nunca se expone al navegador)
+4. Entrar con usuario `tom` → Administración → Importar de MasterPOS.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Los usuarios entran con su nombre de usuario; internamente su correo es `<usuario>@stg-pos.local`.

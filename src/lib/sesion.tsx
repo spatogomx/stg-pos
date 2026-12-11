@@ -1,0 +1,72 @@
+"use client";
+import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from "react";
+import { supabase } from "./supabase";
+
+export type Usuario = { id: string; usuario: string; nombre: string; rol: "asesor" | "gerente" | "admin"; nivel: string; esquema: string };
+export type Ubicacion = { id: number; nombre: string; tipo: string };
+export type Turno = { id: number; efectivo_inicial: number; abierto: string } | null;
+
+type Ctx = {
+  cargando: boolean;
+  usuario: Usuario | null;
+  ubicaciones: Ubicacion[];
+  ubicacion: Ubicacion | null;
+  elegirUbicacion: (id: number) => void;
+  turno: Turno;
+  refrescarTurno: () => Promise<void>;
+  salir: () => Promise<void>;
+};
+
+const C = createContext<Ctx>({} as Ctx);
+export const useSesion = () => useContext(C);
+
+export function SesionProvider({ children }: { children: ReactNode }) {
+  const [cargando, setCargando] = useState(true);
+  const [usuario, setUsuario] = useState<Usuario | null>(null);
+  const [ubicaciones, setUbicaciones] = useState<Ubicacion[]>([]);
+  const [ubicacionId, setUbicacionId] = useState<number | null>(null);
+  const [turno, setTurno] = useState<Turno>(null);
+
+  const cargar = useCallback(async () => {
+    const { data: s } = await supabase.auth.getSession();
+    if (!s.session) { setUsuario(null); setCargando(false); return; }
+    const { data: u } = await supabase.from("usuarios").select("id,usuario,nombre,rol,nivel,esquema")
+      .eq("auth_id", s.session.user.id).single();
+    setUsuario(u as Usuario);
+    const { data: ub } = await supabase.from("ubicaciones").select("id,nombre,tipo").eq("activa", true).order("id");
+    setUbicaciones((ub as Ubicacion[]) || []);
+    let guardada: number | null = null;
+    try { guardada = Number(localStorage.getItem("stg_ubicacion")) || null; } catch {}
+    setUbicacionId(guardada);
+    setCargando(false);
+  }, []);
+
+  useEffect(() => {
+    cargar();
+    const { data } = supabase.auth.onAuthStateChange(() => cargar());
+    return () => data.subscription.unsubscribe();
+  }, [cargar]);
+
+  const refrescarTurno = useCallback(async () => {
+    if (!ubicacionId) { setTurno(null); return; }
+    const { data } = await supabase.from("turnos").select("id,efectivo_inicial,abierto")
+      .eq("ubicacion_id", ubicacionId).is("cerrado", null).maybeSingle();
+    setTurno(data as Turno);
+  }, [ubicacionId]);
+
+  useEffect(() => { refrescarTurno(); }, [refrescarTurno]);
+
+  const elegirUbicacion = (id: number) => {
+    try { localStorage.setItem("stg_ubicacion", String(id)); } catch {}
+    setUbicacionId(id);
+  };
+
+  const salir = async () => { await supabase.auth.signOut(); setUsuario(null); };
+
+  const ubicacion = ubicaciones.find((u) => u.id === ubicacionId) || null;
+  return (
+    <C.Provider value={{ cargando, usuario, ubicaciones, ubicacion, elegirUbicacion, turno, refrescarTurno, salir }}>
+      {children}
+    </C.Provider>
+  );
+}
