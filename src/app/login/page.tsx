@@ -16,8 +16,9 @@ export default function Login() {
     const email = u.includes("@") ? u : emailDe(u);
     const { data, error } = await supabase.auth.signInWithPassword({ email, password: pass });
     if (error) { setEnviando(false); return setError(`No se pudo entrar con ${email}: ${error.message === "Invalid login credentials" ? "usuario o contraseña incorrectos" : error.message}`); }
-    const { data: fila } = await supabase.from("usuarios").select("id,activo").eq("auth_id", data.user.id).maybeSingle();
+    const { data: fila, error: e2 } = await supabase.from("usuarios").select("id,activo").eq("auth_id", data.user.id).maybeSingle();
     setEnviando(false);
+    if (e2) { await supabase.auth.signOut(); return setError(`Error al leer tu usuario: ${e2.message}`); }
     if (!fila) { await supabase.auth.signOut(); return setError(`La contraseña es correcta, pero el acceso ${email} no está ligado a ningún usuario de la app. Pide a un administrador que lo ligue.`); }
     if (!fila.activo) { await supabase.auth.signOut(); return setError("Este usuario está desactivado."); }
     window.location.href = "/";

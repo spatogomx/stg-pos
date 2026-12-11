@@ -434,6 +434,12 @@ left join lateral (
 order by a.nombre, a.periodo
 $$;
 
+-- ───────── Permisos para la API (los proyectos nuevos no los dan automáticamente) ─────────
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on all functions in schema public to authenticated;
+
 -- ───────── Seguridad (RLS) ─────────
 do $$ declare t text; begin
   foreach t in array array['config','ubicaciones','usuarios','productos','clientes','inventario','movimientos_inventario',
@@ -491,3 +497,6 @@ insert into usuarios (usuario, nombre, rol, nivel) values ('tom', 'Tom', 'admin'
 update usuarios u set auth_id = au.id
 from auth.users au
 where u.usuario = split_part(lower(au.email), '@', 1) and u.auth_id is null;
+
+-- Funciones creadas después de los grants de arriba
+grant execute on all functions in schema public to authenticated;
