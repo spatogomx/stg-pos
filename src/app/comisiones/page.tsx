@@ -4,7 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { $, hoyMX } from "@/lib/fmt";
 import { Tarjeta, inputCls } from "@/components/ui";
 
-type Row = { usuario_id: string; nombre: string; nivel: string; esquema: string; periodo: string; venta_con_iva: number; porcentaje: number; base_sin_iva: number; comision: number };
+type Row = { usuario_id: string; nombre: string; nivel: string; esquema: string; sucursal: string; periodo: string; venta_con_iva: number; porcentaje: number; base_comision: number; comision: number };
 const ESQ: Record<string, string> = { islas_diario: "Isla (diario)", tienda_semanal: "Tienda (semanal)", especial_semanal: "Especial (semanal)", hibrido_medio_iva: "Híbrido ÷1.08" };
 
 const lunes = (d: Date) => { const x = new Date(d); const w = (x.getUTCDay() + 6) % 7; x.setUTCDate(x.getUTCDate() - w); return x; };
@@ -61,14 +61,14 @@ export default function Comisiones() {
           <input type="date" className={inputCls + " w-40"} value={desde} onChange={(e) => setDesde(e.target.value)} /> a
           <input type="date" className={inputCls + " w-40"} value={hasta} onChange={(e) => setHasta(e.target.value)} />
         </div>}>
-        <p className="mb-3 text-sm text-stone-500">Se calcula sobre lo cobrado en el periodo (ventas y abonos de apartados), repartido según el % de cada asesor. Las escalas de tienda y especiales son semanales (lunes a domingo): usa semanas completas.</p>
+        <p className="mb-3 text-sm text-stone-500">Sobre lo cobrado en el periodo (ventas y abonos de apartados), según el % de cada asesor. <b>Islas:</b> sobre el total con IVA. <b>Tiendas:</b> sobre venta ÷1.16 (Brandon y LeoM ÷1.08). Fijos de tienda y especiales van por semana (lunes a domingo): usa semanas completas.</p>
         <table className="w-full text-sm">
           <thead><tr className="text-left text-stone-500"><th>Asesor</th><th>Nivel</th><th>Esquema</th><th className="text-right">Venta cobrada</th><th className="text-right">Comisión</th><th className="text-right">Apoyo nuevos</th><th className="text-right">Total</th></tr></thead>
           <tbody>
             {porAsesor.map(([id, a]) => (
               <tr key={id} className="border-t align-top">
                 <td className="py-2"><details><summary className="cursor-pointer font-medium">{a.nombre}</summary>
-                  {a.detalle.map((d) => <div key={d.periodo} className="text-xs text-stone-500">{String(d.periodo).slice(0, 10)}: {$(d.venta_con_iva)} → {d.porcentaje}% = {$(d.comision)}</div>)}
+                  {a.detalle.map((d) => <div key={d.periodo + d.sucursal} className="text-xs text-stone-500">{String(d.periodo).slice(0, 10)} · {d.sucursal}: venta {$(d.venta_con_iva)} · base {$(d.base_comision)} × {d.porcentaje}% = {$(d.comision)}</div>)}
                 </details></td>
                 <td>{a.nivel}</td><td>{ESQ[a.esquema]}</td>
                 <td className="text-right">{$(a.venta)}</td><td className="text-right">{$(a.comision)}</td>
