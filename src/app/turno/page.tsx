@@ -50,7 +50,7 @@ export default function TurnoPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">{turno ? "Cerrar el día" : "Abrir el día"} · {ubicacion.nombre}</h1>
+      <h1 className="font-serif text-4xl">{turno ? "Cerrar el día" : "Abrir el día"} · {ubicacion.nombre}</h1>
       {msg && <Aviso tipo={msg.t}>{msg.m}</Aviso>}
       {turno && (
         <Tarjeta titulo="Lo cobrado hoy">

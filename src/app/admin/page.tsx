@@ -17,7 +17,7 @@ export default function Admin() {
     <div className="space-y-4">
       <div className="flex gap-2">
         {(["usuarios", "productos", "config", "importar"] as const).map((t) => (
-          <button key={t} onClick={() => setTab(t)} className={`rounded-lg px-4 py-2 ${tab === t ? "bg-teal-700 text-white" : "bg-white border border-stone-300"}`}>
+          <button key={t} onClick={() => setTab(t)} className={`rounded-lg px-4 py-2 ${tab === t ? "bg-carbon text-oro-claro" : "bg-white border border-stone-300"}`}>
             {{ usuarios: "Usuarios", productos: "Productos y precios", config: "Configuración", importar: "Importar de MasterPOS" }[t]}</button>
         ))}
       </div>
@@ -83,7 +83,7 @@ function Usuarios() {
               <td><input type="checkbox" checked={u.activo} onChange={(e) => cambiar(u, "activo", e.target.checked)} /></td>
               <td className="whitespace-nowrap">
                 <input type="password" className={sel + " w-28"} placeholder={u.auth_id ? "nueva contraseña" : "contraseña"} value={pass[u.id] || ""} onChange={(e) => setPass({ ...pass, [u.id]: e.target.value })} />
-                <button className="ml-1 text-teal-700 underline disabled:opacity-40" disabled={(pass[u.id] || "").length < 6} onClick={() => acceso(u)}>{u.auth_id ? "Cambiar" : "Crear"}</button>
+                <button className="ml-1 text-oro-oscuro underline disabled:opacity-40" disabled={(pass[u.id] || "").length < 6} onClick={() => acceso(u)}>{u.auth_id ? "Cambiar" : "Crear"}</button>
               </td>
             </tr>
           ))}</tbody>
@@ -106,7 +106,7 @@ function Productos() {
   };
   return (
     <Tarjeta titulo="Productos y precios" accion={<input className={inputCls + " w-56"} placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />}>
-      {msg && <p className="mb-2 text-sm text-teal-800">{msg}</p>}
+      {msg && <p className="mb-2 text-sm text-oro-oscuro">{msg}</p>}
       <table className="w-full text-sm">
         <thead><tr className="text-left text-stone-500"><th>Producto</th><th>SKU</th><th>Marca</th><th className="text-right">Costo</th><th className="text-right">Mínimo</th><th className="text-right">Lista</th><th>Activo</th></tr></thead>
         <tbody>{ps.filter((p) => !q || p.nombre.toLowerCase().includes(q.toLowerCase()) || p.sku.includes(q)).map((p) => (
@@ -136,7 +136,7 @@ function Config() {
       <label className="flex items-center gap-2">Anticipo mínimo de apartado:
         <input className="w-20 rounded border px-2 py-1 text-right" value={pct} onChange={(e) => setPct(e.target.value)} /> % del total
         <Btn onClick={guardar}>Guardar</Btn></label>
-      {msg && <p className="mt-2 text-sm text-teal-800">{msg}</p>}
+      {msg && <p className="mt-2 text-sm text-oro-oscuro">{msg}</p>}
     </Tarjeta>
   );
 }

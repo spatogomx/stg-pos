@@ -33,8 +33,10 @@ export default function Venta() {
     (async () => {
       const { data: ps } = await supabase.from("productos").select("id,sku,nombre,proveedor,precio_minimo,precio_lista").eq("activo", true).order("nombre");
       const { data: inv } = await supabase.from("inventario").select("producto_id,cantidad").eq("ubicacion_id", ubicacion.id);
+      // Solo la mercancía asignada a esta sucursal
       const ex = new Map((inv || []).map((i) => [i.producto_id, i.cantidad]));
-      setProductos((ps || []).map((p) => ({ ...p, precio_minimo: Number(p.precio_minimo), precio_lista: Number(p.precio_lista), existencia: ex.get(p.id) ?? 0 })));
+      setProductos((ps || []).filter((p) => ex.has(p.id))
+        .map((p) => ({ ...p, precio_minimo: Number(p.precio_minimo), precio_lista: Number(p.precio_lista), existencia: ex.get(p.id) ?? 0 })));
       const { data: us } = await supabase.from("usuarios").select("id,nombre").eq("activo", true).order("nombre");
       setAsesores((us as Asesor[]) || []);
       const { data: cfg } = await supabase.from("config").select("valor").eq("clave", "anticipo_minimo_pct").single();
@@ -46,8 +48,8 @@ export default function Venta() {
 
   const filtrados = useMemo(() => {
     const s = q.trim().toLowerCase();
-    if (!s) return [];
-    return productos.filter((p) => p.nombre.toLowerCase().includes(s) || p.sku.includes(s)).slice(0, 12);
+    const base = s ? productos.filter((p) => p.nombre.toLowerCase().includes(s) || p.sku.includes(s)) : productos;
+    return [...base].sort((a, b) => Number(b.existencia > 0) - Number(a.existencia > 0) || a.nombre.localeCompare(b.nombre));
   }, [q, productos]);
 
   const total = lineas.reduce((s, l) => s + (Number(l.precio) || 0) * l.cantidad, 0);
@@ -120,16 +122,20 @@ export default function Venta() {
       <div className="space-y-4">
         <Tarjeta titulo="Productos">
           <input className={inputCls} placeholder="Busca por nombre o SKU" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
-          {filtrados.length > 0 && (
-            <ul className="mt-1 max-h-80 divide-y overflow-auto rounded-lg border border-stone-200">
-              {filtrados.map((p) => (
-                <li key={p.id}><button onClick={() => agregar(p)} className="flex w-full justify-between px-3 py-2 text-left hover:bg-stone-50">
-                  <span>{p.nombre} <span className="text-xs text-stone-400">{p.sku}</span></span>
-                  <span className="text-sm"><b>{$(p.precio_lista)}</b> <span className={p.existencia > 0 ? "text-stone-500" : "text-red-600"}>· {p.existencia} pz</span></span>
-                </button></li>
-              ))}
-            </ul>
-          )}
+          <p className="mt-2 text-xs text-stone-500">{productos.length} productos de {ubicacion.nombre}</p>
+          <div className="mt-3 grid max-h-[22rem] grid-cols-2 gap-2 overflow-auto pr-1 sm:grid-cols-3">
+            {filtrados.map((p) => (
+              <button key={p.id} onClick={() => agregar(p)}
+                className="group flex flex-col justify-between rounded-xl border border-linea bg-marfil p-3 text-left transition hover:border-oro hover:bg-white">
+                <span className="text-sm font-medium leading-snug text-carbon">{p.nombre}</span>
+                <span className="mt-2 flex items-end justify-between">
+                  <span className="font-serif text-lg font-semibold text-oro-oscuro">{$(p.precio_lista)}</span>
+                  <span className={`text-xs ${p.existencia > 0 ? "text-stone-500" : "text-[#7a2e22]"}`}>{p.existencia} pz</span>
+                </span>
+              </button>
+            ))}
+            {filtrados.length === 0 && <p className="col-span-full py-6 text-center text-stone-500">Ningún producto de esta sucursal coincide.</p>}
+          </div>
           {lineas.length > 0 && (
             <table className="mt-4 w-full text-sm">
               <thead><tr className="text-left text-stone-500"><th>Producto</th><th className="w-16">Cant.</th><th className="w-36">Precio</th><th className="w-28 text-right">Importe</th><th /></tr></thead>
@@ -177,11 +183,11 @@ export default function Venta() {
         <Tarjeta titulo="Cobro">
           <div className="mb-3 grid grid-cols-2 gap-2">
             {(["venta", "apartado"] as const).map((t) => (
-              <button key={t} onClick={() => setTipo(t)} className={`rounded-lg border px-3 py-2 font-medium ${tipo === t ? "border-teal-700 bg-teal-700 text-white" : "border-stone-300"}`}>
+              <button key={t} onClick={() => setTipo(t)} className={`rounded-lg border px-3 py-2 font-medium ${tipo === t ? "border-carbon bg-carbon text-oro-claro" : "border-stone-300"}`}>
                 {t === "venta" ? "Venta" : "Apartado"}</button>
             ))}
           </div>
-          <div className="mb-3 text-3xl font-bold">{$(total)}</div>
+          <div className="mb-3 font-serif text-5xl font-semibold text-carbon">{$(total)}</div>
           {tipo === "apartado" && total > 0 && <p className="mb-2 text-sm text-stone-600">Anticipo mínimo ({anticipoPct}%): <b>{$(anticipoMin)}</b></p>}
           <div className="space-y-2">
             {pagos.map((p, i) => (

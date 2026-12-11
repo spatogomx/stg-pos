@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { supabase, emailDe } from "@/lib/supabase";
 import { Btn, Campo, inputCls, Aviso } from "@/components/ui";
+import Logo from "@/components/Logo";
 
 export default function Login() {
   const [usuario, setUsuario] = useState("");
@@ -25,13 +26,13 @@ export default function Login() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
-      <form onSubmit={entrar} className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-8 shadow">
-        <h1 className="text-center text-2xl font-bold text-teal-800">Spa To Go · Caja</h1>
+    <div className="flex min-h-screen items-center justify-center bg-carbon p-4" style={{ backgroundImage: "radial-gradient(ellipse at top, rgba(176,141,87,0.18), transparent 60%)" }}>
+      <form onSubmit={entrar} className="w-full max-w-sm space-y-5 rounded-3xl border border-oro/30 bg-marfil p-9 shadow-2xl">
+        <div className="pb-2 text-center"><Logo grande /></div>
         <Campo label="Usuario"><input className={inputCls} value={usuario} onChange={(e) => setUsuario(e.target.value)} autoFocus autoCapitalize="none" /></Campo>
         <Campo label="Contraseña"><input className={inputCls} type="password" value={pass} onChange={(e) => setPass(e.target.value)} /></Campo>
         {error && <Aviso tipo="error">{error}</Aviso>}
-        <Btn type="submit" disabled={enviando || !usuario || !pass} className="w-full">Entrar</Btn>
+        <Btn type="submit" disabled={enviando || !usuario || !pass} className="w-full py-3">Entrar</Btn>
       </form>
     </div>
   );

@@ -27,7 +27,7 @@ export default function Recibos() {
       <Tarjeta titulo={`Recibos · ${ubicacion.nombre}`} accion={<input type="date" className={inputCls + " w-44"} value={dia} onChange={(e) => setDia(e.target.value)} />}>
         <ul className="divide-y">
           {lista.map((v) => (
-            <li key={v.id}><button onClick={() => setSel(v)} className={`w-full px-2 py-2 text-left hover:bg-stone-50 ${sel?.id === v.id ? "bg-teal-50" : ""}`}>
+            <li key={v.id}><button onClick={() => setSel(v)} className={`w-full px-2 py-2 text-left hover:bg-stone-50 ${sel?.id === v.id ? "bg-crema" : ""}`}>
               <div className="flex justify-between"><span className="font-mono text-sm">{v.codigo}</span><b>{$(v.total)}</b></div>
               <div className="text-xs text-stone-500">{fecha(v.fecha)} · {v.tipo === "apartado" ? `Apartado (${v.estatus})` : "Venta"} · {v.cliente_nombre || "Sin cliente"}</div>
             </button></li>

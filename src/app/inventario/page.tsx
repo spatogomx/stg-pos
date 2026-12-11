@@ -9,7 +9,9 @@ type Fila = { producto_id: number; cantidad: number; productos: { nombre: string
 type Tr = { id: number; enviado: string; origen: { nombre: string }; traspaso_items: { producto_id: number; enviado: number; productos: { nombre: string } }[] };
 
 export default function Inventario() {
-  const { ubicacion, ubicaciones } = useSesion();
+  const { ubicacion, ubicaciones, usuario } = useSesion();
+  const [catalogo, setCatalogo] = useState<{ id: number; nombre: string }[]>([]);
+  const [asignar, setAsignar] = useState("");
   const [filas, setFilas] = useState<Fila[]>([]);
   const [q, setQ] = useState("");
   const [modo, setModo] = useState<"merma" | "traspaso" | null>(null);
@@ -30,6 +32,8 @@ export default function Inventario() {
     const { data: tr } = await supabase.from("traspasos").select("id,enviado,origen:ubicaciones!traspasos_origen_id_fkey(nombre),traspaso_items(producto_id,enviado,productos(nombre))")
       .eq("destino_id", ubicacion.id).eq("estatus", "en_transito");
     setPendientes((tr as unknown as Tr[]) || []);
+    const { data: cat } = await supabase.from("productos").select("id,nombre").eq("activo", true).order("nombre");
+    setCatalogo(cat || []);
   }, [ubicacion]);
   useEffect(() => { cargar(); }, [cargar]);
 
@@ -48,6 +52,17 @@ export default function Inventario() {
     const { data, error } = await supabase.rpc("enviar_traspaso", { p_origen: ubicacion.id, p_destino: Number(destino), p_items: carrito.map(({ producto_id, cantidad }) => ({ producto_id, cantidad })) });
     if (error) return setMsg({ t: "error", m: errorTexto(error) });
     setMsg({ t: "ok", m: `Traspaso TR-${data} enviado` }); setModo(null); setCarrito([]); cargar();
+  };
+  const asignarProducto = async () => {
+    const { error } = await supabase.from("inventario").upsert({ ubicacion_id: ubicacion.id, producto_id: Number(asignar), cantidad: 0 }, { onConflict: "ubicacion_id,producto_id", ignoreDuplicates: true });
+    if (error) return setMsg({ t: "error", m: error.message });
+    setMsg({ t: "ok", m: "Producto asignado a la sucursal" }); setAsignar(""); cargar();
+  };
+  const quitarProducto = async (f: Fila) => {
+    if (f.cantidad !== 0) return setMsg({ t: "error", m: "Solo se puede quitar un producto con 0 piezas. Primero tráspasalo a otra sucursal." });
+    const { error } = await supabase.from("inventario").delete().eq("ubicacion_id", ubicacion.id).eq("producto_id", f.producto_id);
+    if (error) return setMsg({ t: "error", m: error.message });
+    setMsg({ t: "ok", m: `${f.productos.nombre} ya no se vende en ${ubicacion.nombre}` }); cargar();
   };
   const recibir = async (t: Tr) => {
     const items = t.traspaso_items.map((i) => ({ producto_id: i.producto_id, cantidad: Number(recibido[`${t.id}-${i.producto_id}`] ?? i.enviado) }));
@@ -104,12 +119,25 @@ export default function Inventario() {
           )}
         </Tarjeta>
       )}
+      {usuario?.rol === "admin" && (
+        <Tarjeta titulo="Mercancía de esta sucursal">
+          <p className="mb-2 text-sm text-stone-500">En Vender solo aparecen los productos asignados a {ubicacion.nombre}.</p>
+          <div className="flex gap-2">
+            <select className={inputCls} value={asignar} onChange={(e) => setAsignar(e.target.value)}>
+              <option value="">Asignar un producto…</option>
+              {catalogo.filter((c) => !filas.some((f) => f.producto_id === c.id)).map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+            </select>
+            <Btn onClick={asignarProducto} disabled={!asignar}>Asignar</Btn>
+          </div>
+        </Tarjeta>
+      )}
       <Tarjeta titulo={`Existencias · ${ubicacion.nombre}`} accion={<input className={inputCls + " w-56"} placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />}>
         <table className="w-full text-sm">
           <thead><tr className="text-left text-stone-500"><th>Producto</th><th>SKU</th><th>Marca</th><th className="text-right">Piezas</th></tr></thead>
           <tbody>{vista.map((f) => (
             <tr key={f.producto_id} className="border-t"><td className="py-1">{f.productos.nombre}</td><td>{f.productos.sku}</td><td>{f.productos.proveedor}</td>
-              <td className={`text-right font-medium ${f.cantidad < 0 ? "text-red-700" : ""}`}>{f.cantidad}</td></tr>
+              <td className={`text-right font-medium ${f.cantidad < 0 ? "text-[#7a2e22]" : ""}`}>{f.cantidad}</td>
+              {usuario?.rol === "admin" && <td className="text-right"><button className="text-xs text-stone-400 hover:text-[#7a2e22]" onClick={() => quitarProducto(f)}>Quitar</button></td>}</tr>
           ))}</tbody>
         </table>
       </Tarjeta>

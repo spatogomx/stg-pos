@@ -36,7 +36,7 @@ export default function BuscarCliente({ valor, onElegir }: { valor: Cliente | nu
   };
 
   if (valor) return (
-    <div className="flex items-center justify-between rounded-lg bg-teal-50 px-3 py-2">
+    <div className="flex items-center justify-between rounded-lg bg-crema px-3 py-2">
       <span><b>{valor.nombre}</b> {valor.telefono && <span className="text-stone-500">· {valor.telefono}</span>}</span>
       <button className="text-sm underline" onClick={() => onElegir(null)}>Cambiar</button>
     </div>

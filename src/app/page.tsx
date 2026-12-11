@@ -25,7 +25,7 @@ export default function Inicio() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">Hola, {usuario?.nombre}</h1>
+      <h1 className="font-serif text-4xl">Hola, {usuario?.nombre}</h1>
       <Tarjeta titulo="Sucursal de esta computadora">
         <select className={inputCls + " max-w-sm"} value={ubicacion?.id || ""} onChange={(e) => elegirUbicacion(Number(e.target.value))}>
           <option value="">Elige la sucursal…</option>
@@ -38,19 +38,19 @@ export default function Inicio() {
           {!turno && <p className="mb-3 text-stone-600">Para vender hay que abrir el día y contar el efectivo inicial.</p>}
           {resumen && (
             <div className="mb-4 grid grid-cols-3 gap-3 text-center">
-              <div><div className="text-2xl font-bold">{$(resumen.cobrado)}</div><div className="text-sm text-stone-500">Cobrado hoy</div></div>
-              <div><div className="text-2xl font-bold">{resumen.ventas}</div><div className="text-sm text-stone-500">Ventas</div></div>
-              <div><div className="text-2xl font-bold">{resumen.apartados}</div><div className="text-sm text-stone-500">Apartados nuevos</div></div>
+              <div><div className="font-serif text-4xl font-semibold">{$(resumen.cobrado)}</div><div className="text-sm text-stone-500">Cobrado hoy</div></div>
+              <div><div className="font-serif text-4xl font-semibold">{resumen.ventas}</div><div className="text-sm text-stone-500">Ventas</div></div>
+              <div><div className="font-serif text-4xl font-semibold">{resumen.apartados}</div><div className="text-sm text-stone-500">Apartados nuevos</div></div>
             </div>
           )}
           <div className="flex flex-wrap gap-2">
             {turno ? (
               <>
-                <Link href="/venta" className="rounded-lg bg-teal-700 px-5 py-3 font-medium text-white">Nueva venta</Link>
-                <Link href="/apartados" className="rounded-lg border border-stone-300 bg-white px-5 py-3 font-medium">Abonar a un apartado</Link>
+                <Link href="/venta" className="rounded-xl bg-carbon px-6 py-3.5 font-medium text-oro-claro">Nueva venta</Link>
+                <Link href="/apartados" className="rounded-xl border border-linea bg-white px-6 py-3.5 font-medium">Abonar a un apartado</Link>
               </>
             ) : (
-              <Link href="/turno" className="rounded-lg bg-teal-700 px-5 py-3 font-medium text-white">Abrir el día</Link>
+              <Link href="/turno" className="rounded-xl bg-carbon px-6 py-3.5 font-medium text-oro-claro">Abrir el día</Link>
             )}
           </div>
         </Tarjeta>

@@ -56,7 +56,7 @@ export default function Apartados() {
         {!q && <p className="mt-1 text-xs text-stone-500">Mostrando los de {ubicacion?.nombre || "todas las sucursales"}. Al buscar se ve toda la empresa.</p>}
         <ul className="mt-2 divide-y">
           {lista.map((v) => (
-            <li key={v.id}><button onClick={() => { setSel(v); setMsg(null); }} className={`w-full px-2 py-2 text-left hover:bg-stone-50 ${sel?.id === v.id ? "bg-teal-50" : ""}`}>
+            <li key={v.id}><button onClick={() => { setSel(v); setMsg(null); }} className={`w-full px-2 py-2 text-left hover:bg-stone-50 ${sel?.id === v.id ? "bg-crema" : ""}`}>
               <div className="flex justify-between"><b>{v.cliente_nombre || "Sin cliente"}</b><span className="text-red-700">{$(v.total - v.pagado)}</span></div>
               <div className="text-xs text-stone-500">{v.codigo} · {v.ubicaciones?.nombre} · {fecha(v.fecha)}</div>
             </button></li>
