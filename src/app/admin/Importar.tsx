@@ -33,27 +33,41 @@ export default function Importar() {
     setEstado("");
   };
 
+  // SKUs que MasterPOS usa para conceptos internos, no son productos
+  const NO_PRODUCTO = new Set(["layaway_payment", "storecredit"]);
+
   const productos = async (rows: Fila[]) => {
-    const data = rows.filter((r) => limpio(r["SKU"])).map((r) => ({
-      sku: r["SKU"].trim(), nombre: r["Product Name"].trim(), proveedor: limpio(r["Supplier"]),
-      costo: num(r["Cost Price"]), precio_minimo: num(r["Min Price"]), precio_lista: num(r["Sale Price"]) }));
+    const vistos = new Map<string, number>();
+    const repetidos: string[] = [];
+    const data = rows.filter((r) => limpio(r["SKU"]) && !NO_PRODUCTO.has(r["SKU"].trim().toLowerCase())).map((r) => {
+      const base = r["SKU"].trim();
+      const n = (vistos.get(base) || 0) + 1; vistos.set(base, n);
+      if (n > 1) repetidos.push(`${base} (${r["Product Name"].trim()})`);
+      return { sku: n > 1 ? `${base}-${n}` : base, nombre: r["Product Name"].trim(), proveedor: limpio(r["Supplier"]),
+        costo: num(r["Cost Price"]), precio_minimo: num(r["Min Price"]), precio_lista: num(r["Sale Price"]) };
+    });
     await lotes(data, 500, async (l) => (await supabase.from("productos").upsert(l, { onConflict: "sku" })).error?.message ?? null, (p) => setEstado(`Productos ${p}`));
-    return `${data.length} productos importados`;
+    return `${data.length} productos importados` + (repetidos.length ? `. SKUs repetidos en MasterPOS (se les agregó -2): ${repetidos.join(", ")}` : "");
   };
 
   const inventario = async (rows: Fila[]) => {
-    const { data: ps } = await supabase.from("productos").select("id,sku");
+    const { data: ps } = await supabase.from("productos").select("id,sku,nombre");
     const { data: us } = await supabase.from("ubicaciones").select("id,masterpos_id");
-    const pid = new Map((ps || []).map((p) => [p.sku, p.id]));
+    const porNombre = new Map((ps || []).map((p) => [p.nombre.trim().toLowerCase(), p.id]));
+    const porSku = new Map((ps || []).map((p) => [p.sku, p.id]));
     const uid = new Map((us || []).map((u) => [u.masterpos_id, u.id]));
     const faltan = new Set<string>();
-    const data = rows.flatMap((r) => {
-      const p = pid.get(r["SKU"]?.trim()); const u = uid.get(Number(r["LOCATION_ID"]));
-      if (!p) { faltan.add(r["SKU"]); return []; } if (!u) return [];
-      return [{ ubicacion_id: u, producto_id: p, cantidad: Math.round(num(r["CURRENT QTY"])), minimo: Math.round(num(r["MIN QTY"])), maximo: Math.round(num(r["MAX QTY"])) }];
-    });
+    const unicos = new Map<string, { ubicacion_id: number; producto_id: number; cantidad: number; minimo: number; maximo: number }>();
+    for (const r of rows) {
+      if (NO_PRODUCTO.has((r["SKU"] || "").trim().toLowerCase())) continue;
+      const p = porNombre.get((r["PRODUCT NAME"] || "").trim().toLowerCase()) ?? porSku.get(r["SKU"]?.trim());
+      const u = uid.get(Number(r["LOCATION_ID"]));
+      if (!p) { faltan.add(r["PRODUCT NAME"]); continue; } if (!u) continue;
+      unicos.set(`${u}-${p}`, { ubicacion_id: u, producto_id: p, cantidad: Math.round(num(r["CURRENT QTY"])), minimo: Math.round(num(r["MIN QTY"])), maximo: Math.round(num(r["MAX QTY"])) });
+    }
+    const data = [...unicos.values()];
     await lotes(data, 500, async (l) => (await supabase.from("inventario").upsert(l)).error?.message ?? null, (p) => setEstado(`Inventario ${p}`));
-    return `${data.length} existencias importadas${faltan.size ? ` · ${faltan.size} SKUs no están en el catálogo (se omitieron)` : ""}`;
+    return `${data.length} existencias importadas${faltan.size ? ` · ${faltan.size} productos no están en el catálogo (se omitieron)` : ""}`;
   };
 
   const clientes = async (rows: Fila[]) => {
