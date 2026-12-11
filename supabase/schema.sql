@@ -486,3 +486,8 @@ drop trigger if exists al_crear_auth on auth.users;
 create trigger al_crear_auth after insert on auth.users for each row execute function public.vincular_auth();
 
 insert into usuarios (usuario, nombre, rol, nivel) values ('tom', 'Tom', 'admin', 'N1'), ('yuval', 'Yuval', 'admin', 'N1');
+
+-- Liga usuarios de Auth que se hayan creado antes de correr este archivo
+update usuarios u set auth_id = au.id
+from auth.users au
+where u.usuario = split_part(lower(au.email), '@', 1) and u.auth_id is null;
