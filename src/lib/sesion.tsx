@@ -32,7 +32,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
     if (!s.session) { setUsuario(null); setCargando(false); return; }
     const { data: u } = await supabase.from("usuarios").select("id,usuario,nombre,rol,nivel,esquema")
       .eq("auth_id", s.session.user.id).single();
-    setUsuario(u as Usuario);
+    setUsuario((u as Usuario) || null);
     const { data: ub } = await supabase.from("ubicaciones").select("id,nombre,tipo").eq("activa", true).order("id");
     setUbicaciones((ub as Ubicacion[]) || []);
     let guardada: number | null = null;
@@ -43,7 +43,10 @@ export function SesionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     cargar();
-    const { data } = supabase.auth.onAuthStateChange(() => cargar());
+    // No llamar a Supabase dentro del callback (bloquea la sesión); se difiere al siguiente ciclo
+    const { data } = supabase.auth.onAuthStateChange((evento) => {
+      if (evento === "SIGNED_IN" || evento === "SIGNED_OUT") setTimeout(() => { cargar(); }, 0);
+    });
     return () => data.subscription.unsubscribe();
   }, [cargar]);
 
