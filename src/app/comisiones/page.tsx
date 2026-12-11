@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { $, hoyMX } from "@/lib/fmt";
-import { Tarjeta, inputCls } from "@/components/ui";
+import { Tarjeta, inputCls, Aviso } from "@/components/ui";
+import { useSesion } from "@/lib/sesion";
 
 type Row = { usuario_id: string; nombre: string; nivel: string; esquema: string; sucursal: string; periodo: string; venta_con_iva: number; porcentaje: number; base_comision: number; comision: number };
 const ESQ: Record<string, string> = { islas_diario: "Isla (diario)", tienda_semanal: "Tienda (semanal)", especial_semanal: "Especial (semanal)", hibrido_medio_iva: "Híbrido ÷1.08" };
@@ -10,6 +11,7 @@ const ESQ: Record<string, string> = { islas_diario: "Isla (diario)", tienda_sema
 const lunes = (d: Date) => { const x = new Date(d); const w = (x.getUTCDay() + 6) % 7; x.setUTCDate(x.getUTCDate() - w); return x; };
 
 export default function Comisiones() {
+  const { usuario } = useSesion();
   const hoy = hoyMX();
   const [desde, setDesde] = useState(lunes(new Date(hoy + "T00:00:00Z")).toISOString().slice(0, 10));
   const [hasta, setHasta] = useState(hoy);
@@ -52,8 +54,10 @@ export default function Comisiones() {
     return [...m.entries()].sort((a, b) => b[1].venta - a[1].venta);
   }, [rows]);
 
+  const esAdmin = usuario?.rol === "admin";
   const totCom = porAsesor.reduce((s, [, a]) => s + a.comision, 0) + Object.values(apoyos).reduce((s, v) => s + v, 0);
 
+  if (!esAdmin) return <Aviso tipo="info">Las comisiones de todo el equipo solo las ve administración. Tus propias comisiones están en <b>Mi mundo</b>.</Aviso>;
   return (
     <div className="space-y-4">
       <Tarjeta titulo="Comisiones" accion={

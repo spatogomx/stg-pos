@@ -400,8 +400,9 @@ begin
 end $$;
 
 -- ───────── Comisiones ─────────
--- Isla: total con IVA · Tienda: ÷1.16 (híbrido ÷1.08) · ver migración 05
-create or replace function comisiones(p_desde date, p_hasta date)
+-- Isla: total con IVA · Tienda: ÷1.16 (híbrido ÷1.08)
+-- Cálculo interno: nadie lo llama directo desde la app
+create or replace function calcular_comisiones(p_desde date, p_hasta date)
 returns table (usuario_id uuid, nombre text, nivel text, esquema esquema_comision, sucursal text, periodo date,
                venta_con_iva numeric, porcentaje numeric, base_comision numeric, comision numeric)
 language sql stable security definer set search_path = public as $$
@@ -457,6 +458,59 @@ left join lateral (
   order by ct.desde desc limit 1
 ) t on true
 order by g.nombre, g.periodo, g.sucursal
+$$;
+
+
+revoke all on function calcular_comisiones(date, date) from public, anon, authenticated;
+
+-- Todas las comisiones: solo administradores (para pagar nómina)
+create or replace function comisiones(p_desde date, p_hasta date)
+returns table (usuario_id uuid, nombre text, nivel text, esquema esquema_comision, sucursal text, periodo date,
+               venta_con_iva numeric, porcentaje numeric, base_comision numeric, comision numeric)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not es_admin() then raise exception 'Solo administradores pueden ver las comisiones de todos'; end if;
+  return query select * from calcular_comisiones(p_desde, p_hasta);
+end $$;
+
+-- Mis comisiones: solo las del usuario con sesión
+create or replace function mis_comisiones(p_desde date, p_hasta date)
+returns table (usuario_id uuid, nombre text, nivel text, esquema esquema_comision, sucursal text, periodo date,
+               venta_con_iva numeric, porcentaje numeric, base_comision numeric, comision numeric)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if mi_usuario() is null then raise exception 'Sesión no válida'; end if;
+  return query select * from calcular_comisiones(p_desde, p_hasta) c where c.usuario_id = mi_usuario();
+end $$;
+
+-- Mis ventas del periodo (mi parte de cada venta y lo cobrado)
+create or replace function mis_ventas(p_desde date, p_hasta date)
+returns table (venta_id bigint, codigo text, fecha timestamptz, sucursal text, tipo tipo_venta, estatus estatus_venta,
+               cliente text, total numeric, pagado numeric, mi_porcentaje numeric, mi_parte numeric)
+language sql stable security definer set search_path = public as $$
+  select v.id, v.codigo, v.fecha, u.nombre, v.tipo, v.estatus, coalesce(c.nombre, v.cliente_nombre),
+         v.total, v.pagado, va.porcentaje, round(v.total * va.porcentaje / 100, 2)
+  from ventas v
+  join venta_asesores va on va.venta_id = v.id and va.usuario_id = mi_usuario()
+  join ubicaciones u on u.id = v.ubicacion_id
+  left join clientes c on c.id = v.cliente_id
+  where (v.fecha at time zone 'America/Mexico_City')::date between p_desde and p_hasta
+  order by v.fecha desc
+$$;
+
+-- Mis clientes: a quienes les he vendido, con su última compra y saldo de apartados
+create or replace function mis_clientes()
+returns table (cliente_id int, nombre text, telefono text, compras bigint, total_comprado numeric,
+               ultima_compra timestamptz, saldo_apartados numeric)
+language sql stable security definer set search_path = public as $$
+  select c.id, c.nombre, c.telefono, count(distinct v.id), round(sum(v.total * va.porcentaje / 100), 2),
+         max(v.fecha), coalesce(sum(v.total - v.pagado) filter (where v.tipo = 'apartado' and v.estatus = 'abierta'), 0)
+  from venta_asesores va
+  join ventas v on v.id = va.venta_id
+  join clientes c on c.id = v.cliente_id
+  where va.usuario_id = mi_usuario()
+  group by c.id, c.nombre, c.telefono
+  order by max(v.fecha) desc
 $$;
 
 
@@ -526,3 +580,5 @@ where u.usuario = split_part(lower(au.email), '@', 1) and u.auth_id is null;
 
 -- Funciones creadas después de los grants de arriba
 grant execute on all functions in schema public to authenticated;
+
+revoke all on function calcular_comisiones(date, date) from public, anon, authenticated;

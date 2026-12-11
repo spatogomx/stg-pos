@@ -5,7 +5,7 @@ import { ReactNode, useEffect } from "react";
 import { useSesion } from "@/lib/sesion";
 import Logo from "./Logo";
 
-const MENU = [
+const MENU: { href: string; txt: string; admin?: boolean; gerente?: boolean }[] = [
   { href: "/", txt: "Inicio" },
   { href: "/venta", txt: "Vender" },
   { href: "/apartados", txt: "Apartados" },
@@ -13,7 +13,8 @@ const MENU = [
   { href: "/recibos", txt: "Recibos" },
   { href: "/inventario", txt: "Inventario" },
   { href: "/turno", txt: "Abrir / cerrar día" },
-  { href: "/comisiones", txt: "Comisiones", gerente: true },
+  { href: "/mi-mundo", txt: "Mi mundo" },
+  { href: "/comisiones", txt: "Comisiones", admin: true },
   { href: "/admin", txt: "Administración", admin: true },
 ];
 
