@@ -57,7 +57,7 @@ export default function Comisiones() {
   const esAdmin = usuario?.rol === "admin";
   const totCom = porAsesor.reduce((s, [, a]) => s + a.comision, 0) + Object.values(apoyos).reduce((s, v) => s + v, 0);
 
-  if (!esAdmin) return <Aviso tipo="info">Las comisiones de todo el equipo solo las ve administración. Tus propias comisiones están en <b>Mi mundo</b>.</Aviso>;
+  if (!esAdmin) return <Aviso tipo="info">Las comisiones de todo el equipo solo las ve administración. Tus propias comisiones están en <b>Mi STG</b>.</Aviso>;
   return (
     <div className="space-y-4">
       <Tarjeta titulo="Comisiones" accion={

@@ -5,11 +5,11 @@ import { emailDe } from "@/lib/supabase";
 import { $, fecha, hoyMX } from "@/lib/fmt";
 import { Btn, Campo, Tarjeta, Aviso, inputCls } from "@/components/ui";
 
-// Cliente aparte: la sesión de "Mi mundo" vive solo en memoria y no toca la sesión de la caja
+// Cliente aparte: la sesión de "Mi STG" vive solo en memoria y no toca la sesión de la caja
 const nuevoCliente = () => createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL || "https://placeholder.supabase.co",
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "placeholder",
-  { auth: { persistSession: false, autoRefreshToken: false, storageKey: "stg-mi-mundo" } });
+  { auth: { persistSession: false, autoRefreshToken: false, storageKey: "stg-mi-stg" } });
 
 type Com = { periodo: string; sucursal: string; venta_con_iva: number; porcentaje: number; base_comision: number; comision: number };
 type Venta = { venta_id: number; codigo: string; fecha: string; sucursal: string; tipo: string; estatus: string; cliente: string | null; total: number; pagado: number; mi_porcentaje: number; mi_parte: number };
@@ -60,13 +60,13 @@ export default function MiMundo() {
 
   if (!sb || !yo) return (
     <div className="mx-auto max-w-sm pt-6">
-      <Tarjeta titulo="Mi mundo">
+      <Tarjeta titulo="Mi STG">
         <p className="mb-4 text-sm text-stone-600">Tus ventas, comisiones y clientes. Solo tú los puedes ver con tu contraseña. Se cierra solo tras {MIN_INACTIVO} minutos sin uso.</p>
         <form onSubmit={entrar} className="space-y-3" autoComplete="off">
           <Campo label="Tu usuario"><input className={inputCls} value={usuario} onChange={(e) => setUsuario(e.target.value)} autoCapitalize="none" autoComplete="off" /></Campo>
           <Campo label="Tu contraseña"><input className={inputCls} type="password" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="new-password" /></Campo>
           {error && <Aviso tipo="error">{error}</Aviso>}
-          <Btn type="submit" className="w-full py-3" disabled={!usuario || !pass}>Entrar a mi mundo</Btn>
+          <Btn type="submit" className="w-full py-3" disabled={!usuario || !pass}>Entrar a Mi STG</Btn>
         </form>
       </Tarjeta>
     </div>
@@ -124,7 +124,7 @@ function Panel({ sb, yo, salir }: { sb: SupabaseClient; yo: Yo; salir: () => voi
           <input type="date" className={inputCls + " w-40"} value={desde} onChange={(e) => setDesde(e.target.value)} /> a
           <input type="date" className={inputCls + " w-40"} value={hasta} onChange={(e) => setHasta(e.target.value)} />
           <Btn tipo="secundario" onClick={() => { setDesde(lunes(hoy)); setHasta(hoy); }}>Esta semana</Btn>
-          <Btn onClick={salir}>Cerrar mi mundo</Btn>
+          <Btn onClick={salir}>Cerrar Mi STG</Btn>
         </div>
       </div>
 

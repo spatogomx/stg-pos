@@ -13,7 +13,7 @@ const MENU: { href: string; txt: string; admin?: boolean; gerente?: boolean }[] 
   { href: "/recibos", txt: "Recibos" },
   { href: "/inventario", txt: "Inventario" },
   { href: "/turno", txt: "Abrir / cerrar día" },
-  { href: "/mi-mundo", txt: "Mi mundo" },
+  { href: "/mi-stg", txt: "Mi STG" },
   { href: "/comisiones", txt: "Comisiones", admin: true },
   { href: "/admin", txt: "Administración", admin: true },
 ];
