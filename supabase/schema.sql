@@ -204,7 +204,7 @@ insert into comision_tramos values
  ('tienda_semanal','N1',0,20),('tienda_semanal','N1',15000,21),('tienda_semanal','N1',30000,22),
  ('tienda_semanal','N2',0,20),('tienda_semanal','N2',20000,22),('tienda_semanal','N2',40000,24),
  ('tienda_semanal','N3',0,20),('tienda_semanal','N3',30000,22.5),('tienda_semanal','N3',50000,25),
- ('tienda_semanal','N4',0,20),('tienda_semanal','N4',40000,22.5),('tienda_semanal','N4',60000,25),
+ ('tienda_semanal','N4',0,22.5),('tienda_semanal','N4',40000,25),('tienda_semanal','N4',60000,27.5),
  ('tienda_semanal','N5',0,25),('tienda_semanal','N5',50000,27.5),('tienda_semanal','N5',70000,30),
  ('especial_semanal','ESP',0,27),('especial_semanal','ESP',30000,30);
 
