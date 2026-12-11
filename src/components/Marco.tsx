@@ -16,7 +16,6 @@ const MENU: { href: string; txt: string; admin?: boolean; gerente?: boolean }[] 
   { href: "/turno", txt: "Abrir / cerrar día" },
   { href: "/mi-stg", txt: "Mi STG" },
   { href: "/notificaciones", txt: "🔔" },
-  { href: "/comisiones", txt: "Comisiones", admin: true },
   { href: "/admin", txt: "Administración", admin: true },
 ];
 
@@ -39,7 +38,7 @@ export default function Marco({ children }: { children: ReactNode }) {
   if (cargando || !usuario) return <div className="p-10 text-center text-stone-500">Cargando…</div>;
 
   const enCelular = esCelular;
-  const permitidaEnCelular = ["/mi-stg", "/notificaciones", "/dashboard", "/comisiones"].includes(path);
+  const permitidaEnCelular = ["/mi-stg", "/notificaciones", "/dashboard"].includes(path);
 
   const esGerente = usuario.rol !== "asesor";
   return (
@@ -48,7 +47,7 @@ export default function Marco({ children }: { children: ReactNode }) {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3">
           <Link href="/"><Logo claro /></Link>
           <nav className="flex flex-wrap gap-1 text-sm">
-            {MENU.filter((m) => (!m.admin || usuario.rol === "admin") && (!m.gerente || esGerente) && (!enCelular || ["/mi-stg", "/notificaciones", "/dashboard", "/comisiones"].includes(m.href))).map((m) => (
+            {MENU.filter((m) => (!m.admin || usuario.rol === "admin") && (!m.gerente || esGerente) && (!enCelular || ["/mi-stg", "/notificaciones", "/dashboard"].includes(m.href))).map((m) => (
               <Link key={m.href} href={m.href}
                 className={`rounded-full px-3.5 py-1.5 transition ${path === m.href ? "bg-oro text-carbon font-medium" : "text-stone-300 hover:text-oro-claro"}`}>
                 {m.txt}

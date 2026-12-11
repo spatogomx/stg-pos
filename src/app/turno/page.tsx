@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { useSesion } from "@/lib/sesion";
-import { supabase } from "@/lib/supabase";
+import { supabase, emailDe } from "@/lib/supabase";
+import { clienteTemporal } from "@/lib/clienteTemporal";
 import { $, METODOS, errorTexto } from "@/lib/fmt";
 import { Btn, Tarjeta, Aviso, Campo, inputCls } from "@/components/ui";
 import ContadorEfectivo from "@/components/ContadorEfectivo";
@@ -15,6 +16,9 @@ export default function TurnoPage() {
   const [msg, setMsg] = useState<{ t: "error" | "ok"; m: string } | null>(null);
   const [porMetodo, setPorMetodo] = useState<Record<string, number>>({});
   const [enCaja, setEnCaja] = useState<number | null>(null);
+  const [quien, setQuien] = useState("");
+  const [clave, setClave] = useState("");
+  const [abrioNombre, setAbrioNombre] = useState("");
   const onTotal = useCallback((t: number | null) => setContado(t), []);
 
   useEffect(() => {
@@ -26,23 +30,40 @@ export default function TurnoPage() {
       setPorMetodo(r);
       const { data: e } = await supabase.rpc("efectivo_en_caja", { p_turno: turno.id });
       setEnCaja(Number(e));
+      const { data: t } = await supabase.from("turnos").select("abierto,abierto_por:usuarios!turnos_abierto_por_fkey(nombre)").eq("id", turno.id).maybeSingle();
+      const ab = t as unknown as { abierto: string; abierto_por: { nombre: string } | null } | null;
+      setAbrioNombre(ab?.abierto_por ? `${ab.abierto_por.nombre} · ${new Date(ab.abierto).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })}` : "");
     })();
   }, [turno]);
 
   if (!ubicacion) return <Aviso tipo="info">Primero elige la sucursal en Inicio.</Aviso>;
 
+  // Quien abre o cierra confirma con su usuario y contraseña: el movimiento queda a su nombre
+  const confirmarPersona = async () => {
+    const c = clienteTemporal();
+    const { error } = await c.auth.signInWithPassword({ email: emailDe(quien), password: clave });
+    setClave("");
+    if (error) { setMsg({ t: "error", m: "Usuario o contraseña incorrectos" }); return null; }
+    return c;
+  };
+
   const abrir = async () => {
     setMsg(null);
-    const { error } = await supabase.rpc("abrir_turno", { p_ubicacion: ubicacion.id, p_efectivo: contado ?? 0, p_notas: notas || null });
+    const c = await confirmarPersona(); if (!c) return;
+    const { error } = await c.rpc("abrir_turno", { p_ubicacion: ubicacion.id, p_efectivo: contado ?? 0, p_notas: notas || null });
+    c.auth.signOut().catch(() => {});
     if (error) return setMsg({ t: "error", m: errorTexto(error) });
-    setNotas(""); await refrescarTurno(); setMsg({ t: "ok", m: "Día abierto. ¡A vender!" });
+    setNotas(""); setQuien(""); await refrescarTurno(); setMsg({ t: "ok", m: "Día abierto. ¡A vender!" });
   };
 
   const cerrar = async () => {
     if (contado === null) return setMsg({ t: "error", m: "Cuenta el efectivo antes de cerrar." });
     setMsg(null);
-    const { data, error } = await supabase.rpc("cerrar_turno", { p_turno: turno!.id, p_contado: contado, p_retiro: Number(retiro) || 0, p_notas: notas || null });
+    const c = await confirmarPersona(); if (!c) return;
+    const { data, error } = await c.rpc("cerrar_turno", { p_turno: turno!.id, p_contado: contado, p_retiro: Number(retiro) || 0, p_notas: notas || null });
+    c.auth.signOut().catch(() => {});
     if (error) return setMsg({ t: "error", m: errorTexto(error) });
+    setQuien("");
     const d = data as { sistema: number; contado: number; diferencia: number };
     avisar("cierre", turno!.id);
     await refrescarTurno();
@@ -57,6 +78,7 @@ export default function TurnoPage() {
       {turno && (
         <Tarjeta titulo="Lo cobrado hoy">
           <ul className="space-y-1">
+            {abrioNombre && <li className="flex justify-between text-sm text-stone-500"><span>Abrió</span><span>{abrioNombre}</span></li>}
             <li className="flex justify-between"><span>Efectivo inicial</span><b>{$(turno.efectivo_inicial)}</b></li>
             {Object.entries(porMetodo).map(([m, v]) => (
               <li key={m} className="flex justify-between"><span>{METODOS[m] || m}</span><b>{$(v)}</b></li>
@@ -77,9 +99,15 @@ export default function TurnoPage() {
           )}
           <Campo label="Notas"><input className={inputCls} value={notas} onChange={(e) => setNotas(e.target.value)} /></Campo>
         </div>
-        <div className="mt-4">
-          {turno ? <Btn tipo="peligro" onClick={cerrar} disabled={contado === null}>Cerrar el día</Btn>
-                 : <Btn onClick={abrir}>Abrir el día con {$(contado ?? 0)}</Btn>}
+        <div className="mt-4 border-t border-crema pt-4">
+          <p className="mb-2 text-sm text-stone-600">Confirma con tu usuario y contraseña. El {turno ? "cierre" : "apertura"} queda a tu nombre.</p>
+          <form className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" autoComplete="off"
+            onSubmit={(e) => { e.preventDefault(); if (turno) cerrar(); else abrir(); }}>
+            <Campo label="Tu usuario"><input className={inputCls} value={quien} onChange={(e) => setQuien(e.target.value)} autoCapitalize="none" autoComplete="off" /></Campo>
+            <Campo label="Tu contraseña"><input className={inputCls} type="password" value={clave} onChange={(e) => setClave(e.target.value)} autoComplete="new-password" /></Campo>
+            {turno ? <Btn type="submit" tipo="peligro" disabled={contado === null || !quien || !clave}>Cerrar el día</Btn>
+                   : <Btn type="submit" disabled={!quien || !clave}>Abrir el día con {$(contado ?? 0)}</Btn>}
+          </form>
         </div>
       </Tarjeta>
     </div>

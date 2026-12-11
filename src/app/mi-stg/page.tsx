@@ -1,20 +1,19 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { clienteTemporal } from "@/lib/clienteTemporal";
 import { emailDe } from "@/lib/supabase";
 import { $, fecha, hoyMX } from "@/lib/fmt";
 import { Btn, Campo, Tarjeta, Aviso, inputCls, inputBase } from "@/components/ui";
+import DetalleVenta from "@/components/DetalleVenta";
 
-// Cliente aparte: la sesión de "Mi STG" vive solo en memoria y no toca la sesión de la caja
-const nuevoCliente = () => createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL || "https://placeholder.supabase.co",
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "placeholder",
-  { auth: { persistSession: false, autoRefreshToken: false, storageKey: "stg-mi-stg" } });
+const nuevoCliente = clienteTemporal;
 
 type Com = { periodo: string; sucursal: string; venta_con_iva: number; porcentaje: number; base_comision: number; comision: number };
 type Venta = { venta_id: number; codigo: string; fecha: string; sucursal: string; tipo: string; estatus: string; cliente: string | null; total: number; pagado: number; mi_porcentaje: number; mi_parte: number };
 type Cli = { cliente_id: number; nombre: string; telefono: string | null; compras: number; total_comprado: number; ultima_compra: string; saldo_apartados: number };
-type Yo = { nombre: string; nivel: string; esquema: string; fecha_ingreso: string | null };
+type Yo = { nombre: string; nivel: string; esquema: string; fecha_ingreso: string | null; usuario: string };
+type Prod = { nombre: string; piezas: number; importe: number };
 
 const MIN_INACTIVO = 3;
 const lunes = (d: string) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
@@ -53,7 +52,7 @@ export default function MiMundo() {
     const { data, error } = await c.auth.signInWithPassword({ email: emailDe(usuario), password: pass });
     setPass("");
     if (error) return setError("Usuario o contraseña incorrectos");
-    const { data: u } = await c.from("usuarios").select("nombre,nivel,esquema,fecha_ingreso").eq("auth_id", data.user.id).maybeSingle();
+    const { data: u } = await c.from("usuarios").select("nombre,nivel,esquema,fecha_ingreso,usuario").eq("auth_id", data.user.id).maybeSingle();
     if (!u) { await c.auth.signOut(); return setError("Tu acceso no está ligado a un usuario de la app"); }
     setSb(c); setYo(u as Yo); setUsuario("");
   };
@@ -82,19 +81,30 @@ function Panel({ sb, yo, salir }: { sb: SupabaseClient; yo: Yo; salir: () => voi
   const [com, setCom] = useState<Com[]>([]);
   const [ventas, setVentas] = useState<Venta[]>([]);
   const [clientes, setClientes] = useState<Cli[]>([]);
-  const [tab, setTab] = useState<"resumen" | "ventas" | "clientes">("resumen");
+  const [prods, setProds] = useState<Prod[]>([]);
+  const [meta, setMeta] = useState<{ meta: number | null; vendido: number } | null>(null);
+  const [tab, setTab] = useState<"resumen" | "metricas" | "ventas" | "clientes" | "contrasena">("resumen");
   const [q, setQ] = useState("");
+  const [abierta, setAbierta] = useState<number | null>(null);
 
   useEffect(() => {
     (async () => {
-      const [a, b] = await Promise.all([
+      const [a, b, c] = await Promise.all([
         sb.rpc("mis_comisiones", { p_desde: desde, p_hasta: hasta }),
         sb.rpc("mis_ventas", { p_desde: desde, p_hasta: hasta }),
+        sb.rpc("mis_productos", { p_desde: desde, p_hasta: hasta }),
       ]);
-      setCom((a.data as Com[]) || []); setVentas((b.data as Venta[]) || []);
+      setCom((a.data as Com[]) || []); setVentas((b.data as Venta[]) || []); setProds((c.data as Prod[]) || []);
     })();
   }, [sb, desde, hasta]);
-  useEffect(() => { (async () => { const { data } = await sb.rpc("mis_clientes"); setClientes((data as Cli[]) || []); })(); }, [sb]);
+  useEffect(() => {
+    (async () => {
+      const [{ data }, m] = await Promise.all([sb.rpc("mis_clientes"), sb.rpc("mi_meta", { p_semana: hoy })]);
+      setClientes((data as Cli[]) || []);
+      const r = (m.data as { meta: number | null; vendido: number }[] | null)?.[0];
+      setMeta(r ? { meta: r.meta === null ? null : Number(r.meta), vendido: Number(r.vendido) } : null);
+    })();
+  }, [sb, hoy]);
 
   const apoyo = useMemo(() => {
     if (!yo.fecha_ingreso) return 0;
@@ -110,8 +120,28 @@ function Panel({ sb, yo, salir }: { sb: SupabaseClient; yo: Yo; salir: () => voi
 
   const ventaTotal = com.reduce((s, c) => s + Number(c.venta_con_iva), 0);
   const comTotal = com.reduce((s, c) => s + Number(c.comision), 0);
-  const apartadosNuevos = ventas.filter((v) => v.tipo === "apartado").length;
   const vistaCli = clientes.filter((c) => !q || c.nombre.toLowerCase().includes(q.toLowerCase()) || (c.telefono || "").includes(q));
+
+  // Métricas del periodo
+  const validas = ventas.filter((v) => v.estatus !== "cancelada" && v.estatus !== "devuelta");
+  const miParte = validas.reduce((s, v) => s + Number(v.mi_parte), 0);
+  const ticketProm = validas.length ? miParte / validas.length : 0;
+  const compartidas = validas.filter((v) => Number(v.mi_porcentaje) < 100).length;
+  const apartados = validas.filter((v) => v.tipo === "apartado");
+  const porDia = new Map<string, number>();
+  com.forEach((c) => { const d = String(c.periodo).slice(0, 10); porDia.set(d, (porDia.get(d) || 0) + Number(c.venta_con_iva)); });
+  const mejorDia = [...porDia.entries()].sort((a, b) => b[1] - a[1])[0];
+  const porSuc = new Map<string, number>();
+  validas.forEach((v) => porSuc.set(v.sucursal, (porSuc.get(v.sucursal) || 0) + Number(v.mi_parte)));
+  const maxProd = Math.max(1, ...prods.map((p) => Number(p.importe)));
+
+  // Meta de la semana
+  const diaSemana = ((new Date(hoy + "T12:00:00Z").getUTCDay() + 6) % 7) + 1; // 1 = lunes … 7 = domingo
+  const falta = meta?.meta ? Math.max(0, meta.meta - meta.vendido) : 0;
+  const avance = meta?.meta ? Math.min(100, (meta.vendido / meta.meta) * 100) : 0;
+  const diasRestantes = 8 - diaSemana;
+
+  const dia = (d: string) => new Date(String(d).slice(0, 10) + "T12:00:00Z").toLocaleDateString("es-MX", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
   return (
     <div className="space-y-4">
@@ -128,19 +158,39 @@ function Panel({ sb, yo, salir }: { sb: SupabaseClient; yo: Yo; salir: () => voi
         </div>
       </div>
 
+      {/* Meta de la semana */}
+      <div className="rounded-2xl border border-oro bg-carbon px-5 py-4 text-oro-claro">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div className="text-xs uppercase tracking-wider text-stone-400">Mi meta de esta semana</div>
+          <div className="text-xs text-stone-400">{diasRestantes === 1 ? "Hoy es el último día" : `Quedan ${diasRestantes} días, contando hoy`}</div>
+        </div>
+        {meta?.meta ? (
+          <>
+            <div className="mt-1 flex flex-wrap items-baseline gap-x-6 gap-y-1">
+              <div><span className="font-serif text-4xl font-semibold">{$(meta.vendido)}</span><span className="text-stone-400"> de {$(meta.meta)}</span></div>
+              <div className="text-lg">{falta > 0 ? <>Me faltan <b className="font-serif text-2xl">{$(falta)}</b></> : <b>¡Meta lograda! 🎉</b>}</div>
+              {falta > 0 && <div className="text-sm text-stone-300">≈ {$(falta / diasRestantes)} por día</div>}
+            </div>
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-oro" style={{ width: `${avance}%` }} /></div>
+          </>
+        ) : (
+          <div className="mt-1 text-stone-300">Llevas <b className="font-serif text-3xl text-oro-claro">{$(meta?.vendido || 0)}</b> esta semana. Tu meta aún no está cargada.</div>
+        )}
+      </div>
+
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {[["Venta cobrada", $(ventaTotal)], ["Comisión estimada", $(comTotal)], ["Apoyo", $(apoyo)], ["Total a recibir", $(comTotal + apoyo)]].map(([t, v], i) => (
-          <div key={t} className={`rounded-2xl border px-4 py-3 ${i === 3 ? "border-oro bg-carbon text-oro-claro" : "border-linea bg-white"}`}>
+        {[["Venta cobrada", $(ventaTotal)], ["Comisión estimada", $(comTotal)], ["Apoyo", $(apoyo)], ["Total estimado", $(comTotal + apoyo)]].map(([t, v]) => (
+          <div key={t} className="rounded-2xl border border-linea bg-white px-4 py-3">
             <div className="font-serif text-3xl font-semibold">{v}</div>
-            <div className={`text-xs uppercase tracking-wider ${i === 3 ? "text-stone-400" : "text-stone-500"}`}>{t}</div>
+            <div className="text-xs uppercase tracking-wider text-stone-500">{t}</div>
           </div>
         ))}
       </div>
 
-      <div className="flex gap-2">
-        {(["resumen", "ventas", "clientes"] as const).map((t) => (
+      <div className="flex flex-wrap gap-2">
+        {(["resumen", "metricas", "ventas", "clientes", "contrasena"] as const).map((t) => (
           <button key={t} onClick={() => setTab(t)} className={`rounded-full px-4 py-1.5 text-sm ${tab === t ? "bg-carbon text-oro-claro" : "border border-linea bg-white"}`}>
-            {{ resumen: "Comisión por día", ventas: `Mis ventas (${ventas.length})`, clientes: `Mis clientes (${clientes.length})` }[t]}</button>
+            {{ resumen: "Comisión por día", metricas: "Mis números", ventas: `Mis ventas (${ventas.length})`, clientes: `Mis clientes (${clientes.length})`, contrasena: "Cambiar contraseña" }[t]}</button>
         ))}
       </div>
 
@@ -150,52 +200,132 @@ function Panel({ sb, yo, salir }: { sb: SupabaseClient; yo: Yo; salir: () => voi
             <thead><tr className="text-left text-stone-500"><th>Día / semana</th><th>Sucursal</th><th className="text-right">Venta cobrada</th><th className="text-right">Base</th><th className="text-right">%</th><th className="text-right">Comisión</th></tr></thead>
             <tbody>{com.map((c) => (
               <tr key={c.periodo + c.sucursal} className="border-t border-crema">
-                <td className="py-1.5">{new Date(String(c.periodo).slice(0, 10) + "T12:00:00Z").toLocaleDateString("es-MX", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}</td>
+                <td className="py-1.5">{dia(c.periodo)}</td>
                 <td>{c.sucursal}</td><td className="text-right">{$(c.venta_con_iva)}</td><td className="text-right">{$(c.base_comision)}</td>
                 <td className="text-right">{c.porcentaje}%</td><td className="text-right font-semibold">{$(c.comision)}</td>
               </tr>
             ))}
             {com.length === 0 && <tr><td colSpan={6} className="py-6 text-center text-stone-500">Sin ventas cobradas en estas fechas</td></tr>}</tbody>
           </table>
-          <p className="mt-3 text-xs text-stone-500">En islas la comisión es sobre el total; en tiendas sobre la venta sin IVA. Incluye abonos de apartados cobrados en el periodo. Es una estimación: el pago final lo confirma administración.</p>
+          <p className="mt-3 text-xs text-stone-500">Si tus ventas se ingresaron correctamente, las comisiones mencionadas estarán expresadas con la estimación correspondiente. La comisión final se confirma con Administración.</p>
         </Tarjeta>
       )}
 
+      {tab === "metricas" && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Tarjeta titulo="Mis números del periodo">
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
+              {[
+                ["Tickets", String(validas.length)],
+                ["Ticket promedio (mi parte)", $(ticketProm)],
+                ["Apartados abiertos", String(apartados.length)],
+                ["Ventas compartidas", `${compartidas} de ${validas.length}`],
+                ["Mejor día", mejorDia ? `${dia(mejorDia[0])} · ${$(mejorDia[1])}` : "—"],
+                ["Clientes con compra", String(new Set(validas.map((v) => v.cliente).filter(Boolean)).size)],
+              ].map(([t, v]) => (
+                <div key={t}><dt className="text-xs uppercase tracking-wider text-stone-500">{t}</dt><dd className="mt-0.5 font-serif text-2xl font-semibold">{v}</dd></div>
+              ))}
+            </dl>
+            {porSuc.size > 1 && (
+              <div className="mt-5 border-t border-crema pt-3 text-sm">
+                <div className="mb-1 text-xs uppercase tracking-wider text-stone-500">Por sucursal</div>
+                {[...porSuc.entries()].sort((a, b) => b[1] - a[1]).map(([s, v]) => <div key={s} className="flex justify-between py-0.5"><span>{s}</span><b>{$(v)}</b></div>)}
+              </div>
+            )}
+          </Tarjeta>
+          <Tarjeta titulo="Mis productos más vendidos">
+            {prods.length === 0 && <p className="py-4 text-center text-sm text-stone-500">Sin productos vendidos en estas fechas</p>}
+            <ul className="space-y-3 text-sm">{prods.map((p) => (
+              <li key={p.nombre}>
+                <div className="flex justify-between gap-3"><span>{p.nombre}</span><span className="whitespace-nowrap text-stone-500">{Number(p.piezas)} pz · <b className="text-carbon">{$(p.importe)}</b></span></div>
+                <div className="mt-1 h-1.5 rounded-full bg-crema"><div className="h-full rounded-full bg-oro" style={{ width: `${(Number(p.importe) / maxProd) * 100}%` }} /></div>
+              </li>
+            ))}</ul>
+          </Tarjeta>
+        </div>
+      )}
+
       {tab === "ventas" && (
-        <Tarjeta titulo={`Mis ventas · ${apartadosNuevos} apartados`}>
+        <Tarjeta titulo="Mis ventas">
+          <p className="mb-2 text-xs text-stone-500">Toca una venta para ver su ticket.</p>
           <table className="w-full text-sm">
             <thead><tr className="text-left text-stone-500"><th>Fecha</th><th>Código</th><th>Cliente</th><th>Sucursal</th><th className="text-right">Total</th><th className="text-right">Mi parte</th><th className="text-right">Pendiente</th></tr></thead>
-            <tbody>{ventas.map((v) => (
-              <tr key={v.venta_id} className="border-t border-crema">
-                <td className="py-1.5">{fecha(v.fecha)}</td><td className="font-mono text-xs">{v.codigo}</td><td>{v.cliente || "—"}</td><td>{v.sucursal}</td>
+            <tbody>{ventas.map((v) => [
+              <tr key={v.venta_id} onClick={() => setAbierta(abierta === v.venta_id ? null : v.venta_id)} className={`cursor-pointer border-t border-crema hover:bg-crema/50 ${abierta === v.venta_id ? "bg-crema/60" : ""}`}>
+                <td className="py-2">{fecha(v.fecha)}</td><td className="font-mono text-xs text-oro-oscuro underline">{v.codigo}</td><td>{v.cliente || "—"}</td><td>{v.sucursal}</td>
                 <td className="text-right">{$(v.total)}</td><td className="text-right">{$(v.mi_parte)} <span className="text-xs text-stone-400">({v.mi_porcentaje}%)</span></td>
                 <td className={`text-right ${v.total - v.pagado > 0 ? "text-[#7a2e22]" : "text-stone-400"}`}>{v.total - v.pagado > 0 ? $(v.total - v.pagado) : "—"}</td>
-              </tr>
-            ))}
+              </tr>,
+              abierta === v.venta_id && (
+                <tr key={`d${v.venta_id}`} className="bg-crema/30"><td colSpan={7} className="px-4 py-3">
+                  <div className="max-w-md rounded-xl border border-linea bg-white p-4">
+                    <DetalleVenta cliente={sb} venta={{ id: v.venta_id, codigo: v.codigo, fecha: v.fecha, tipo: v.tipo, estatus: v.estatus, total: Number(v.total), pagado: Number(v.pagado), cliente_nombre: v.cliente, comentarios: null, ubicaciones: { nombre: v.sucursal } }} />
+                  </div>
+                </td></tr>
+              ),
+            ])}
             {ventas.length === 0 && <tr><td colSpan={7} className="py-6 text-center text-stone-500">Sin ventas en estas fechas</td></tr>}</tbody>
           </table>
         </Tarjeta>
       )}
 
       {tab === "clientes" && (
-        <Tarjeta titulo="Mis clientes" accion={<input className={inputBase + " w-56"} placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />}>
-          <table className="w-full text-sm">
-            <thead><tr className="text-left text-stone-500"><th>Cliente</th><th>Teléfono</th><th className="text-right">Compras</th><th className="text-right">Comprado (mi parte)</th><th>Última compra</th><th className="text-right">Saldo apartados</th></tr></thead>
-            <tbody>{vistaCli.map((c) => {
-              const tel = c.telefono?.replace(/\D/g, "");
-              return (
-                <tr key={c.cliente_id} className="border-t border-crema">
-                  <td className="py-1.5">{c.nombre}</td>
-                  <td>{tel ? <a className="text-oro-oscuro underline" target="_blank" rel="noreferrer" href={`https://wa.me/52${tel.slice(-10)}`}>{tel}</a> : "—"}</td>
-                  <td className="text-right">{c.compras}</td><td className="text-right">{$(c.total_comprado)}</td><td>{fecha(c.ultima_compra)}</td>
-                  <td className={`text-right ${Number(c.saldo_apartados) > 0 ? "font-semibold text-[#7a2e22]" : "text-stone-400"}`}>{Number(c.saldo_apartados) > 0 ? $(c.saldo_apartados) : "—"}</td>
-                </tr>
-              );
-            })}
-            {vistaCli.length === 0 && <tr><td colSpan={6} className="py-6 text-center text-stone-500">Aún no hay clientes con ventas tuyas en la app</td></tr>}</tbody>
-          </table>
+        <Tarjeta titulo="Mis clientes" accion={<input className={inputBase + " w-56"} placeholder="Buscar nombre o teléfono" value={q} onChange={(e) => setQ(e.target.value)} />}>
+          <div className="hidden grid-cols-[1.6fr_1fr_0.6fr_1fr_1fr_1fr] gap-4 px-3 pb-2 text-xs uppercase tracking-wider text-stone-500 md:grid">
+            <span>Cliente</span><span>Teléfono</span><span className="text-right">Compras</span><span className="text-right">Mi parte</span><span className="text-right">Última compra</span><span className="text-right">Saldo apartados</span>
+          </div>
+          <ul className="divide-y divide-crema">{vistaCli.map((c) => {
+            const tel = c.telefono?.replace(/\D/g, "");
+            const saldo = Number(c.saldo_apartados);
+            return (
+              <li key={c.cliente_id} className="grid grid-cols-2 gap-x-4 gap-y-1 px-3 py-3 text-sm md:grid-cols-[1.6fr_1fr_0.6fr_1fr_1fr_1fr] md:items-center">
+                <span className="col-span-2 font-medium md:col-span-1">{c.nombre}</span>
+                <span>{tel ? <a className="text-oro-oscuro underline" target="_blank" rel="noreferrer" href={`https://wa.me/52${tel.slice(-10)}`}>{tel.slice(-10)}</a> : <span className="text-stone-400">—</span>}</span>
+                <span className="md:text-right"><span className="text-stone-400 md:hidden">Compras: </span>{c.compras}</span>
+                <span className="md:text-right"><span className="text-stone-400 md:hidden">Mi parte: </span>{$(c.total_comprado)}</span>
+                <span className="md:text-right"><span className="text-stone-400 md:hidden">Última: </span>{new Date(c.ultima_compra).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" })}</span>
+                <span className={`md:text-right ${saldo > 0 ? "font-semibold text-[#7a2e22]" : "text-stone-400"}`}><span className="font-normal text-stone-400 md:hidden">Saldo: </span>{saldo > 0 ? $(saldo) : "—"}</span>
+              </li>
+            );
+          })}</ul>
+          {vistaCli.length === 0 && <p className="py-6 text-center text-sm text-stone-500">Aún no hay clientes con ventas tuyas en la app</p>}
         </Tarjeta>
       )}
+
+      {tab === "contrasena" && <CambiarContrasena sb={sb} usuario={yo.usuario} />}
+    </div>
+  );
+}
+
+function CambiarContrasena({ sb, usuario }: { sb: SupabaseClient; usuario: string }) {
+  const [actual, setActual] = useState("");
+  const [nueva, setNueva] = useState("");
+  const [otra, setOtra] = useState("");
+  const [msg, setMsg] = useState<{ t: "ok" | "error"; m: string } | null>(null);
+  const guardar = async (e: React.FormEvent) => {
+    e.preventDefault(); setMsg(null);
+    if (nueva.length < 6) return setMsg({ t: "error", m: "La nueva contraseña debe tener al menos 6 caracteres" });
+    if (nueva !== otra) return setMsg({ t: "error", m: "Las dos contraseñas nuevas no coinciden" });
+    // Confirmar la contraseña actual con un cliente aparte, sin tocar la sesión
+    const check = nuevoCliente();
+    const { error: e1 } = await check.auth.signInWithPassword({ email: emailDe(usuario), password: actual });
+    check.auth.signOut().catch(() => {});
+    if (e1) return setMsg({ t: "error", m: "Tu contraseña actual no es correcta" });
+    const { error } = await sb.auth.updateUser({ password: nueva });
+    setActual(""); setNueva(""); setOtra("");
+    setMsg(error ? { t: "error", m: "No se pudo cambiar: " + error.message } : { t: "ok", m: "Listo. Desde ahora entras con tu nueva contraseña." });
+  };
+  return (
+    <div className="max-w-sm">
+      <Tarjeta titulo="Cambiar mi contraseña">
+        <form onSubmit={guardar} className="space-y-3" autoComplete="off">
+          <Campo label="Contraseña actual"><input className={inputCls} type="password" value={actual} onChange={(e) => setActual(e.target.value)} autoComplete="current-password" /></Campo>
+          <Campo label="Nueva contraseña (mínimo 6)"><input className={inputCls} type="password" value={nueva} onChange={(e) => setNueva(e.target.value)} autoComplete="new-password" /></Campo>
+          <Campo label="Repite la nueva"><input className={inputCls} type="password" value={otra} onChange={(e) => setOtra(e.target.value)} autoComplete="new-password" /></Campo>
+          {msg && <Aviso tipo={msg.t}>{msg.m}</Aviso>}
+          <Btn type="submit" className="w-full" disabled={!actual || !nueva || !otra}>Cambiar contraseña</Btn>
+        </form>
+      </Tarjeta>
     </div>
   );
 }

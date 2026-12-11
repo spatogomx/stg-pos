@@ -6,24 +6,26 @@ import { $ } from "@/lib/fmt";
 import { Btn, Tarjeta, Aviso, inputCls, inputBase } from "@/components/ui";
 import Importar from "./Importar";
 import Paquetes from "./Paquetes";
+import Metas from "./Metas";
 
-type U = { id: string; usuario: string; nombre: string; rol: string; nivel: string; esquema: string; fecha_ingreso: string | null; activo: boolean; auth_id: string | null };
+type U = { id: string; usuario: string; nombre: string; rol: string; nivel: string; esquema: string; fecha_ingreso: string | null; activo: boolean; asigna_mercancia?: boolean; auth_id: string | null };
 type P = { id: number; sku: string; nombre: string; proveedor: string | null; costo: number; precio_minimo: number; precio_lista: number; activo: boolean; imagen_url: string | null; lleva_tester: boolean };
 
 export default function Admin() {
   const { usuario } = useSesion();
-  const [tab, setTab] = useState<"usuarios" | "productos" | "paquetes" | "config" | "importar">("usuarios");
+  const [tab, setTab] = useState<"usuarios" | "metas" | "productos" | "paquetes" | "config" | "importar">("usuarios");
   if (usuario?.rol !== "admin") return <Aviso tipo="error">Solo administradores.</Aviso>;
   return (
     <div className="space-y-4">
       <div className="flex gap-2">
-        {(["usuarios", "productos", "paquetes", "config", "importar"] as const).map((t) => (
+        {(["usuarios", "metas", "productos", "paquetes", "config", "importar"] as const).map((t) => (
           <button key={t} onClick={() => setTab(t)} className={`rounded-lg px-4 py-2 ${tab === t ? "bg-carbon text-oro-claro" : "bg-white border border-stone-300"}`}>
-            {{ usuarios: "Usuarios", productos: "Productos y precios", paquetes: "Paquetes", config: "Configuración", importar: "Importar de MasterPOS" }[t]}</button>
+            {{ usuarios: "Usuarios", metas: "Metas", productos: "Productos y precios", paquetes: "Paquetes", config: "Configuración", importar: "Importar de MasterPOS" }[t]}</button>
         ))}
       </div>
       {tab === "usuarios" && <Usuarios />}
       {tab === "productos" && <Productos />}
+      {tab === "metas" && <Metas />}
       {tab === "paquetes" && <Paquetes />}
       {tab === "config" && <Config />}
       {tab === "importar" && <Tarjeta titulo="Importar datos de MasterPOS"><Importar /></Tarjeta>}
@@ -72,7 +74,7 @@ function Usuarios() {
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead><tr className="text-left text-stone-500"><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Nivel</th><th>Esquema</th><th>Ingreso</th><th>Activo</th><th>Acceso</th></tr></thead>
+          <thead><tr className="text-left text-stone-500"><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Nivel</th><th>Esquema</th><th>Ingreso</th><th title="Puede asignar mercancía a sucursales">Asigna merc.</th><th>Activo</th><th>Acceso</th></tr></thead>
           <tbody>{us.filter((u) => verInactivos || u.activo).map((u) => (
             <tr key={u.id} className="border-t">
               <td className="py-1">{u.nombre}</td><td className="text-stone-500">{u.usuario}</td>
@@ -82,6 +84,7 @@ function Usuarios() {
                 <option value="islas_diario">Isla diario</option><option value="tienda_semanal">Tienda semanal</option>
                 <option value="especial_semanal">Especial semanal</option><option value="hibrido_medio_iva">Híbrido ÷1.08</option></select></td>
               <td><input type="date" className={sel} value={u.fecha_ingreso || ""} onChange={(e) => cambiar(u, "fecha_ingreso", e.target.value || null)} /></td>
+              <td className="text-center"><input type="checkbox" checked={!!u.asigna_mercancia} onChange={(e) => cambiar(u, "asigna_mercancia", e.target.checked)} /></td>
               <td><input type="checkbox" checked={u.activo} onChange={(e) => cambiar(u, "activo", e.target.checked)} /></td>
               <td className="whitespace-nowrap">
                 <input type="password" className={sel + " w-28"} placeholder={u.auth_id ? "nueva contraseña" : "contraseña"} value={pass[u.id] || ""} onChange={(e) => setPass({ ...pass, [u.id]: e.target.value })} />

@@ -174,7 +174,7 @@ export default function Venta() {
           )}
         </Tarjeta>
         <Tarjeta titulo="Cliente"><BuscarCliente valor={cliente} onElegir={setCliente} /></Tarjeta>
-        <Tarjeta titulo="Asesores de la venta" accion={
+        <Tarjeta titulo="Asesor(es)" accion={
           <select className="rounded border px-2 py-1 text-sm" value="" onChange={(e) => e.target.value && repartirIgual([...reparto.map((r) => r.id), e.target.value])}>
             <option value="">+ Agregar asesor</option>
             {asesores.filter((a) => !reparto.some((r) => r.id === a.id)).map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}

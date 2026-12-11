@@ -1,12 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
+import { supabase as sbCaja } from "@/lib/supabase";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { $, fecha, METODOS } from "@/lib/fmt";
 
 export type VentaRow = { id: number; codigo: string; fecha: string; tipo: string; estatus: string; total: number; pagado: number;
   cliente_nombre: string | null; comentarios: string | null; ubicaciones?: { nombre: string } | null };
 
-export default function DetalleVenta({ venta, version = 0 }: { venta: VentaRow; version?: number }) {
+export default function DetalleVenta({ venta, version = 0, cliente }: { venta: VentaRow; version?: number; cliente?: SupabaseClient }) {
+  const supabase = cliente || sbCaja;
   const [items, setItems] = useState<{ cantidad: number; precio_unitario: number; productos: { nombre: string } }[]>([]);
   const [pagos, setPagos] = useState<{ fecha: string; metodo: string; monto: number; ultimos4: string | null }[]>([]);
   const [asesores, setAsesores] = useState<{ porcentaje: number; usuarios: { nombre: string } }[]>([]);
@@ -19,7 +21,7 @@ export default function DetalleVenta({ venta, version = 0 }: { venta: VentaRow; 
       ]);
       setItems((a.data as never) || []); setPagos((b.data as never) || []); setAsesores((c.data as never) || []);
     })();
-  }, [venta.id, version]);
+  }, [venta.id, version, supabase]);
   return (
     <div className="space-y-3 text-sm">
       <div className="grid grid-cols-2 gap-1">

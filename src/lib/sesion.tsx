@@ -2,7 +2,7 @@
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from "react";
 import { supabase } from "./supabase";
 
-export type Usuario = { id: string; usuario: string; nombre: string; rol: "asesor" | "gerente" | "admin"; nivel: string; esquema: string };
+export type Usuario = { id: string; usuario: string; nombre: string; rol: "asesor" | "gerente" | "admin"; nivel: string; esquema: string; asigna_mercancia?: boolean };
 export type Ubicacion = { id: number; nombre: string; tipo: string };
 export type Turno = { id: number; efectivo_inicial: number; abierto: string } | null;
 
@@ -30,7 +30,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
   const cargar = useCallback(async () => {
     const { data: s } = await supabase.auth.getSession();
     if (!s.session) { setUsuario(null); setCargando(false); return; }
-    const { data: u } = await supabase.from("usuarios").select("id,usuario,nombre,rol,nivel,esquema")
+    const { data: u } = await supabase.from("usuarios").select("*")
       .eq("auth_id", s.session.user.id).single();
     setUsuario((u as Usuario) || null);
     const { data: ub } = await supabase.from("ubicaciones").select("id,nombre,tipo").eq("activa", true).order("id");

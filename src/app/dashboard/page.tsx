@@ -114,10 +114,10 @@ export default function Dashboard() {
             <tr key={p.nombre} className="border-t border-crema"><td className="py-1">{p.nombre}</td><td className="text-right">{p.piezas} pz</td><td className="text-right font-medium">{$(p.importe)}</td></tr>))}
             {d && d.productos.length === 0 && <tr><td className="py-4 text-center text-stone-500">Sin productos vendidos</td></tr>}</tbody></table>
         </Tarjeta>
-        <Tarjeta titulo="Mermas y testers">
+        <Tarjeta titulo="Testers abiertos">
           <table className="w-full text-sm"><tbody>{(d?.mermas || []).map((m) => (
             <tr key={m.nombre + m.tipo} className="border-t border-crema"><td className="py-1">{m.nombre}</td><td className="text-xs text-stone-500">{m.tipo === "tester" ? "Tester" : "Merma"}</td><td className="text-right">{m.piezas} pz</td><td className="text-right">{$(m.costo)}</td></tr>))}
-            {d && d.mermas.length === 0 && <tr><td className="py-4 text-center text-stone-500">Sin mermas</td></tr>}</tbody></table>
+            {d && d.mermas.length === 0 && <tr><td className="py-4 text-center text-stone-500">Sin testers</td></tr>}</tbody></table>
         </Tarjeta>
         <Tarjeta titulo="Costo de mercancía vendida">
           <div className="space-y-1 text-sm">
