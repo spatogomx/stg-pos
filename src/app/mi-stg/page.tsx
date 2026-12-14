@@ -11,7 +11,8 @@ const nuevoCliente = clienteTemporal;
 
 type Com = { periodo: string; sucursal: string; venta_con_iva: number; porcentaje: number; base_comision: number; comision: number };
 type Venta = { venta_id: number; codigo: string; fecha: string; sucursal: string; tipo: string; estatus: string; cliente: string | null; total: number; pagado: number; mi_porcentaje: number; mi_parte: number };
-type Cli = { cliente_id: number; nombre: string; telefono: string | null; compras: number; total_comprado: number; ultima_compra: string; saldo_apartados: number };
+type Cli = { cliente_id: number; nombre: string; telefono: string | null; compras: number; total_comprado: number; primera_compra: string; ultima_compra: string; saldo_apartados: number };
+type Hist = { venta_id: number; codigo: string; fecha: string; sucursal: string; tipo: string; estatus: string; total: number; pagado: number; productos: string | null; mia: boolean };
 type Yo = { nombre: string; nivel: string; esquema: string; fecha_ingreso: string | null; usuario: string };
 type Prod = { nombre: string; piezas: number; importe: number };
 
@@ -120,7 +121,16 @@ function Panel({ sb, yo, salir }: { sb: SupabaseClient; yo: Yo; salir: () => voi
 
   const ventaTotal = com.reduce((s, c) => s + Number(c.venta_con_iva), 0);
   const comTotal = com.reduce((s, c) => s + Number(c.comision), 0);
-  const vistaCli = clientes.filter((c) => !q || c.nombre.toLowerCase().includes(q.toLowerCase()) || (c.telefono || "").includes(q));
+  const [orden, setOrden] = useState<"ultima" | "antiguos" | "nuevos" | "mayor" | "nombre">("ultima");
+  const [abiertoCli, setAbiertoCli] = useState<number | null>(null);
+  const qn = q.trim().toLowerCase(), qd = q.replace(/\D/g, "");
+  const vistaCli = clientes
+    .filter((c) => !qn || c.nombre.toLowerCase().includes(qn) || (qd.length >= 3 && (c.telefono || "").replace(/\D/g, "").includes(qd)))
+    .sort((a, b) => orden === "nombre" ? a.nombre.localeCompare(b.nombre)
+      : orden === "mayor" ? Number(b.total_comprado) - Number(a.total_comprado)
+      : orden === "antiguos" ? +new Date(a.primera_compra) - +new Date(b.primera_compra)
+      : orden === "nuevos" ? +new Date(b.primera_compra) - +new Date(a.primera_compra)
+      : +new Date(b.ultima_compra) - +new Date(a.ultima_compra));
 
   // Métricas del periodo
   const validas = ventas.filter((v) => v.estatus !== "cancelada" && v.estatus !== "devuelta");
@@ -270,25 +280,42 @@ function Panel({ sb, yo, salir }: { sb: SupabaseClient; yo: Yo; salir: () => voi
       )}
 
       {tab === "clientes" && (
-        <Tarjeta titulo="Mis clientes" accion={<input className={inputBase + " w-56"} placeholder="Buscar nombre o teléfono" value={q} onChange={(e) => setQ(e.target.value)} />}>
-          <div className="hidden grid-cols-[1.6fr_1fr_0.6fr_1fr_1fr_1fr] gap-4 px-3 pb-2 text-xs uppercase tracking-wider text-stone-500 md:grid">
-            <span>Cliente</span><span>Teléfono</span><span className="text-right">Compras</span><span className="text-right">Mi parte</span><span className="text-right">Última compra</span><span className="text-right">Saldo apartados</span>
+        <Tarjeta titulo="Mis clientes">
+          <div className="mb-3 grid gap-2 sm:grid-cols-[1fr_auto]">
+            <input className={inputCls} placeholder="Busca a tu cliente por nombre o teléfono" value={q} onChange={(e) => setQ(e.target.value)} />
+            <select className={inputBase} value={orden} onChange={(e) => setOrden(e.target.value as typeof orden)}>
+              <option value="ultima">Compra más reciente</option>
+              <option value="antiguos">Clientes más antiguos primero</option>
+              <option value="nuevos">Clientes más nuevos primero</option>
+              <option value="mayor">Mayor compra</option>
+              <option value="nombre">Nombre (A–Z)</option>
+            </select>
+          </div>
+          <p className="mb-2 text-xs text-stone-500">{vistaCli.length} de {clientes.length} clientes · toca uno para ver su historial de compras</p>
+          <div className="hidden grid-cols-[1.5fr_1fr_1fr_0.5fr_1fr_1fr_1fr] gap-4 px-3 pb-2 text-xs uppercase tracking-wider text-stone-500 md:grid">
+            <span>Cliente</span><span>Teléfono</span><span className="text-right">Cliente desde</span><span className="text-right">Compras</span><span className="text-right">Mi parte</span><span className="text-right">Última compra</span><span className="text-right">Saldo apartados</span>
           </div>
           <ul className="divide-y divide-crema">{vistaCli.map((c) => {
             const tel = c.telefono?.replace(/\D/g, "");
             const saldo = Number(c.saldo_apartados);
+            const f = (d: string) => new Date(d).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" });
             return (
-              <li key={c.cliente_id} className="grid grid-cols-2 gap-x-4 gap-y-1 px-3 py-3 text-sm md:grid-cols-[1.6fr_1fr_0.6fr_1fr_1fr_1fr] md:items-center">
-                <span className="col-span-2 font-medium md:col-span-1">{c.nombre}</span>
-                <span>{tel ? <a className="text-oro-oscuro underline" target="_blank" rel="noreferrer" href={`https://wa.me/52${tel.slice(-10)}`}>{tel.slice(-10)}</a> : <span className="text-stone-400">—</span>}</span>
-                <span className="md:text-right"><span className="text-stone-400 md:hidden">Compras: </span>{c.compras}</span>
-                <span className="md:text-right"><span className="text-stone-400 md:hidden">Mi parte: </span>{$(c.total_comprado)}</span>
-                <span className="md:text-right"><span className="text-stone-400 md:hidden">Última: </span>{new Date(c.ultima_compra).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" })}</span>
-                <span className={`md:text-right ${saldo > 0 ? "font-semibold text-[#7a2e22]" : "text-stone-400"}`}><span className="font-normal text-stone-400 md:hidden">Saldo: </span>{saldo > 0 ? $(saldo) : "—"}</span>
+              <li key={c.cliente_id}>
+                <div onClick={() => setAbiertoCli(abiertoCli === c.cliente_id ? null : c.cliente_id)}
+                  className={`grid cursor-pointer grid-cols-2 gap-x-4 gap-y-1 px-3 py-3 text-sm hover:bg-crema/50 md:grid-cols-[1.5fr_1fr_1fr_0.5fr_1fr_1fr_1fr] md:items-center ${abiertoCli === c.cliente_id ? "bg-crema/60" : ""}`}>
+                  <span className="col-span-2 font-medium md:col-span-1">{c.nombre}</span>
+                  <span>{tel ? <a onClick={(e) => e.stopPropagation()} className="text-oro-oscuro underline" target="_blank" rel="noreferrer" href={`https://wa.me/52${tel.slice(-10)}`}>{tel.slice(-10)}</a> : <span className="text-stone-400">—</span>}</span>
+                  <span className="md:text-right"><span className="text-stone-400 md:hidden">Desde: </span>{f(c.primera_compra)}</span>
+                  <span className="md:text-right"><span className="text-stone-400 md:hidden">Compras: </span>{c.compras}</span>
+                  <span className="md:text-right"><span className="text-stone-400 md:hidden">Mi parte: </span>{$(c.total_comprado)}</span>
+                  <span className="md:text-right"><span className="text-stone-400 md:hidden">Última: </span>{f(c.ultima_compra)}</span>
+                  <span className={`md:text-right ${saldo > 0 ? "font-semibold text-[#7a2e22]" : "text-stone-400"}`}><span className="font-normal text-stone-400 md:hidden">Saldo: </span>{saldo > 0 ? $(saldo) : "—"}</span>
+                </div>
+                {abiertoCli === c.cliente_id && <HistorialCliente sb={sb} clienteId={c.cliente_id} />}
               </li>
             );
           })}</ul>
-          {vistaCli.length === 0 && <p className="py-6 text-center text-sm text-stone-500">Aún no hay clientes con ventas tuyas en la app</p>}
+          {vistaCli.length === 0 && <p className="py-6 text-center text-sm text-stone-500">{clientes.length ? "Ningún cliente coincide con la búsqueda" : "Aún no hay clientes con ventas tuyas en la app"}</p>}
         </Tarjeta>
       )}
 
@@ -326,6 +353,38 @@ function CambiarContrasena({ sb, usuario }: { sb: SupabaseClient; usuario: strin
           <Btn type="submit" className="w-full" disabled={!actual || !nueva || !otra}>Cambiar contraseña</Btn>
         </form>
       </Tarjeta>
+    </div>
+  );
+}
+
+function HistorialCliente({ sb, clienteId }: { sb: SupabaseClient; clienteId: number }) {
+  const [h, setH] = useState<Hist[] | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => { (async () => {
+    const { data, error } = await sb.rpc("historial_cliente", { p_cliente: clienteId });
+    if (error) setErr(error.message); else setH((data as Hist[]) || []);
+  })(); }, [sb, clienteId]);
+  if (err) return <p className="px-3 pb-3 text-sm text-[#7a2e22]">{err}</p>;
+  if (!h) return <p className="px-3 pb-3 text-sm text-stone-500">Cargando historial…</p>;
+  const total = h.filter((v) => v.estatus !== "cancelada" && v.estatus !== "devuelta").reduce((s, v) => s + Number(v.total), 0);
+  return (
+    <div className="mx-3 mb-3 rounded-xl border border-linea bg-marfil p-3">
+      <div className="mb-2 flex flex-wrap justify-between gap-2 text-xs uppercase tracking-wider text-stone-500">
+        <span>Historial de compras · {h.length} {h.length === 1 ? "compra" : "compras"}</span><span>Total comprado: <b className="text-carbon">{$(total)}</b></span>
+      </div>
+      <ul className="space-y-2 text-sm">{h.map((v) => (
+        <li key={v.venta_id} className="rounded-lg bg-white px-3 py-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <span><b>{new Date(v.fecha).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" })}</b> · {v.sucursal} · <span className="font-mono text-xs">{v.codigo}</span>
+              {v.tipo === "apartado" && <span className="ml-2 rounded bg-crema px-1.5 py-0.5 text-[10px] uppercase">Apartado {v.estatus === "abierta" ? "abierto" : v.estatus}</span>}
+              {(v.estatus === "cancelada" || v.estatus === "devuelta") && <span className="ml-2 rounded bg-[#7a2e22]/10 px-1.5 py-0.5 text-[10px] uppercase text-[#7a2e22]">{v.estatus}</span>}
+              {v.mia && <span className="ml-2 rounded bg-oro/20 px-1.5 py-0.5 text-[10px] uppercase text-oro-oscuro">Tuya</span>}</span>
+            <b>{$(v.total)}</b>
+          </div>
+          <div className="mt-0.5 text-xs text-stone-600">{v.productos || "—"}</div>
+          {Number(v.total) - Number(v.pagado) > 0.009 && <div className="text-xs text-[#7a2e22]">Pendiente {$(Number(v.total) - Number(v.pagado))}</div>}
+        </li>
+      ))}</ul>
     </div>
   );
 }
