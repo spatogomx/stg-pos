@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { fecha, errorTexto } from "@/lib/fmt";
 import { Btn, Tarjeta, Aviso, inputCls, inputBase } from "@/components/ui";
 import AbrirTester from "@/components/AbrirTester";
+import DiferenciasConteo from "@/components/DiferenciasConteo";
 import { avisar } from "@/lib/avisar";
 
 type Fila = { producto_id: number; cantidad: number; productos: { nombre: string; sku: string; proveedor: string | null; lleva_tester: boolean } };
@@ -82,6 +83,7 @@ export default function Inventario() {
           <Btn className="mt-2" onClick={() => recibir(t)}>Confirmar recepción</Btn>
         </Tarjeta>
       ))}
+      {puedeAsignar && <DiferenciasConteo ubicacionId={ubicacion.id} onCambio={cargar} />}
       <AbrirTester ubicacionId={ubicacion.id} onCambio={cargar}
         productos={filas.filter((f) => f.productos.lleva_tester).map((f) => ({ id: f.producto_id, nombre: f.productos.nombre, cantidad: f.cantidad }))} />
       <div className="flex gap-2">

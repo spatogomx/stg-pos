@@ -2,12 +2,15 @@
 import { useEffect, useState } from "react";
 import { supabase as sbCaja } from "@/lib/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import AsignarAsesores from "./AsignarAsesores";
 import { $, fecha, METODOS } from "@/lib/fmt";
 
 export type VentaRow = { id: number; codigo: string; fecha: string; tipo: string; estatus: string; total: number; pagado: number;
   cliente_nombre: string | null; comentarios: string | null; ubicaciones?: { nombre: string } | null };
 
-export default function DetalleVenta({ venta, version = 0, cliente }: { venta: VentaRow; version?: number; cliente?: SupabaseClient }) {
+export default function DetalleVenta({ venta, version = 0, cliente, editarAsesores = false, onCambio }: { venta: VentaRow; version?: number; cliente?: SupabaseClient; editarAsesores?: boolean; onCambio?: () => void }) {
+  const [rev, setRev] = useState(0);
+  const [editando, setEditando] = useState(false);
   const supabase = cliente || sbCaja;
   const [items, setItems] = useState<{ cantidad: number; precio_unitario: number; productos: { nombre: string } }[]>([]);
   const [pagos, setPagos] = useState<{ fecha: string; metodo: string; monto: number; ultimos4: string | null }[]>([]);
@@ -21,7 +24,7 @@ export default function DetalleVenta({ venta, version = 0, cliente }: { venta: V
       ]);
       setItems((a.data as never) || []); setPagos((b.data as never) || []); setAsesores((c.data as never) || []);
     })();
-  }, [venta.id, version, supabase]);
+  }, [venta.id, version, supabase, rev]);
   return (
     <div className="space-y-3 text-sm">
       <div className="grid grid-cols-2 gap-1">
@@ -34,7 +37,15 @@ export default function DetalleVenta({ venta, version = 0, cliente }: { venta: V
         <span className="text-stone-500">Pendiente</span><b className={venta.total - venta.pagado > 0 ? "text-red-700" : ""}>{$(venta.total - venta.pagado)}</b>
       </div>
       {items.length > 0 && <div><div className="font-medium">Productos</div>{items.map((i, k) => <div key={k}>{i.cantidad} × {i.productos?.nombre} · {$(i.precio_unitario)}</div>)}</div>}
-      {asesores.length > 0 && <div><div className="font-medium">Asesores</div>{asesores.map((a, k) => <div key={k}>{a.usuarios?.nombre} · {a.porcentaje}%</div>)}</div>}
+      <div>
+        <div className="flex items-center justify-between font-medium">Asesores
+          {editarAsesores && asesores.length > 0 && !editando && <button className="text-xs font-normal text-stone-500 underline" onClick={() => setEditando(true)}>Cambiar</button>}</div>
+        {asesores.map((a, k) => <div key={k}>{a.usuarios?.nombre} · {a.porcentaje}%</div>)}
+        {asesores.length === 0 && <div className="text-[#7a2e22]">Sin asesor asignado</div>}
+        {editarAsesores && (asesores.length === 0 || editando) && (
+          <div className="mt-2"><AsignarAsesores ventaId={venta.id} onListo={() => { setEditando(false); setRev((r) => r + 1); onCambio?.(); }} /></div>
+        )}
+      </div>
       <div><div className="font-medium">Pagos</div>{pagos.map((p, k) => <div key={k}>{fecha(p.fecha)} · {METODOS[p.metodo]} {p.ultimos4 ? `(${p.ultimos4})` : ""} · <b>{$(p.monto)}</b></div>)}</div>
       {venta.comentarios && <div className="text-stone-500">{venta.comentarios}</div>}
     </div>

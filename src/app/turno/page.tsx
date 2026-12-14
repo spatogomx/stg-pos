@@ -7,6 +7,7 @@ import { $, METODOS, errorTexto } from "@/lib/fmt";
 import { Btn, Tarjeta, Aviso, Campo, inputCls } from "@/components/ui";
 import ContadorEfectivo from "@/components/ContadorEfectivo";
 import { avisar } from "@/lib/avisar";
+import ConteoInventario, { ConteoLinea } from "@/components/ConteoInventario";
 
 export default function TurnoPage() {
   const { ubicacion, turno, refrescarTurno } = useSesion();
@@ -19,6 +20,9 @@ export default function TurnoPage() {
   const [quien, setQuien] = useState("");
   const [clave, setClave] = useState("");
   const [abrioNombre, setAbrioNombre] = useState("");
+  const [conteo, setConteo] = useState<{ lineas: ConteoLinea[]; completo: boolean; faltantes: number }>({ lineas: [], completo: false, faltantes: 0 });
+  const onConteo = useCallback((lineas: ConteoLinea[], completo: boolean, faltantes: number) => setConteo({ lineas, completo, faltantes }), []);
+  const conteoJson = () => conteo.lineas.map((l) => ({ producto_id: l.producto_id, contado: l.contado === "" ? null : Number(l.contado), comentario: l.comentario }));
   const onTotal = useCallback((t: number | null) => setContado(t), []);
 
   useEffect(() => {
@@ -49,23 +53,27 @@ export default function TurnoPage() {
 
   const abrir = async () => {
     setMsg(null);
+    if (!conteo.completo) return setMsg({ t: "error", m: "Termina el conteo de inventario (y explica los faltantes) antes de abrir." });
     const c = await confirmarPersona(); if (!c) return;
-    const { error } = await c.rpc("abrir_turno", { p_ubicacion: ubicacion.id, p_efectivo: contado ?? 0, p_notas: notas || null });
+    const { data: tid, error } = await c.rpc("abrir_turno", { p_ubicacion: ubicacion.id, p_efectivo: contado ?? 0, p_notas: notas || null, p_conteo: conteoJson() });
     c.auth.signOut().catch(() => {});
     if (error) return setMsg({ t: "error", m: errorTexto(error) });
+    if (conteo.faltantes > 0) avisar("conteo", `${tid}-apertura`);
     setNotas(""); setQuien(""); await refrescarTurno(); setMsg({ t: "ok", m: "Día abierto. ¡A vender!" });
   };
 
   const cerrar = async () => {
     if (contado === null) return setMsg({ t: "error", m: "Cuenta el efectivo antes de cerrar." });
     setMsg(null);
+    if (!conteo.completo) return setMsg({ t: "error", m: "Termina el conteo de inventario (y explica los faltantes) antes de cerrar." });
     const c = await confirmarPersona(); if (!c) return;
-    const { data, error } = await c.rpc("cerrar_turno", { p_turno: turno!.id, p_contado: contado, p_retiro: Number(retiro) || 0, p_notas: notas || null });
+    const { data, error } = await c.rpc("cerrar_turno", { p_turno: turno!.id, p_contado: contado, p_retiro: Number(retiro) || 0, p_notas: notas || null, p_conteo: conteoJson() });
     c.auth.signOut().catch(() => {});
     if (error) return setMsg({ t: "error", m: errorTexto(error) });
     setQuien("");
     const d = data as { sistema: number; contado: number; diferencia: number };
     avisar("cierre", turno!.id);
+    if (conteo.faltantes > 0) avisar("conteo", `${turno!.id}-cierre`);
     await refrescarTurno();
     setMsg({ t: Math.abs(d.diferencia) < 1 ? "ok" : "error",
       m: `Día cerrado. Sistema: ${$(d.sistema)} · Contado: ${$(d.contado)} · Diferencia: ${$(d.diferencia)}` });
@@ -87,7 +95,10 @@ export default function TurnoPage() {
           </ul>
         </Tarjeta>
       )}
-      <Tarjeta titulo={turno ? "Cuenta el efectivo de la caja" : "Cuenta el efectivo inicial"}>
+      <Tarjeta titulo={`1. Conteo de inventario ${turno ? "de cierre" : "de apertura"}`}>
+        <ConteoInventario key={`${ubicacion.id}-${turno?.id ?? "nuevo"}`} ubicacionId={ubicacion.id} onCambio={onConteo} />
+      </Tarjeta>
+      <Tarjeta titulo={turno ? "2. Cuenta el efectivo de la caja" : "2. Cuenta el efectivo inicial"}>
         <ContadorEfectivo onTotal={onTotal} />
       </Tarjeta>
       <Tarjeta>
@@ -100,13 +111,14 @@ export default function TurnoPage() {
           <Campo label="Notas"><input className={inputCls} value={notas} onChange={(e) => setNotas(e.target.value)} /></Campo>
         </div>
         <div className="mt-4 border-t border-crema pt-4">
+          {!conteo.completo && <p className="mb-2 text-sm text-[#7a2e22]">Primero termina el conteo de inventario.</p>}
           <p className="mb-2 text-sm text-stone-600">Confirma con tu usuario y contraseña. El {turno ? "cierre" : "apertura"} queda a tu nombre.</p>
           <form className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" autoComplete="off"
             onSubmit={(e) => { e.preventDefault(); if (turno) cerrar(); else abrir(); }}>
             <Campo label="Tu usuario"><input className={inputCls} value={quien} onChange={(e) => setQuien(e.target.value)} autoCapitalize="none" autoComplete="off" /></Campo>
             <Campo label="Tu contraseña"><input className={inputCls} type="password" value={clave} onChange={(e) => setClave(e.target.value)} autoComplete="new-password" /></Campo>
-            {turno ? <Btn type="submit" tipo="peligro" disabled={contado === null || !quien || !clave}>Cerrar el día</Btn>
-                   : <Btn type="submit" disabled={!quien || !clave}>Abrir el día con {$(contado ?? 0)}</Btn>}
+            {turno ? <Btn type="submit" tipo="peligro" disabled={contado === null || !quien || !clave || !conteo.completo}>Cerrar el día</Btn>
+                   : <Btn type="submit" disabled={!quien || !clave || !conteo.completo}>Abrir el día con {$(contado ?? 0)}</Btn>}
           </form>
         </div>
       </Tarjeta>

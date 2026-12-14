@@ -56,6 +56,17 @@ export async function POST(req: Request) {
       titulo: `🧴 Tester abierto en ${suc}`, cuerpo: `${p} · lo abrió ${yo.nombre}${t.comentario ? ` · ${t.comentario}` : ""}`, url: "/inventario", imagen: t.foto_url }));
   }
 
+  if (tipo === "conteo") {
+    const [tid, momento] = String(id).split("-");
+    const { data: cs } = await sb.from("conteos_inventario").select("diferencia,productos(nombre),ubicaciones(nombre)")
+      .eq("turno_id", Number(tid)).eq("momento", momento).lt("diferencia", 0);
+    if (!cs?.length) return NextResponse.json({ ok: true, enviados: 0 });
+    const suc = (cs[0].ubicaciones as unknown as { nombre: string })?.nombre;
+    const lista = cs.slice(0, 4).map((c) => `${(c.productos as unknown as { nombre: string })?.nombre} (${c.diferencia})`).join(", ");
+    return NextResponse.json(await notificar("conteo_faltante", String(id), {
+      titulo: `🔴 Faltante en conteo de ${momento} · ${suc}`, cuerpo: `${lista}${cs.length > 4 ? ` y ${cs.length - 4} más` : ""} · contó ${yo.nombre}`, url: "/inventario" }));
+  }
+
   if (tipo === "traspaso") {
     const { data: t } = await sb.from("traspasos").select("id,estatus,origen:ubicaciones!traspasos_origen_id_fkey(nombre),destino:ubicaciones!traspasos_destino_id_fkey(nombre)").eq("id", id).single();
     if (!t || t.estatus !== "con_diferencias") return NextResponse.json({ ok: true, enviados: 0 });

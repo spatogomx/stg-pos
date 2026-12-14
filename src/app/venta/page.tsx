@@ -7,6 +7,8 @@ import { $, METODOS, errorTexto } from "@/lib/fmt";
 import { Btn, Tarjeta, Aviso, inputCls } from "@/components/ui";
 import BuscarCliente, { Cliente } from "@/components/BuscarCliente";
 import { avisar } from "@/lib/avisar";
+import AsignarAsesores from "@/components/AsignarAsesores";
+import { mensajeIndicaciones } from "@/lib/indicaciones";
 
 type Producto = { id: number; sku: string; nombre: string; proveedor: string | null; precio_minimo: number; precio_lista: number; existencia: number; imagen_url: string | null; es_paquete: boolean };
 type Linea = { p: Producto; cantidad: number; precio: string };
@@ -26,7 +28,8 @@ export default function Venta() {
   const [comentarios, setComentarios] = useState("");
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
-  const [hecho, setHecho] = useState<{ codigo: string; total: number; pagado: number; tipo: string } | null>(null);
+  const [hecho, setHecho] = useState<{ id: number; codigo: string; total: number; pagado: number; tipo: string; conAsesor: boolean } | null>(null);
+  const [waUrl, setWaUrl] = useState<string | null>(null);
   const [anticipoPct, setAnticipoPct] = useState(1);
 
   useEffect(() => {
@@ -56,7 +59,9 @@ export default function Venta() {
     })();
   }, [ubicacion]);
 
-  useEffect(() => { if (usuario && reparto.length === 0) setReparto([{ id: usuario.id, pct: "100" }]); }, [usuario, reparto.length]);
+  // Si quien tiene la sesión es asesor, se propone como asesor de la venta; se puede quitar y asignar después en Recibos
+  const repartoInicial = () => (usuario?.rol === "asesor" ? [{ id: usuario.id, pct: "100" }] : []);
+  useEffect(() => { if (usuario?.rol === "asesor") setReparto((r) => (r.length ? r : [{ id: usuario.id, pct: "100" }])); }, [usuario]);
 
   const filtrados = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -68,9 +73,17 @@ export default function Venta() {
   const cobrado = pagos.reduce((s, p) => s + (Number(p.monto) || 0), 0);
   const sumaPct = reparto.reduce((s, r) => s + (Number(r.pct) || 0), 0);
   const anticipoMin = Math.round(total * anticipoPct) / 100;
+  // Mínimo GLOBAL: cada artículo puede ir a cualquier precio (hasta regalo en $0); el total no puede quedar debajo
+  const minimoGlobal = lineas.reduce((s, l) => s + l.p.precio_minimo * l.cantidad, 0);
+  const extra = Math.round((total - minimoGlobal) * 100) / 100;
 
   if (!ubicacion) return <Aviso tipo="info">Primero elige la sucursal en Inicio.</Aviso>;
   if (!turno) return <Aviso tipo="info">El día no está abierto. <Link className="underline" href="/turno">Abrir el día</Link></Aviso>;
+
+  const nuevaVenta = () => {
+    setHecho(null); setWaUrl(null); setLineas([]); setCliente(null); setTipo("venta"); setComentarios("");
+    setPagos([{ metodo: "tarjeta_credito", monto: "", ultimos4: "" }]); setReparto(repartoInicial());
+  };
 
   if (hecho) return (
     <div className="mx-auto max-w-md space-y-4">
@@ -82,12 +95,19 @@ export default function Venta() {
           {hecho.tipo === "apartado" && <div>Pendiente: <b className="text-red-700">{$(hecho.total - hecho.pagado)}</b></div>}
         </div>
         <p className="mt-3 text-sm text-stone-500">Dale el código al cliente: con él (o con su teléfono) se busca para abonar.</p>
-        <div className="mt-4 flex gap-2">
+        <div className="mt-4 flex flex-wrap gap-2">
+          {waUrl && <a href={waUrl} target="_blank" rel="noreferrer" className="rounded-xl bg-[#1f7a4d] px-4 py-2.5 font-medium text-white">Enviar indicaciones por WhatsApp</a>}
           <Btn onClick={() => window.print()} tipo="secundario">Imprimir</Btn>
-          <Btn onClick={() => { setHecho(null); setLineas([]); setCliente(null); setTipo("venta"); setComentarios("");
-            setPagos([{ metodo: "tarjeta_credito", monto: "", ultimos4: "" }]); setReparto(usuario ? [{ id: usuario.id, pct: "100" }] : []); }}>Nueva venta</Btn>
+          <Btn onClick={nuevaVenta}>Nueva venta</Btn>
         </div>
+        {cliente && !cliente.telefono && <p className="mt-2 text-xs text-stone-500">El cliente no tiene teléfono para mandarle las indicaciones.</p>}
       </Tarjeta>
+      {!hecho.conAsesor && (
+        <Tarjeta titulo="Asesor(es) de esta venta">
+          <p className="mb-2 text-sm text-stone-600">Asígnalos ahora o después en Recibos. Sin asesor, la venta no cuenta en comisiones.</p>
+          <AsignarAsesores ventaId={hecho.id} compacto onListo={() => setHecho({ ...hecho, conAsesor: true })} />
+        </Tarjeta>
+      )}
     </div>
   );
 
@@ -101,6 +121,7 @@ export default function Venta() {
   };
 
   const repartirIgual = (ids: string[]) => {
+    if (ids.length === 0) return setReparto([]);
     const base = Math.floor(10000 / ids.length) / 100;
     const resto = Math.round((100 - base * ids.length) * 100) / 100;
     setReparto(ids.map((id, i) => ({ id, pct: String(i === 0 ? base + resto : base) })));
@@ -108,16 +129,15 @@ export default function Venta() {
 
   const cobrar = async () => {
     setError("");
-    for (const l of lineas) {
-      const pr = Number(l.precio);
-      if (!(pr >= l.p.precio_minimo)) return setError(`${l.p.nombre}: el precio mínimo es ${$(l.p.precio_minimo)}`);
-    }
-    if (Math.round(sumaPct * 100) !== 10000) return setError("El reparto entre asesores debe sumar 100%");
+    if (lineas.some((l) => !(Number(l.precio) >= 0) || l.precio.trim() === "")) return setError("Revisa los precios: cada artículo necesita precio (0 si es regalo)");
+    if (extra < 0) return setError(`La venta está ${$(-extra)} debajo del mínimo`);
+    if (reparto.length > 0 && Math.round(sumaPct * 100) !== 10000) return setError("El reparto entre asesores debe sumar 100%");
+    if (comentarios.trim().length < 3) return setError("Escribe los comentarios de la venta");
     if (tipo === "apartado" && !cliente) return setError("Los apartados necesitan cliente (para poder localizarlo después)");
     if (pagos.some((p) => p.metodo.startsWith("tarjeta") && Number(p.monto) > 0 && p.ultimos4.length !== 4)) return setError("Captura los últimos 4 dígitos de la tarjeta");
     setEnviando(true);
     const { data, error } = await supabase.rpc("registrar_venta", { p: {
-      ubicacion_id: ubicacion.id, tipo, comentarios: comentarios || null,
+      ubicacion_id: ubicacion.id, tipo, comentarios: comentarios.trim(),
       cliente_id: cliente?.id ?? null, cliente_nombre: cliente?.nombre ?? null,
       items: lineas.map((l) => ({ producto_id: l.p.id, cantidad: l.cantidad, precio_unitario: Number(l.precio) })),
       asesores: reparto.map((r) => ({ usuario_id: r.id, porcentaje: Number(r.pct) })),
@@ -127,7 +147,10 @@ export default function Venta() {
     if (error) return setError(errorTexto(error));
     const d = data as { id: number; codigo: string; total: number; pagado: number };
     avisar("venta", d.id);
-    setHecho({ ...d, tipo });
+    setHecho({ ...d, tipo, conAsesor: reparto.length > 0 });
+    if (cliente?.telefono) mensajeIndicaciones(cliente.nombre, lineas.map((l) => l.p.id)).then((m) => {
+      if (m) setWaUrl(`https://wa.me/52${cliente.telefono!.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(m)}`);
+    });
   };
 
   return (
@@ -155,15 +178,15 @@ export default function Venta() {
               <thead><tr className="text-left text-stone-500"><th>Producto</th><th className="w-16">Cant.</th><th className="w-36">Precio</th><th className="w-28 text-right">Importe</th><th /></tr></thead>
               <tbody>
                 {lineas.map((l, i) => {
-                  const bajo = Number(l.precio) < l.p.precio_minimo;
+                  const regalo = Number(l.precio) === 0 && l.precio.trim() !== "";
                   return (
                     <tr key={l.p.id} className="border-t align-top">
-                      <td className="py-2">{l.p.nombre}<div className="text-xs text-stone-400">Lista {$(l.p.precio_lista)} · mínimo {$(l.p.precio_minimo)}</div></td>
+                      <td className="py-2">{l.p.nombre}<div className="text-xs text-stone-400">Lista {$(l.p.precio_lista)}{regalo && <span className="ml-2 rounded bg-oro/20 px-1.5 py-0.5 uppercase tracking-wider text-oro-oscuro">Regalo</span>}</div></td>
                       <td className="py-2"><input className="w-14 rounded border px-1 py-1" inputMode="numeric" value={l.cantidad}
                         onChange={(e) => setLineas(lineas.map((x, j) => j === i ? { ...x, cantidad: Math.max(1, Number(e.target.value.replace(/\D/g, "")) || 1) } : x))} /></td>
-                      <td className="py-2"><input className={`w-32 rounded border px-2 py-1 ${bajo ? "border-red-500 bg-red-50" : ""}`} inputMode="decimal" value={l.precio}
+                      <td className="py-2"><input className="w-32 rounded border px-2 py-1" inputMode="decimal" value={l.precio}
                         onChange={(e) => setLineas(lineas.map((x, j) => j === i ? { ...x, precio: e.target.value } : x))} />
-                        {bajo && <div className="text-xs text-red-700">Debajo del mínimo</div>}</td>
+                        <button className="mt-1 block text-xs text-stone-500 underline" onClick={() => setLineas(lineas.map((x, j) => j === i ? { ...x, precio: regalo ? String(x.p.precio_lista) : "0" } : x))}>{regalo ? "Quitar regalo" : "Marcar regalo"}</button></td>
                       <td className="py-2 text-right">{$((Number(l.precio) || 0) * l.cantidad)}</td>
                       <td className="py-2 text-right"><button className="text-red-600" onClick={() => setLineas(lineas.filter((_, j) => j !== i))}>✕</button></td>
                     </tr>
@@ -185,11 +208,12 @@ export default function Venta() {
                 <span className="flex-1">{asesores.find((a) => a.id === r.id)?.nombre || usuario?.nombre}</span>
                 <input className="w-20 rounded border px-2 py-1 text-right" inputMode="decimal" value={r.pct}
                   onChange={(e) => setReparto(reparto.map((x, j) => j === i ? { ...x, pct: e.target.value } : x))} /> %
-                {reparto.length > 1 && <button className="text-red-600" onClick={() => repartirIgual(reparto.filter((_, j) => j !== i).map((x) => x.id))}>✕</button>}
+                <button className="text-red-600" onClick={() => repartirIgual(reparto.filter((_, j) => j !== i).map((x) => x.id))}>✕</button>
               </li>
             ))}
           </ul>
-          {Math.round(sumaPct * 100) !== 10000 && <p className="mt-2 text-sm text-red-700">El reparto suma {sumaPct}%; debe sumar 100%.</p>}
+          {reparto.length === 0 && <p className="text-sm text-stone-500">Sin asesor por ahora. Lo puedes asignar al terminar la venta o después en Recibos.</p>}
+          {reparto.length > 0 && Math.round(sumaPct * 100) !== 10000 && <p className="mt-2 text-sm text-red-700">El reparto suma {sumaPct}%; debe sumar 100%.</p>}
         </Tarjeta>
       </div>
 
@@ -229,11 +253,13 @@ export default function Venta() {
             <div className="flex justify-between"><span>Cobrado</span><b>{$(cobrado)}</b></div>
             <div className="flex justify-between"><span>{tipo === "apartado" ? "Queda pendiente" : "Falta"}</span><b className={total - cobrado > 0.009 ? "text-red-700" : ""}>{$(Math.max(0, total - cobrado))}</b></div>
           </div>
-          <input className={inputCls + " mt-3"} placeholder="Comentarios (opcional)" value={comentarios} onChange={(e) => setComentarios(e.target.value)} />
+          <textarea className={inputCls + " mt-3"} rows={2} placeholder="Comentarios de la venta (obligatorio)" value={comentarios} onChange={(e) => setComentarios(e.target.value)} />
           {error && <div className="mt-3"><Aviso tipo="error">{error}</Aviso></div>}
           <Btn className="mt-3 w-full py-3 text-lg" onClick={cobrar} disabled={enviando || lineas.length === 0}>
             {enviando ? "Guardando…" : tipo === "apartado" ? "Registrar apartado" : "Cobrar"}
           </Btn>
+          {/* Número discreto: cuánto queda arriba del mínimo global de la venta */}
+          {lineas.length > 0 && <div className={`mt-1 text-right font-mono text-[11px] ${extra < 0 ? "text-[#7a2e22]" : "text-stone-300"}`} title="Extra">{extra.toLocaleString("es-MX", { maximumFractionDigits: 2 })}</div>}
         </Tarjeta>
       </div>
     </div>

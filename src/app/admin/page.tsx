@@ -9,7 +9,7 @@ import Paquetes from "./Paquetes";
 import Metas from "./Metas";
 
 type U = { id: string; usuario: string; nombre: string; rol: string; nivel: string; esquema: string; fecha_ingreso: string | null; activo: boolean; asigna_mercancia?: boolean; auth_id: string | null };
-type P = { id: number; sku: string; nombre: string; proveedor: string | null; costo: number; precio_minimo: number; precio_lista: number; activo: boolean; imagen_url: string | null; lleva_tester: boolean };
+type P = { id: number; sku: string; nombre: string; proveedor: string | null; costo: number; precio_minimo: number; precio_lista: number; activo: boolean; imagen_url: string | null; lleva_tester: boolean; modo_uso?: string | null };
 
 export default function Admin() {
   const { usuario } = useSesion();
@@ -102,6 +102,7 @@ function Productos() {
   const [ps, setPs] = useState<P[]>([]);
   const [q, setQ] = useState("");
   const [msg, setMsg] = useState("");
+  const [uso, setUso] = useState<number | null>(null);
   useEffect(() => { (async () => { const { data } = await supabase.from("productos").select("*").eq("es_paquete", false).order("nombre"); setPs((data as P[]) || []); })(); }, []);
   const subirFoto = async (p: P, f: File) => {
     const ext = (f.name.split(".").pop() || "jpg").toLowerCase();
@@ -125,6 +126,11 @@ function Productos() {
     }
     setMsg(`${ok} fotos subidas.` + (sinProducto.length ? ` Sin producto con ese SKU o nombre: ${sinProducto.join(", ")}.` : "") + (errores.length ? ` Errores: ${errores.join("; ")}` : ""));
   };
+  const guardarUso = async (p: P, texto: string) => {
+    const { error } = await supabase.from("productos").update({ modo_uso: texto.trim() || null }).eq("id", p.id);
+    setMsg(error ? error.message : `Modo de uso de ${p.nombre} guardado`);
+    if (!error) setPs(ps.map((x) => (x.id === p.id ? { ...x, modo_uso: texto.trim() || null } : x)));
+  };
   const guardar = async (p: P, campo: keyof P, valor: string | boolean) => {
     const v = typeof valor === "string" ? Number(valor) : valor;
     const { error } = await supabase.from("productos").update({ [campo]: v }).eq("id", p.id);
@@ -140,8 +146,8 @@ function Productos() {
       </div>
       {msg && <p className="mb-2 text-sm text-oro-oscuro">{msg}</p>}
       <table className="w-full text-sm">
-        <thead><tr className="text-left text-stone-500"><th>Foto</th><th>Producto</th><th>SKU</th><th>Marca</th><th className="text-right">Costo</th><th className="text-right">Mínimo</th><th className="text-right">Lista</th><th>Tester</th><th>Activo</th></tr></thead>
-        <tbody>{ps.filter((p) => !q || p.nombre.toLowerCase().includes(q.toLowerCase()) || p.sku.includes(q)).map((p) => (
+        <thead><tr className="text-left text-stone-500"><th>Foto</th><th>Producto</th><th>SKU</th><th>Marca</th><th className="text-right">Costo</th><th className="text-right">Mínimo</th><th className="text-right">Lista</th><th>Tester</th><th>Activo</th><th>Modo de uso</th></tr></thead>
+        <tbody>{ps.filter((p) => !q || p.nombre.toLowerCase().includes(q.toLowerCase()) || p.sku.includes(q)).map((p) => [
           <tr key={p.id} className="border-t">
             <td className="py-1">
               <label className="block h-11 w-11 cursor-pointer overflow-hidden rounded-lg border border-linea bg-marfil" title="Cambiar foto">
@@ -155,8 +161,16 @@ function Productos() {
             ))}
             <td><input type="checkbox" checked={p.lleva_tester} onChange={(e) => guardar(p, "lleva_tester", e.target.checked)} /></td>
             <td><input type="checkbox" checked={p.activo} onChange={(e) => guardar(p, "activo", e.target.checked)} /></td>
-          </tr>
-        ))}</tbody>
+            <td><button className={`text-xs underline ${p.modo_uso ? "text-oro-oscuro" : "text-stone-400"}`} onClick={() => setUso(uso === p.id ? null : p.id)}>{p.modo_uso ? "Editar" : "Agregar"}</button></td>
+          </tr>,
+          uso === p.id && (
+            <tr key={`u${p.id}`} className="bg-crema/40"><td colSpan={10} className="px-3 py-2">
+              <textarea className={inputCls} rows={4} defaultValue={p.modo_uso || ""} autoFocus
+                placeholder="Cómo se usa: cuándo, cuánto, frecuencia, recomendaciones. Esto se le manda al cliente por WhatsApp después de su compra."
+                onBlur={(e) => e.target.value.trim() !== (p.modo_uso || "") && guardarUso(p, e.target.value)} />
+            </td></tr>
+          ),
+        ])}</tbody>
       </table>
     </Tarjeta>
   );
