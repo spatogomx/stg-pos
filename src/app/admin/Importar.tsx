@@ -102,6 +102,29 @@ export default function Importar() {
     return `${n} apartados abiertos importados (últimos ${meses} meses)`;
   };
 
+  // Historial completo de ventas y apartados de MasterPOS (archivo JSON que prepara Claude)
+  const historial = async (f: File | undefined) => {
+    if (!f) return;
+    setMsg(null);
+    try {
+      const filas = JSON.parse(await f.text()) as unknown[];
+      let nuevas = 0;
+      for (let i = 0; i < filas.length; i += 200) {
+        const lote = filas.slice(i, i + 200);
+        let ok = false;
+        for (let k = 0; k < 3 && !ok; k++) {
+          const { data, error } = await supabase.rpc("importar_historial", { p: lote });
+          if (!error) { nuevas += Number(data) || 0; ok = true; }
+          else if (k === 2) throw new Error(`lote ${i}: ${error.message}`);
+          else await new Promise((r) => setTimeout(r, 2000));
+        }
+        setEstado(`Historial: ${Math.min(i + 200, filas.length).toLocaleString("es-MX")} de ${filas.length.toLocaleString("es-MX")} (${nuevas.toLocaleString("es-MX")} nuevas)`);
+      }
+      setMsg({ t: "ok", m: `Historial listo: ${nuevas.toLocaleString("es-MX")} ventas y apartados nuevos de ${filas.length.toLocaleString("es-MX")} (los que ya estaban no se duplican).` });
+    } catch (e) { setMsg({ t: "error", m: `Historial: ${(e as Error).message}. Puedes volver a subir el archivo: continúa sin duplicar.` }); }
+    setEstado("");
+  };
+
   const Fila = ({ titulo, desc, fn }: { titulo: string; desc: string; fn: (rows: Fila[]) => Promise<string> }) => (
     <div className="flex flex-wrap items-center gap-3 border-t py-3">
       <div className="min-w-60 flex-1"><div className="font-medium">{titulo}</div><div className="text-xs text-stone-500">{desc}</div></div>
@@ -122,6 +145,10 @@ export default function Importar() {
         <div className="min-w-60 flex-1"><div className="font-medium">5. Apartados abiertos</div><div className="text-xs text-stone-500">stg_apartados_abiertos_11dic2026.csv · después de clientes</div></div>
         <label className="text-sm">Últimos <input className={inputCls + " inline w-16"} value={meses} onChange={(e) => setMeses(e.target.value.replace(/\D/g, ""))} /> meses</label>
         <input type="file" accept=".csv" disabled={!!estado} onChange={(e) => correr("Apartados", e.target.files?.[0], apartados)} />
+      </div>
+      <div className="flex flex-wrap items-center gap-3 border-t py-3">
+        <div className="min-w-60 flex-1"><div className="font-medium">6. Historial de ventas de MasterPOS (2016 → hoy)</div><div className="text-xs text-stone-500">historial_masterpos.json · tarda unos minutos; no cierres la pestaña. Si se corta, súbelo otra vez y continúa sin duplicar.</div></div>
+        <input type="file" accept=".json" disabled={!!estado} onChange={(e) => historial(e.target.files?.[0])} />
       </div>
     </div>
   );
