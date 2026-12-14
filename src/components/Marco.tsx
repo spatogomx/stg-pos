@@ -8,11 +8,11 @@ import Logo from "./Logo";
 const MENU: { href: string; txt: string; admin?: boolean; gerente?: boolean }[] = [
   { href: "/dashboard", txt: "Dashboard", admin: true },
   { href: "/", txt: "Inicio" },
-  { href: "/venta", txt: "Vender" },
+  { href: "/venta", txt: "Caja" },
   { href: "/apartados", txt: "Apartados" },
   { href: "/agenda", txt: "Agenda de faciales" },
   { href: "/recibos", txt: "Recibos" },
-  { href: "/clientes", txt: "Clientes", gerente: true },
+  { href: "/clientes", txt: "Clientes" },
   { href: "/inventario", txt: "Inventario" },
   { href: "/turno", txt: "Abrir / cerrar día" },
   { href: "/videos", txt: "Videos" },

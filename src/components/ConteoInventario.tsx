@@ -11,6 +11,11 @@ export default function ConteoInventario({ ubicacionId, onCambio }: { ubicacionI
   const [prods, setProds] = useState<Prod[]>([]);
   const [c, setC] = useState<Record<number, { contado: string; comentario: string }>>({});
   const [q, setQ] = useState("");
+  const [tel, setTel] = useState("");
+  useEffect(() => { (async () => {
+    const { data } = await supabase.from("config").select("valor").eq("clave", "telefono_corporativo").maybeSingle();
+    if (data?.valor) setTel(String(data.valor));
+  })(); }, []);
 
   useEffect(() => {
     (async () => {
@@ -27,8 +32,7 @@ export default function ConteoInventario({ ubicacionId, onCambio }: { ubicacionI
   };
   const contados = prods.filter((p) => estado(p) !== "vacio").length;
   const faltantes = prods.filter((p) => estado(p) === "falta");
-  const sinExplicar = faltantes.filter((p) => (c[p.producto_id]?.comentario || "").trim().length < 3).length;
-  const completo = prods.length > 0 && contados === prods.length && sinExplicar === 0;
+  const completo = prods.length > 0 && contados === prods.length;
 
   useEffect(() => {
     onCambio(prods.map((p) => ({ producto_id: p.producto_id, contado: c[p.producto_id]?.contado ?? "", comentario: c[p.producto_id]?.comentario ?? "" })), completo, faltantes.length);
@@ -42,7 +46,7 @@ export default function ConteoInventario({ ubicacionId, onCambio }: { ubicacionI
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-stone-600">Cuenta cada producto físicamente y escribe las piezas. <b>{contados} de {prods.length}</b> contados
-          {faltantes.length > 0 && <span className="text-[#7a2e22]"> · {faltantes.length} con faltante{sinExplicar > 0 ? ` (${sinExplicar} sin explicar)` : ""}</span>}</p>
+          {faltantes.length > 0 && <span className="text-[#7a2e22]"> · {faltantes.length} con faltante</span>}</p>
         <input className={inputBase + " w-56 py-1.5"} placeholder="Buscar producto" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
@@ -60,8 +64,11 @@ export default function ConteoInventario({ ubicacionId, onCambio }: { ubicacionI
               <input className={`mt-1 w-full rounded-lg border px-2 py-1.5 text-center text-lg font-semibold ${e === "falta" ? "border-[#7a2e22]" : "border-linea"}`} inputMode="numeric" placeholder="Piezas"
                 value={c[p.producto_id]?.contado ?? ""} onChange={(ev) => poner(p.producto_id, "contado", ev.target.value.replace(/\D/g, ""))} />
               {e === "falta" && (
-                <textarea className="mt-1 w-full rounded-lg border border-[#7a2e22] bg-white px-2 py-1 text-xs" rows={2} placeholder="Hay menos piezas que en sistema. ¿Qué pasó?"
-                  value={c[p.producto_id]?.comentario ?? ""} onChange={(ev) => poner(p.producto_id, "comentario", ev.target.value)} />
+                <div className="mt-1 rounded-lg bg-white px-2 py-1.5 text-[11px] leading-snug text-[#7a2e22]">
+                  Revisa con tu gerente{tel ? <> o llama a corporativo: <a className="font-semibold underline" href={`tel:${tel.replace(/\D/g, "")}`}>{tel}</a></> : " o con corporativo"}.
+                  <input className="mt-1 w-full rounded border border-[#7a2e22]/40 px-1.5 py-1 text-[11px] text-carbon" placeholder="Nota (opcional)"
+                    value={c[p.producto_id]?.comentario ?? ""} onChange={(ev) => poner(p.producto_id, "comentario", ev.target.value)} />
+                </div>
               )}
               {e === "sobra" && <div className="mt-1 text-[11px] text-amber-700">Hay más piezas que en sistema</div>}
             </div>

@@ -45,6 +45,8 @@ export default function Dashboard() {
     </div>
   );
   const maxSuc = Math.max(1, ...(d?.por_sucursal || []).map((s) => Number(s.total)));
+  // Costo y margen: solo Tom y Yuval
+  const verMargen = !!usuario && ["tom", "yuval"].includes(usuario.usuario.toLowerCase());
   const margen = d && Number(d.costo_vendido.venta) > 0 ? 1 - Number(d.costo_vendido.costo) / Number(d.costo_vendido.venta) : null;
   const horaMX = (s: string) => new Date(s).toLocaleTimeString("es-MX", { timeZone: "America/Mexico_City", hour: "2-digit", minute: "2-digit" });
   const hoyEs = (s: string) => new Date(s).toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" }) === hoy;
@@ -55,7 +57,7 @@ export default function Dashboard() {
         <h1 className="font-serif text-4xl">Dashboard</h1>
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <select className={inputBase + " w-48"} value={zona} onChange={(e) => setZona(e.target.value)}>
-            <option value="">Toda la compañía</option>{(d?.zonas || []).map((z) => <option key={z}>{z}</option>)}
+            <option value="">Toda la empresa</option>{(d?.zonas || []).map((z) => <option key={z}>{z}</option>)}
           </select>
           <input type="date" className={inputBase + " w-40"} value={desde} onChange={(e) => setDesde(e.target.value)} /> a
           <input type="date" className={inputBase + " w-40"} value={hasta} onChange={(e) => setHasta(e.target.value)} />
@@ -119,14 +121,14 @@ export default function Dashboard() {
             <tr key={m.nombre + m.tipo} className="border-t border-crema"><td className="py-1">{m.nombre}</td><td className="text-xs text-stone-500">{m.tipo === "tester" ? "Tester" : "Merma"}</td><td className="text-right">{m.piezas} pz</td><td className="text-right">{$(m.costo)}</td></tr>))}
             {d && d.mermas.length === 0 && <tr><td className="py-4 text-center text-stone-500">Sin testers</td></tr>}</tbody></table>
         </Tarjeta>
-        <Tarjeta titulo="Costo de mercancía vendida">
+        {verMargen && <Tarjeta titulo="Costo de mercancía vendida">
           <div className="space-y-1 text-sm">
             <div className="flex justify-between"><span>Venta de mercancía entregada</span><b>{$(d?.costo_vendido.venta)}</b></div>
             <div className="flex justify-between"><span>Costo</span><b>{$(d?.costo_vendido.costo)}</b></div>
             <div className="flex justify-between border-t border-crema pt-1"><span>Margen bruto</span><b>{margen === null ? "–" : `${(margen * 100).toFixed(1)}%`}</b></div>
           </div>
           <p className="mt-2 text-xs text-stone-500">Cuenta las ventas del periodo y los apartados el día que se liquidan, para que no se pierda el costo.</p>
-        </Tarjeta>
+        </Tarjeta>}
       </div>
     </div>
   );

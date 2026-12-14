@@ -67,6 +67,15 @@ export default function Inventario() {
     setMsg({ t: "ok", m: `Traspaso TR-${t.id} recibido` }); avisar("traspaso", t.id); cargar();
   };
 
+  // Los asesores solo ven testers
+  if (usuario?.rol === "asesor") return (
+    <div className="space-y-4">
+      <h1 className="font-serif text-4xl">Testers · {ubicacion.nombre}</h1>
+      <AbrirTester ubicacionId={ubicacion.id} onCambio={cargar}
+        productos={filas.filter((f) => f.productos.lleva_tester).map((f) => ({ id: f.producto_id, nombre: f.productos.nombre, cantidad: f.cantidad }))} />
+    </div>
+  );
+
   return (
     <div className="space-y-4">
       {msg && <Aviso tipo={msg.t}>{msg.m}</Aviso>}

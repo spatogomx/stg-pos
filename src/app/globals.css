@@ -27,3 +27,6 @@ input:focus, select:focus { outline: none; border-color: var(--color-oro) !impor
   header, nav, button { display: none !important; }
   body { background: white; }
 }
+
+/* Números rectos (sin el "1" antiguo de Cormorant) */
+.font-serif, h1, h2, .titulo { font-variant-numeric: lining-nums tabular-nums; font-feature-settings: "lnum" 1, "tnum" 1; }

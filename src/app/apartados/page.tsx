@@ -10,7 +10,8 @@ import { avisar } from "@/lib/avisar";
 const SEL = "id,codigo,fecha,tipo,estatus,total,pagado,cliente_nombre,comentarios,ubicaciones(nombre)";
 
 export default function Apartados() {
-  const { ubicacion, turno } = useSesion();
+  const { ubicacion, turno, usuario } = useSesion();
+  const soloMios = usuario?.rol === "asesor";
   const [q, setQ] = useState("");
   const [lista, setLista] = useState<VentaRow[]>([]);
   const [sel, setSel] = useState<VentaRow | null>(null);
@@ -32,10 +33,18 @@ export default function Apartados() {
       } else {
         qry = qry.or(`codigo.ilike.%${s}%,cliente_nombre.ilike.%${s}%`);
       }
-    } else if (ubicacion) qry = qry.eq("ubicacion_id", ubicacion.id);
+    } else {
+      if (ubicacion) qry = qry.eq("ubicacion_id", ubicacion.id);
+      // Sin búsqueda, cada asesor solo ve sus propios apartados; buscando por código, nombre o teléfono encuentra cualquiera para poder cobrarlo
+      if (soloMios && usuario) {
+        const { data: mias } = await supabase.from("venta_asesores").select("venta_id").eq("usuario_id", usuario.id);
+        const ids = (mias || []).map((m) => m.venta_id);
+        qry = ids.length ? qry.in("id", ids.slice(0, 500)) : qry.eq("id", -1);
+      }
+    }
     const { data } = await qry;
     setLista((data as unknown as VentaRow[]) || []);
-  }, [q, ubicacion]);
+  }, [q, ubicacion, soloMios, usuario]);
 
   useEffect(() => { const t = setTimeout(buscar, 300); return () => clearTimeout(t); }, [buscar]);
 
@@ -55,7 +64,7 @@ export default function Apartados() {
     <div className="grid gap-4 lg:grid-cols-2">
       <Tarjeta titulo="Apartados abiertos">
         <input className={inputCls} placeholder="Código, nombre del cliente o teléfono" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
-        {!q && <p className="mt-1 text-xs text-stone-500">Mostrando los de {ubicacion?.nombre || "todas las sucursales"}. Al buscar se ve toda la empresa.</p>}
+        {!q && <p className="mt-1 text-xs text-stone-500">{soloMios ? `Mostrando tus apartados de ${ubicacion?.nombre || "todas las sucursales"}. Para cobrarle a otro cliente, búscalo por código, nombre o teléfono.` : `Mostrando los de ${ubicacion?.nombre || "todas las sucursales"}. Al buscar se ve toda la empresa.`}</p>}
         <ul className="mt-2 divide-y">
           {lista.map((v) => (
             <li key={v.id}><button onClick={() => { setSel(v); setMsg(null); }} className={`w-full px-2 py-2 text-left hover:bg-stone-50 ${sel?.id === v.id ? "bg-crema" : ""}`}>

@@ -32,7 +32,7 @@ export default function Clientes() {
     return () => clearTimeout(t);
   }, [q, orden, pag]);
 
-  if (usuario && usuario.rol === "asesor") return <Aviso tipo="info">Tus clientes están en Mi STG.</Aviso>;
+  const ger = usuario?.rol !== "asesor";
   const total = lista[0]?.total_filas ?? 0;
 
   return (
@@ -51,8 +51,8 @@ export default function Clientes() {
         </div>
         <p className="mb-2 text-xs text-stone-500">{cargando ? "Buscando…" : `${total.toLocaleString("es-MX")} clientes con compras`} · toca uno para ver su historial completo</p>
         {err && <Aviso tipo="error">{err}</Aviso>}
-        <div className="hidden grid-cols-[1.5fr_0.9fr_0.9fr_0.5fr_1fr_0.9fr_1.3fr_0.8fr] gap-3 px-3 pb-2 text-xs uppercase tracking-wider text-stone-500 lg:grid">
-          <span>Cliente</span><span>Teléfono</span><span className="text-right">Cliente desde</span><span className="text-right">Compras</span><span className="text-right">Total comprado</span><span className="text-right">Última compra</span><span>Asesor(es)</span><span className="text-right">Saldo apartados</span>
+        <div className={`hidden ${ger ? "lg:grid-cols-[1.5fr_0.9fr_0.9fr_0.5fr_1fr_0.9fr_1.3fr_0.8fr]" : "lg:grid-cols-[1.6fr_1fr_1fr_0.6fr_1fr_1fr_0.9fr]"} gap-3 px-3 pb-2 text-xs uppercase tracking-wider text-stone-500 lg:grid`}>
+          <span>Cliente</span><span>Teléfono</span><span className="text-right">Cliente desde</span><span className="text-right">Compras</span><span className="text-right">Total comprado</span><span className="text-right">Última compra</span>{ger && <span>Asesor(es)</span>}<span className="text-right">Saldo apartados</span>
         </div>
         <ul className="divide-y divide-crema">{lista.map((c) => {
           const tel = c.telefono?.replace(/\D/g, "");
@@ -60,14 +60,14 @@ export default function Clientes() {
           return (
             <li key={c.cliente_id}>
               <div onClick={() => setAbierto(abierto === c.cliente_id ? null : c.cliente_id)}
-                className={`grid cursor-pointer grid-cols-2 gap-x-3 gap-y-1 px-3 py-3 text-sm hover:bg-crema/50 lg:grid-cols-[1.5fr_0.9fr_0.9fr_0.5fr_1fr_0.9fr_1.3fr_0.8fr] lg:items-center ${abierto === c.cliente_id ? "bg-crema/60" : ""}`}>
+                className={`grid cursor-pointer grid-cols-2 gap-x-3 gap-y-1 px-3 py-3 text-sm hover:bg-crema/50 ${ger ? "lg:grid-cols-[1.5fr_0.9fr_0.9fr_0.5fr_1fr_0.9fr_1.3fr_0.8fr]" : "lg:grid-cols-[1.6fr_1fr_1fr_0.6fr_1fr_1fr_0.9fr]"} lg:items-center ${abierto === c.cliente_id ? "bg-crema/60" : ""}`}>
                 <span className="col-span-2 font-medium lg:col-span-1">{c.nombre}</span>
                 <span>{tel ? <a onClick={(e) => e.stopPropagation()} className="text-oro-oscuro underline" target="_blank" rel="noreferrer" href={`https://wa.me/52${tel.slice(-10)}`}>{tel.slice(-10)}</a> : <span className="text-stone-400">—</span>}</span>
                 <span className="lg:text-right"><span className="text-stone-400 lg:hidden">Desde: </span>{f(c.primera_compra)}</span>
                 <span className="lg:text-right"><span className="text-stone-400 lg:hidden">Compras: </span>{c.compras}</span>
                 <span className="lg:text-right"><span className="text-stone-400 lg:hidden">Total: </span>{$(c.total_comprado)}</span>
                 <span className="lg:text-right"><span className="text-stone-400 lg:hidden">Última: </span>{f(c.ultima_compra)}</span>
-                <span className="truncate text-stone-600" title={c.asesores || ""}><span className="text-stone-400 lg:hidden">Asesor: </span>{c.asesores || "—"}</span>
+                {ger && <span className="truncate text-stone-600" title={c.asesores || ""}><span className="text-stone-400 lg:hidden">Asesor: </span>{c.asesores || "—"}</span>}
                 <span className={`lg:text-right ${saldo > 0 ? "font-semibold text-[#7a2e22]" : "text-stone-400"}`}><span className="font-normal text-stone-400 lg:hidden">Saldo: </span>{saldo > 0 ? $(saldo) : "—"}</span>
               </div>
               {abierto === c.cliente_id && <HistorialCliente clienteId={c.cliente_id} />}

@@ -8,9 +8,10 @@ import { Btn, Tarjeta, Aviso, inputCls } from "@/components/ui";
 import BuscarCliente, { Cliente } from "@/components/BuscarCliente";
 import { avisar } from "@/lib/avisar";
 import AsignarAsesores from "@/components/AsignarAsesores";
+import AbrirTester from "@/components/AbrirTester";
 import { mensajeIndicaciones } from "@/lib/indicaciones";
 
-type Producto = { id: number; sku: string; nombre: string; proveedor: string | null; precio_minimo: number; precio_lista: number; existencia: number; imagen_url: string | null; es_paquete: boolean };
+type Producto = { id: number; sku: string; nombre: string; proveedor: string | null; precio_minimo: number; precio_lista: number; existencia: number; imagen_url: string | null; es_paquete: boolean; lleva_tester?: boolean };
 type Linea = { p: Producto; cantidad: number; precio: string };
 type Asesor = { id: string; nombre: string };
 type Pago = { metodo: string; monto: string; ultimos4: string };
@@ -31,11 +32,13 @@ export default function Venta() {
   const [hecho, setHecho] = useState<{ id: number; codigo: string; total: number; pagado: number; tipo: string; conAsesor: boolean } | null>(null);
   const [waUrl, setWaUrl] = useState<string | null>(null);
   const [anticipoPct, setAnticipoPct] = useState(1);
+  const [verTester, setVerTester] = useState(false);
+  const [recarga, setRecarga] = useState(0);
 
   useEffect(() => {
     if (!ubicacion) return;
     (async () => {
-      const { data: ps } = await supabase.from("productos").select("id,sku,nombre,proveedor,precio_minimo,precio_lista,imagen_url,es_paquete").eq("activo", true).order("nombre");
+      const { data: ps } = await supabase.from("productos").select("id,sku,nombre,proveedor,precio_minimo,precio_lista,imagen_url,es_paquete,lleva_tester").eq("activo", true).order("nombre");
       const { data: inv } = await supabase.from("inventario").select("producto_id,cantidad").eq("ubicacion_id", ubicacion.id);
       // Solo la mercancía asignada a esta sucursal; los paquetes aparecen si la sucursal tiene todos sus productos
       const ex = new Map((inv || []).map((i) => [i.producto_id, i.cantidad]));
@@ -57,7 +60,7 @@ export default function Venta() {
       const { data: cfg } = await supabase.from("config").select("valor").eq("clave", "anticipo_minimo_pct").single();
       if (cfg) setAnticipoPct(Number(cfg.valor));
     })();
-  }, [ubicacion]);
+  }, [ubicacion, recarga]);
 
   // Si quien tiene la sesión es asesor, se propone como asesor de la venta; se puede quitar y asignar después en Recibos
   const repartoInicial = () => (usuario?.rol === "asesor" ? [{ id: usuario.id, pct: "100" }] : []);
@@ -156,6 +159,12 @@ export default function Venta() {
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
       <div className="space-y-4">
+        <div className="flex gap-2">
+          <button onClick={() => setVerTester(false)} className={`rounded-full px-4 py-1.5 text-sm ${!verTester ? "bg-carbon text-oro-claro" : "border border-linea bg-white"}`}>Venta</button>
+          <button onClick={() => setVerTester(true)} className={`rounded-full px-4 py-1.5 text-sm ${verTester ? "bg-carbon text-oro-claro" : "border border-linea bg-white"}`}>Abrir tester</button>
+        </div>
+        {verTester && <AbrirTester ubicacionId={ubicacion.id} onCambio={() => setRecarga((r) => r + 1)}
+          productos={productos.filter((p) => p.lleva_tester && !p.es_paquete).map((p) => ({ id: p.id, nombre: p.nombre, cantidad: p.existencia }))} />}
         <Tarjeta titulo="Productos">
           <input className={inputCls} placeholder="Busca por nombre o SKU" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
           <p className="mt-2 text-xs text-stone-500">{productos.length} productos de {ubicacion.nombre}</p>

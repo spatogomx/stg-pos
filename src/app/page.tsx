@@ -4,10 +4,29 @@ import { useEffect, useState } from "react";
 import { useSesion } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
 import { $ } from "@/lib/fmt";
-import { Tarjeta, inputCls } from "@/components/ui";
+import { Tarjeta, Aviso, Btn, Campo, inputCls } from "@/components/ui";
+import { emailDe } from "@/lib/supabase";
+import { clienteTemporal } from "@/lib/clienteTemporal";
 
 export default function Inicio() {
   const { usuario, ubicaciones, ubicacion, elegirUbicacion, turno } = useSesion();
+  const libre = usuario?.rol === "admin" || usuario?.rol === "gerente";
+  const [cambiando, setCambiando] = useState(false);
+  const [g, setG] = useState({ u: "", p: "" });
+  const [err, setErr] = useState("");
+  // Cambiar la sucursal de una computadora ya configurada pide usuario y contraseña de un gerente
+  const autorizar = async (e: React.FormEvent) => {
+    e.preventDefault(); setErr("");
+    const c = clienteTemporal();
+    const { data, error } = await c.auth.signInWithPassword({ email: emailDe(g.u), password: g.p });
+    setG({ u: g.u, p: "" });
+    if (error) return setErr("Usuario o contraseña incorrectos");
+    const { data: u } = await c.from("usuarios").select("rol").eq("auth_id", data.user.id).maybeSingle();
+    c.auth.signOut().catch(() => {});
+    if (!u || (u.rol !== "admin" && u.rol !== "gerente")) return setErr("Solo un gerente o administración puede cambiar la sucursal");
+    setCambiando(false); setG({ u: "", p: "" });
+    elegirUbicacion(0);
+  };
   const [resumen, setResumen] = useState<{ ventas: number; cobrado: number; apartados: number } | null>(null);
 
   useEffect(() => {
@@ -27,11 +46,31 @@ export default function Inicio() {
     <div className="space-y-4">
       <h1 className="font-serif text-4xl">Hola, {usuario?.nombre}</h1>
       <Tarjeta titulo="Sucursal de esta computadora">
-        <select className={inputCls + " max-w-sm"} value={ubicacion?.id || ""} onChange={(e) => elegirUbicacion(Number(e.target.value))}>
-          <option value="">Elige la sucursal…</option>
-          {ubicaciones.map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}
-        </select>
-        <p className="mt-2 text-sm text-stone-500">Se queda guardada en esta laptop.</p>
+        {ubicacion && !libre ? (
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="font-serif text-3xl">{ubicacion.nombre}</span>
+              {!cambiando && <button className="text-sm text-stone-500 underline" onClick={() => setCambiando(true)}>Cambiar sucursal (requiere gerente)</button>}
+            </div>
+            {cambiando && (
+              <form onSubmit={autorizar} className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end" autoComplete="off">
+                <Campo label="Usuario del gerente"><input className={inputCls} value={g.u} onChange={(e) => setG({ ...g, u: e.target.value })} autoCapitalize="none" autoComplete="off" /></Campo>
+                <Campo label="Contraseña"><input className={inputCls} type="password" value={g.p} onChange={(e) => setG({ ...g, p: e.target.value })} autoComplete="new-password" /></Campo>
+                <div className="flex gap-2"><Btn type="submit" disabled={!g.u || !g.p}>Autorizar</Btn><Btn tipo="secundario" onClick={() => { setCambiando(false); setErr(""); }}>Cancelar</Btn></div>
+              </form>
+            )}
+            {err && <div className="mt-2"><Aviso tipo="error">{err}</Aviso></div>}
+            <p className="mt-2 text-sm text-stone-500">Esta computadora quedó fija en esta sucursal.</p>
+          </div>
+        ) : (
+          <>
+            <select className={inputCls + " max-w-sm"} value={ubicacion?.id || ""} onChange={(e) => elegirUbicacion(Number(e.target.value))}>
+              <option value="">Elige la sucursal…</option>
+              {ubicaciones.map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}
+            </select>
+            <p className="mt-2 text-sm text-stone-500">{libre ? "Como gerente o administración puedes cambiarla cuando quieras." : "Una vez elegida, queda fija en esta computadora. Para cambiarla se necesita un gerente."}</p>
+          </>
+        )}
       </Tarjeta>
       {ubicacion && (
         <Tarjeta titulo={turno ? "Día abierto" : "El día no está abierto"}>

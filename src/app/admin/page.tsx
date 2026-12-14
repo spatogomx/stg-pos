@@ -180,12 +180,14 @@ function Config() {
   const [pct, setPct] = useState("");
   const [umbral, setUmbral] = useState("");
   const [conteoOblig, setConteoOblig] = useState(true);
+  const [telCorp, setTelCorp] = useState("");
   const [msg, setMsg] = useState("");
   const [ubics, setUbics] = useState<{ id: number; nombre: string; cabinas: number }[]>([]);
   useEffect(() => { (async () => {
     const { data } = await supabase.from("config").select("valor").eq("clave", "anticipo_minimo_pct").single(); if (data) setPct(String(data.valor));
     const { data: u2 } = await supabase.from("config").select("valor").eq("clave", "umbral_venta_grande").maybeSingle(); if (u2) setUmbral(String(u2.valor));
     const { data: co } = await supabase.from("config").select("valor").eq("clave", "conteo_obligatorio").maybeSingle(); if (co) setConteoOblig(co.valor !== false && co.valor !== "false");
+    const { data: tc } = await supabase.from("config").select("valor").eq("clave", "telefono_corporativo").maybeSingle(); if (tc) setTelCorp(String(tc.valor || ""));
     const { data: u } = await supabase.from("ubicaciones").select("id,nombre,cabinas").neq("tipo", "bodega").order("id"); setUbics(u || []);
   })(); }, []);
   const guardarCabinas = async (id: number, n: number) => {
@@ -207,6 +209,9 @@ function Config() {
       <label className="mt-3 flex items-center gap-2 text-sm">
         <input type="checkbox" checked={conteoOblig} onChange={async (e) => { const v = e.target.checked; const { error } = await supabase.from("config").upsert({ clave: "conteo_obligatorio", valor: v }); if (!error) setConteoOblig(v); setMsg(error ? error.message : v ? "Conteo de inventario obligatorio activado" : "Conteo de inventario desactivado"); }} />
         Conteo de inventario obligatorio al abrir y cerrar el día (apágalo mientras se prueba la app)</label>
+      <label className="mt-3 flex flex-wrap items-center gap-2 text-sm">Teléfono de corporativo para faltantes en el conteo:
+        <input className="w-44 rounded border px-2 py-1" value={telCorp} onChange={(e) => setTelCorp(e.target.value)} placeholder="55 1234 5678" />
+        <Btn tipo="secundario" onClick={async () => { const { error } = await supabase.from("config").upsert({ clave: "telefono_corporativo", valor: telCorp.trim() }); setMsg(error ? error.message : "Teléfono guardado"); }}>Guardar</Btn></label>
       <div className="mt-6">
         <div className="mb-2 font-medium">Cabinas de faciales por sucursal</div>
         <p className="mb-2 text-sm text-stone-500">Las sucursales con 1 o más cabinas aparecen en la Agenda de faciales.</p>
