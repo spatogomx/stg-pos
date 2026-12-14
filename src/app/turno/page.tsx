@@ -22,7 +22,14 @@ export default function TurnoPage() {
   const [abrioNombre, setAbrioNombre] = useState("");
   const [conteo, setConteo] = useState<{ lineas: ConteoLinea[]; completo: boolean; faltantes: number }>({ lineas: [], completo: false, faltantes: 0 });
   const onConteo = useCallback((lineas: ConteoLinea[], completo: boolean, faltantes: number) => setConteo({ lineas, completo, faltantes }), []);
-  const conteoJson = () => conteo.lineas.map((l) => ({ producto_id: l.producto_id, contado: l.contado === "" ? null : Number(l.contado), comentario: l.comentario }));
+  // Mientras se prueba la app, el conteo se puede apagar en Administración → Configuración
+  const [conteoOblig, setConteoOblig] = useState(true);
+  useEffect(() => { (async () => {
+    const { data } = await supabase.from("config").select("valor").eq("clave", "conteo_obligatorio").maybeSingle();
+    if (data) setConteoOblig(data.valor !== false && data.valor !== "false");
+  })(); }, []);
+  const conteoListo = !conteoOblig || conteo.completo;
+  const conteoJson = () => !conteoOblig && !conteo.completo ? null : conteo.lineas.map((l) => ({ producto_id: l.producto_id, contado: l.contado === "" ? null : Number(l.contado), comentario: l.comentario }));
   const onTotal = useCallback((t: number | null) => setContado(t), []);
 
   useEffect(() => {
@@ -53,19 +60,19 @@ export default function TurnoPage() {
 
   const abrir = async () => {
     setMsg(null);
-    if (!conteo.completo) return setMsg({ t: "error", m: "Termina el conteo de inventario (y explica los faltantes) antes de abrir." });
+    if (!conteoListo) return setMsg({ t: "error", m: "Termina el conteo de inventario (y explica los faltantes) antes de abrir." });
     const c = await confirmarPersona(); if (!c) return;
     const { data: tid, error } = await c.rpc("abrir_turno", { p_ubicacion: ubicacion.id, p_efectivo: contado ?? 0, p_notas: notas || null, p_conteo: conteoJson() });
     c.auth.signOut().catch(() => {});
     if (error) return setMsg({ t: "error", m: errorTexto(error) });
-    if (conteo.faltantes > 0) avisar("conteo", `${tid}-apertura`);
+    if (conteo.completo && conteo.faltantes > 0) avisar("conteo", `${tid}-apertura`);
     setNotas(""); setQuien(""); await refrescarTurno(); setMsg({ t: "ok", m: "Día abierto. ¡A vender!" });
   };
 
   const cerrar = async () => {
     if (contado === null) return setMsg({ t: "error", m: "Cuenta el efectivo antes de cerrar." });
     setMsg(null);
-    if (!conteo.completo) return setMsg({ t: "error", m: "Termina el conteo de inventario (y explica los faltantes) antes de cerrar." });
+    if (!conteoListo) return setMsg({ t: "error", m: "Termina el conteo de inventario (y explica los faltantes) antes de cerrar." });
     const c = await confirmarPersona(); if (!c) return;
     const { data, error } = await c.rpc("cerrar_turno", { p_turno: turno!.id, p_contado: contado, p_retiro: Number(retiro) || 0, p_notas: notas || null, p_conteo: conteoJson() });
     c.auth.signOut().catch(() => {});
@@ -73,7 +80,7 @@ export default function TurnoPage() {
     setQuien("");
     const d = data as { sistema: number; contado: number; diferencia: number };
     avisar("cierre", turno!.id);
-    if (conteo.faltantes > 0) avisar("conteo", `${turno!.id}-cierre`);
+    if (conteo.completo && conteo.faltantes > 0) avisar("conteo", `${turno!.id}-cierre`);
     await refrescarTurno();
     setMsg({ t: Math.abs(d.diferencia) < 1 ? "ok" : "error",
       m: `Día cerrado. Sistema: ${$(d.sistema)} · Contado: ${$(d.contado)} · Diferencia: ${$(d.diferencia)}` });
@@ -95,7 +102,8 @@ export default function TurnoPage() {
           </ul>
         </Tarjeta>
       )}
-      <Tarjeta titulo={`1. Conteo de inventario ${turno ? "de cierre" : "de apertura"}`}>
+      <Tarjeta titulo={`1. Conteo de inventario ${turno ? "de cierre" : "de apertura"}${conteoOblig ? "" : " (opcional en pruebas)"}`}>
+        {!conteoOblig && <p className="mb-3 rounded-lg bg-crema px-3 py-2 text-sm text-stone-600">El conteo está desactivado mientras se prueba la app. Puedes abrir y cerrar sin contar.</p>}
         <ConteoInventario key={`${ubicacion.id}-${turno?.id ?? "nuevo"}`} ubicacionId={ubicacion.id} onCambio={onConteo} />
       </Tarjeta>
       <Tarjeta titulo={turno ? "2. Cuenta el efectivo de la caja" : "2. Cuenta el efectivo inicial"}>
@@ -111,14 +119,14 @@ export default function TurnoPage() {
           <Campo label="Notas"><input className={inputCls} value={notas} onChange={(e) => setNotas(e.target.value)} /></Campo>
         </div>
         <div className="mt-4 border-t border-crema pt-4">
-          {!conteo.completo && <p className="mb-2 text-sm text-[#7a2e22]">Primero termina el conteo de inventario.</p>}
+          {!conteoListo && <p className="mb-2 text-sm text-[#7a2e22]">Primero termina el conteo de inventario.</p>}
           <p className="mb-2 text-sm text-stone-600">Confirma con tu usuario y contraseña. El {turno ? "cierre" : "apertura"} queda a tu nombre.</p>
           <form className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" autoComplete="off"
             onSubmit={(e) => { e.preventDefault(); if (turno) cerrar(); else abrir(); }}>
             <Campo label="Tu usuario"><input className={inputCls} value={quien} onChange={(e) => setQuien(e.target.value)} autoCapitalize="none" autoComplete="off" /></Campo>
             <Campo label="Tu contraseña"><input className={inputCls} type="password" value={clave} onChange={(e) => setClave(e.target.value)} autoComplete="new-password" /></Campo>
-            {turno ? <Btn type="submit" tipo="peligro" disabled={contado === null || !quien || !clave || !conteo.completo}>Cerrar el día</Btn>
-                   : <Btn type="submit" disabled={!quien || !clave || !conteo.completo}>Abrir el día con {$(contado ?? 0)}</Btn>}
+            {turno ? <Btn type="submit" tipo="peligro" disabled={contado === null || !quien || !clave || !conteoListo}>Cerrar el día</Btn>
+                   : <Btn type="submit" disabled={!quien || !clave || !conteoListo}>Abrir el día con {$(contado ?? 0)}</Btn>}
           </form>
         </div>
       </Tarjeta>

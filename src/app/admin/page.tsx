@@ -179,11 +179,13 @@ function Productos() {
 function Config() {
   const [pct, setPct] = useState("");
   const [umbral, setUmbral] = useState("");
+  const [conteoOblig, setConteoOblig] = useState(true);
   const [msg, setMsg] = useState("");
   const [ubics, setUbics] = useState<{ id: number; nombre: string; cabinas: number }[]>([]);
   useEffect(() => { (async () => {
     const { data } = await supabase.from("config").select("valor").eq("clave", "anticipo_minimo_pct").single(); if (data) setPct(String(data.valor));
     const { data: u2 } = await supabase.from("config").select("valor").eq("clave", "umbral_venta_grande").maybeSingle(); if (u2) setUmbral(String(u2.valor));
+    const { data: co } = await supabase.from("config").select("valor").eq("clave", "conteo_obligatorio").maybeSingle(); if (co) setConteoOblig(co.valor !== false && co.valor !== "false");
     const { data: u } = await supabase.from("ubicaciones").select("id,nombre,cabinas").neq("tipo", "bodega").order("id"); setUbics(u || []);
   })(); }, []);
   const guardarCabinas = async (id: number, n: number) => {
@@ -202,6 +204,9 @@ function Config() {
       <label className="mt-4 flex items-center gap-2">Notificar ventas desde:
         $<input className="w-28 rounded border px-2 py-1 text-right" value={umbral} onChange={(e) => setUmbral(e.target.value.replace(/[^0-9]/g, ""))} />
         <Btn tipo="secundario" onClick={async () => { const { error } = await supabase.from("config").upsert({ clave: "umbral_venta_grande", valor: Number(umbral) }); setMsg(error ? error.message : "Guardado"); }}>Guardar</Btn></label>
+      <label className="mt-3 flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={conteoOblig} onChange={async (e) => { const v = e.target.checked; const { error } = await supabase.from("config").upsert({ clave: "conteo_obligatorio", valor: v }); if (!error) setConteoOblig(v); setMsg(error ? error.message : v ? "Conteo de inventario obligatorio activado" : "Conteo de inventario desactivado"); }} />
+        Conteo de inventario obligatorio al abrir y cerrar el día (apágalo mientras se prueba la app)</label>
       <div className="mt-6">
         <div className="mb-2 font-medium">Cabinas de faciales por sucursal</div>
         <p className="mb-2 text-sm text-stone-500">Las sucursales con 1 o más cabinas aparecen en la Agenda de faciales.</p>
