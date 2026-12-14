@@ -8,6 +8,7 @@ export default function Activar() {
   const router = useRouter();
   const [msg, setMsg] = useState('Abriendo proyecciones…');
   useEffect(() => { (async () => {
+    await supabase.auth.refreshSession().catch(() => null);
     const { data } = await supabase.auth.getSession();
     const t = data.session?.access_token;
     if (!t) return setMsg('Inicia sesión en la app para ver las proyecciones.');
