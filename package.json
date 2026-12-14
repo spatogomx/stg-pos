@@ -17,6 +17,7 @@
     "qrcode": "^1.5.4",
     "react": "19.1.0",
     "react-dom": "19.1.0",
+    "server-only": "^0.0.1",
     "web-push": "^4.0.0"
   },
   "devDependencies": {

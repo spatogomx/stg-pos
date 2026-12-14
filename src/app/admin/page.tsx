@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { $ } from "@/lib/fmt";
 import { Btn, Tarjeta, Aviso, inputCls, inputBase } from "@/components/ui";
 import Importar from "./Importar";
+import InstalarProyecciones from "./InstalarProyecciones";
 import Paquetes from "./Paquetes";
 import Metas from "./Metas";
 
@@ -13,14 +14,14 @@ type P = { id: number; sku: string; nombre: string; proveedor: string | null; co
 
 export default function Admin() {
   const { usuario } = useSesion();
-  const [tab, setTab] = useState<"usuarios" | "metas" | "productos" | "paquetes" | "config" | "importar">("usuarios");
+  const [tab, setTab] = useState<"usuarios" | "metas" | "productos" | "paquetes" | "config" | "importar" | "proyecciones">("usuarios");
   if (usuario?.rol !== "admin") return <Aviso tipo="error">Solo administradores.</Aviso>;
   return (
     <div className="space-y-4">
       <div className="flex gap-2">
-        {(["usuarios", "metas", "productos", "paquetes", "config", "importar"] as const).map((t) => (
+        {(["usuarios", "metas", "productos", "paquetes", "config", "importar", "proyecciones"] as const).map((t) => (
           <button key={t} onClick={() => setTab(t)} className={`rounded-lg px-4 py-2 ${tab === t ? "bg-carbon text-oro-claro" : "bg-white border border-stone-300"}`}>
-            {{ usuarios: "Usuarios", metas: "Metas", productos: "Productos y precios", paquetes: "Paquetes", config: "Configuración", importar: "Importar de MasterPOS" }[t]}</button>
+            {{ usuarios: "Usuarios", metas: "Metas", productos: "Productos y precios", paquetes: "Paquetes", config: "Configuración", importar: "Importar de MasterPOS", proyecciones: "Instalar proyecciones" }[t]}</button>
         ))}
       </div>
       {tab === "usuarios" && <Usuarios />}
@@ -28,6 +29,7 @@ export default function Admin() {
       {tab === "metas" && <Metas />}
       {tab === "paquetes" && <Paquetes />}
       {tab === "config" && <Config />}
+      {tab === "proyecciones" && <Tarjeta titulo="Instalar el módulo de proyecciones de Lía"><InstalarProyecciones /></Tarjeta>}
       {tab === "importar" && <Tarjeta titulo="Importar datos de MasterPOS"><Importar /></Tarjeta>}
     </div>
   );

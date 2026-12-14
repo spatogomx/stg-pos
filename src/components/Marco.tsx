@@ -5,7 +5,7 @@ import { ReactNode, useEffect, useState } from "react";
 import { useSesion } from "@/lib/sesion";
 import Logo from "./Logo";
 
-const MENU: { href: string; txt: string; admin?: boolean; gerente?: boolean }[] = [
+const MENU: { href: string; txt: string; admin?: boolean; gerente?: boolean; asigna?: boolean }[] = [
   { href: "/dashboard", txt: "Dashboard", admin: true },
   { href: "/", txt: "Inicio" },
   { href: "/venta", txt: "Caja" },
@@ -14,6 +14,7 @@ const MENU: { href: string; txt: string; admin?: boolean; gerente?: boolean }[] 
   { href: "/recibos", txt: "Recibos" },
   { href: "/clientes", txt: "Clientes" },
   { href: "/inventario", txt: "Inventario" },
+  { href: "/proyecciones", txt: "Proyecciones", asigna: true },
   { href: "/turno", txt: "Abrir / cerrar día" },
   { href: "/videos", txt: "Videos" },
   { href: "/mi-stg", txt: "Mi STG" },
@@ -49,9 +50,9 @@ export default function Marco({ children }: { children: ReactNode }) {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3">
           <Link href="/"><Logo claro /></Link>
           <nav className="flex flex-wrap gap-1 text-sm">
-            {MENU.filter((m) => (!m.admin || usuario.rol === "admin") && (!m.gerente || esGerente) && (!enCelular || ["/mi-stg", "/notificaciones", "/dashboard", "/videos", "/clientes"].includes(m.href))).map((m) => (
+            {MENU.filter((m) => (!m.admin || usuario.rol === "admin") && (!m.gerente || esGerente) && (!m.asigna || usuario.rol === "admin" || !!usuario.asigna_mercancia) && (!enCelular || ["/mi-stg", "/notificaciones", "/dashboard", "/videos", "/clientes"].includes(m.href))).map((m) => (
               <Link key={m.href} href={m.href}
-                className={`rounded-full px-3.5 py-1.5 transition ${path === m.href ? "bg-oro text-carbon font-medium" : "text-stone-300 hover:text-oro-claro"}`}>
+                className={`rounded-full px-3.5 py-1.5 transition ${(path === m.href || (m.href !== "/" && path.startsWith(m.href + "/"))) ? "bg-oro text-carbon font-medium" : "text-stone-300 hover:text-oro-claro"}`}>
                 {m.txt}
               </Link>
             ))}
