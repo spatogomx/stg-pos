@@ -83,7 +83,7 @@ begin
         on conflict (sku) do update set sku = excluded.sku returning id into v_prod;
       end if;
       insert into venta_items (venta_id, producto_id, cantidad, precio_lista, precio_unitario, precio_minimo, costo)
-      select v_id, v_prod, (it->>1)::int, (it->>2)::numeric, (it->>2)::numeric, 0, coalesce(pr.costo, 0)
+      select v_id, v_prod, (it->>1)::int, greatest((it->>2)::numeric, 0), greatest((it->>2)::numeric, 0), 0, coalesce(pr.costo, 0)
       from productos pr where pr.id = v_prod;
     end loop;
 
@@ -101,3 +101,64 @@ begin
   return v_n;
 end $$;
 grant execute on function importar_historial(jsonb) to authenticated;
+
+-- ───────── Pestaña Clientes (gerentes y administración) ─────────
+create or replace function clientes_resumen(p_q text default null, p_orden text default 'ultima', p_limite int default 50, p_offset int default 0)
+returns table (cliente_id int, nombre text, telefono text, email text, primera_compra timestamptz, ultima_compra timestamptz,
+               compras bigint, total_comprado numeric, saldo_apartados numeric, asesores text, total_filas bigint)
+language plpgsql stable security definer set search_path = public as $$
+declare v_q text := nullif(trim(coalesce(p_q, '')), ''); v_dig text := regexp_replace(coalesce(p_q, ''), '\D', '', 'g');
+begin
+  if not es_gerente() then raise exception 'Solo gerentes y administración'; end if;
+  return query
+  with base as (
+    select c.id, c.nombre, c.telefono, c.email,
+           min(v.fecha) as primera, max(v.fecha) as ultima,
+           count(v.id) filter (where v.estatus not in ('cancelada','devuelta')) as n,
+           coalesce(sum(v.total) filter (where v.estatus not in ('cancelada','devuelta')), 0) as tot,
+           coalesce(sum(v.total - v.pagado) filter (where v.tipo = 'apartado' and v.estatus = 'abierta'), 0) as saldo
+    from clientes c join ventas v on v.cliente_id = c.id
+    where v_q is null or c.nombre ilike '%' || v_q || '%' or (length(v_dig) >= 4 and c.telefono like '%' || v_dig || '%')
+    group by c.id
+  )
+  select b.id, b.nombre, b.telefono, b.email, b.primera, b.ultima, b.n, b.tot, b.saldo,
+         (select string_agg(distinct u.nombre, ', ') from ventas v2 join venta_asesores va on va.venta_id = v2.id
+            join usuarios u on u.id = va.usuario_id where v2.cliente_id = b.id),
+         count(*) over ()
+  from base b
+  order by
+    case when p_orden = 'antiguos' then b.primera end asc,
+    case when p_orden = 'nuevos' then b.primera end desc,
+    case when p_orden = 'mayor' then b.tot end desc,
+    case when p_orden = 'nombre' then b.nombre end asc,
+    b.ultima desc
+  limit least(p_limite, 200) offset p_offset;
+end $$;
+
+-- Historial de compras con los asesores de cada venta (los nombres solo los ve gerencia)
+drop function if exists historial_cliente(int);
+create or replace function historial_cliente(p_cliente int)
+returns table (venta_id bigint, codigo text, fecha timestamptz, sucursal text, tipo tipo_venta, estatus estatus_venta,
+               total numeric, pagado numeric, productos text, mia boolean, asesores text, comentarios text)
+language plpgsql stable security definer set search_path = public as $$
+declare v_ger boolean := es_gerente();
+begin
+  if mi_usuario() is null then raise exception 'Sesión no válida'; end if;
+  if not v_ger and not exists (
+    select 1 from venta_asesores va join ventas v on v.id = va.venta_id
+    where v.cliente_id = p_cliente and va.usuario_id = mi_usuario()) then
+    raise exception 'Solo puedes ver el historial de tus clientes';
+  end if;
+  return query
+  select v.id, v.codigo, v.fecha, u.nombre, v.tipo, v.estatus, v.total, v.pagado,
+         (select string_agg(vi.cantidad || ' × ' || p.nombre, ', ' order by p.nombre)
+            from venta_items vi join productos p on p.id = vi.producto_id where vi.venta_id = v.id),
+         exists (select 1 from venta_asesores va where va.venta_id = v.id and va.usuario_id = mi_usuario()),
+         case when v_ger then (select string_agg(us.nombre, ', ') from venta_asesores va join usuarios us on us.id = va.usuario_id where va.venta_id = v.id) end,
+         v.comentarios
+  from ventas v join ubicaciones u on u.id = v.ubicacion_id
+  where v.cliente_id = p_cliente
+  order by v.fecha desc;
+end $$;
+
+grant execute on function clientes_resumen(text, text, int, int), historial_cliente(int) to authenticated;
