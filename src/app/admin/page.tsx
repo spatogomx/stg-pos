@@ -7,6 +7,7 @@ import { Btn, Tarjeta, Aviso, inputCls, inputBase } from "@/components/ui";
 import Importar from "./Importar";
 import InstalarProyecciones from "./InstalarProyecciones";
 import DatosRecibo from "./DatosRecibo";
+import MetasSucursal from "./MetasSucursal";
 import Paquetes from "./Paquetes";
 import Metas from "./Metas";
 
@@ -27,7 +28,7 @@ export default function Admin() {
       </div>
       {tab === "usuarios" && <Usuarios />}
       {tab === "productos" && <Productos />}
-      {tab === "metas" && <Metas />}
+      {tab === "metas" && <div className="space-y-4"><MetasSucursal /><Metas /></div>}
       {tab === "paquetes" && <Paquetes />}
       {tab === "config" && <Config />}
       {tab === "recibo" && <Tarjeta titulo="Datos del recibo"><DatosRecibo /></Tarjeta>}

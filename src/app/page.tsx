@@ -7,6 +7,7 @@ import { $ } from "@/lib/fmt";
 import { Tarjeta, Aviso, Btn, Campo, inputCls } from "@/components/ui";
 import { emailDe } from "@/lib/supabase";
 import { clienteTemporal } from "@/lib/clienteTemporal";
+import MetaEnVivo from "@/components/MetaEnVivo";
 
 export default function Inicio() {
   const { usuario, ubicaciones, ubicacion, elegirUbicacion, turno } = useSesion();
@@ -72,6 +73,7 @@ export default function Inicio() {
           </>
         )}
       </Tarjeta>
+      {ubicacion && <div><MetaEnVivo ubicacionId={ubicacion.id} /><Link href="/meta" className="mt-1 inline-block text-xs text-stone-500 underline">Ver en pantalla completa</Link></div>}
       {ubicacion && (
         <Tarjeta titulo={turno ? "Día abierto" : "El día no está abierto"}>
           {!turno && <p className="mb-3 text-stone-600">Para vender hay que abrir el día y contar el efectivo inicial.</p>}
