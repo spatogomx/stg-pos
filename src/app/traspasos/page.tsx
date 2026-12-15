@@ -35,6 +35,7 @@ export default function Traspasos() {
   }, [ubicacion]);
   useEffect(() => { cargarPendientes(); }, [cargarPendientes, rev]);
 
+  if (usuario?.rol === "asesor" && !usuario.asigna_mercancia) return <Aviso tipo="info">Los traspasos los manejan gerentes y Gustavo.</Aviso>;
   if (!ubicacion) return <Aviso tipo="info">Primero elige la sucursal en Inicio.</Aviso>;
   return (
     <div className="space-y-4">

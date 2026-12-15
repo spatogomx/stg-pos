@@ -5,25 +5,27 @@ import { ReactNode, useEffect, useState } from "react";
 import { useSesion } from "@/lib/sesion";
 import Logo from "./Logo";
 
-const MENU: { href: string; txt: string; admin?: boolean; gerente?: boolean; asigna?: boolean }[] = [
-  { href: "/dashboard", txt: "Dashboard", admin: true },
-  { href: "/ventas", txt: "Ventas", admin: true },
-  { href: "/", txt: "Inicio" },
-  { href: "/venta", txt: "Caja" },
-  { href: "/apartados", txt: "Apartados" },
-  { href: "/agenda", txt: "Agenda de faciales" },
-  { href: "/recibos", txt: "Recibos" },
-  { href: "/clientes", txt: "Clientes" },
-  { href: "/inventario", txt: "Inventario" },
-  { href: "/proyecciones", txt: "Proyecciones", asigna: true },
-  { href: "/turno", txt: "Abrir / cerrar día" },
-  { href: "/videos", txt: "Videos" },
-  { href: "/mi-stg", txt: "Mi STG" },
-  { href: "/notificaciones", txt: "🔔" },
-  { href: "/traspasos", txt: "Traspasos", gerente: true },
-  { href: "/checador", txt: "Checador" },
-  { href: "/autorizaciones", txt: "Autorizaciones", gerente: true },
-  { href: "/admin", txt: "Administración", admin: true },
+// Quién ve cada opción: todos, gerentes y Gustavo (quien asigna mercancía), gerentes, o solo administración
+type Quien = "todos" | "gerente_gus" | "gerente" | "admin";
+const MENU: { href: string; txt: string; ver: Quien }[] = [
+  { href: "/dashboard", txt: "Dashboard", ver: "admin" },
+  { href: "/ventas", txt: "Ventas", ver: "todos" },
+  { href: "/", txt: "Inicio", ver: "todos" },
+  { href: "/venta", txt: "Caja", ver: "todos" },
+  { href: "/apartados", txt: "Apartados", ver: "todos" },
+  { href: "/agenda", txt: "Agenda de faciales", ver: "todos" },
+  { href: "/recibos", txt: "Recibos", ver: "todos" },
+  { href: "/clientes", txt: "Clientes", ver: "todos" },
+  { href: "/inventario", txt: "Inventario", ver: "todos" },
+  { href: "/turno", txt: "Abrir / cerrar día", ver: "todos" },
+  { href: "/videos", txt: "Videos", ver: "todos" },
+  { href: "/mi-stg", txt: "Mi STG", ver: "todos" },
+  { href: "/traspasos", txt: "Traspasos", ver: "gerente_gus" },
+  { href: "/checador", txt: "Checador", ver: "gerente_gus" },
+  { href: "/autorizaciones", txt: "Autorizaciones", ver: "gerente" },
+  { href: "/notificaciones", txt: "🔔", ver: "gerente" },
+  { href: "/proyecciones", txt: "Proyecciones", ver: "admin" },
+  { href: "/admin", txt: "Administración", ver: "admin" },
 ];
 
 export default function Marco({ children }: { children: ReactNode }) {
@@ -49,13 +51,14 @@ export default function Marco({ children }: { children: ReactNode }) {
   const permitidaEnCelular = ["/mi-stg", "/notificaciones", "/dashboard", "/videos", "/clientes", "/autorizaciones"].includes(path);
 
   const esGerente = usuario.rol !== "asesor";
+  const puedeVer = (q: Quien) => q === "todos" || usuario.rol === "admin" || (q === "gerente" && esGerente) || (q === "gerente_gus" && (esGerente || !!usuario.asigna_mercancia));
   return (
     <div className="min-h-screen">
       <header className="bg-carbon text-stone-200">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3">
           <Link href="/"><Logo claro /></Link>
           <nav className="flex flex-wrap gap-1 text-sm">
-            {MENU.filter((m) => (!m.admin || usuario.rol === "admin") && (!m.gerente || esGerente) && (!m.asigna || usuario.rol === "admin" || !!usuario.asigna_mercancia) && (!enCelular || ["/mi-stg", "/notificaciones", "/dashboard", "/videos", "/clientes", "/autorizaciones"].includes(m.href))).map((m) => (
+            {MENU.filter((m) => puedeVer(m.ver) && (!enCelular || ["/mi-stg", "/notificaciones", "/dashboard", "/videos", "/clientes", "/autorizaciones"].includes(m.href))).map((m) => (
               <Link key={m.href} href={m.href}
                 className={`rounded-full px-3.5 py-1.5 transition ${(path === m.href || (m.href !== "/" && path.startsWith(m.href + "/"))) ? "bg-oro text-carbon font-medium" : "text-stone-300 hover:text-oro-claro"}`}>
                 {m.txt}

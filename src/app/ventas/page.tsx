@@ -50,7 +50,7 @@ export default function Ventas() {
 
   useEffect(() => { setPagina(0); }, [filtros]);
   useEffect(() => {
-    if (usuario?.rol !== "admin" || vista !== "lista") return;
+    if (!usuario || vista !== "lista") return;
     setCargando(true);
     supabase.rpc("buscar_ventas", { ...filtros, p_limite: POR_PAGINA, p_offset: pagina * POR_PAGINA }).then(({ data, error }) => {
       setCargando(false);
@@ -71,7 +71,7 @@ export default function Ventas() {
     a.download = `ventas_${desde}_a_${hasta}.csv`; a.click();
   }
 
-  if (usuario?.rol !== "admin") return <Aviso tipo="info">El historial de ventas solo lo ve administración.</Aviso>;
+  const esAdmin = usuario?.rol === "admin";
   const paginas = res ? Math.max(1, Math.ceil(Number(res.tickets) / POR_PAGINA)) : 1;
   const rango = (d: string, h: string) => { setDesde(d); setHasta(h); };
   const y = Number(hoy.slice(0, 4));
@@ -79,11 +79,11 @@ export default function Ventas() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-4">
-        <h1 className="font-serif text-4xl">Ventas</h1>
-        <div className="flex flex-wrap rounded-full border border-linea bg-white p-1 text-sm">
+        <h1 className="font-serif text-4xl">{esAdmin ? "Ventas" : "Mis ventas"}</h1>
+        {esAdmin && <div className="flex flex-wrap rounded-full border border-linea bg-white p-1 text-sm">
           {([["lista", "Historial de ventas"], ["comparativo", "Comparativos"], ["cortes", "Cortes de caja"], ["asistencia", "Asistencia"], ["bitacora", "Bitácora"]] as const).map(([k, t]) => (
             <button key={k} onClick={() => setVista(k)} className={`rounded-full px-3.5 py-1.5 ${vista === k ? "bg-carbon text-oro-claro" : "text-stone-600"}`}>{t}</button>))}
-        </div>
+        </div>}
       </div>
 
       {vista === "comparativo" ? <Comparativo /> : vista === "cortes" ? <Cortes /> : vista === "asistencia" ? <Asistencia /> : vista === "bitacora" ? <Bitacora /> : <>
@@ -97,12 +97,12 @@ export default function Ventas() {
                 {ubicaciones.filter((u) => u.activa).map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}
                 <optgroup label="Cerradas">{ubicaciones.filter((u) => !u.activa).map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}</optgroup>
               </select></label>
-            <label className="grid gap-1"><span className="text-xs text-stone-500">Asesor</span>
+            {esAdmin && <label className="grid gap-1"><span className="text-xs text-stone-500">Asesor</span>
               <select className={inputBase + " w-44"} value={asesor} onChange={(e) => setAsesor(e.target.value)}>
                 <option value="">Todos</option>
                 {asesores.filter((u) => u.activo).map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}
                 <optgroup label="Ya no están">{asesores.filter((u) => !u.activo).map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}</optgroup>
-              </select></label>
+              </select></label>}
             <label className="grid gap-1"><span className="text-xs text-stone-500">Tipo</span>
               <select className={inputBase + " w-44"} value={tipo} onChange={(e) => setTipo(e.target.value)}>
                 <option value="">Todo</option><option value="venta">Ventas</option><option value="apartado">Apartados</option>

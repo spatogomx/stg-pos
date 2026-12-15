@@ -51,97 +51,112 @@ export default function Recibo() {
   if (!d) return <p className="p-6 text-center text-stone-500">Preparando recibo…</p>;
   const v = d.venta, u = v.ubicaciones;
   const total = Number(v.total), sub = total / 1.16, iva = total - sub;
-  const fechaTxt = new Date(v.fecha).toLocaleString("es-MX", { timeZone: "America/Mexico_City", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
   const asesores = d.asesores.map((a) => a.usuarios?.nombre).filter(Boolean);
   const cliente = d.cliente?.nombre || v.cliente_nombre;
   const saldo = total - Number(v.pagado);
+
+  const fechaCorta = new Date(v.fecha).toLocaleDateString("es-MX", { timeZone: "America/Mexico_City", day: "numeric", month: "long", year: "numeric" });
+  const horaTxt = new Date(v.fecha).toLocaleTimeString("es-MX", { timeZone: "America/Mexico_City", hour: "2-digit", minute: "2-digit" });
+  const Titulo = ({ children }: { children: React.ReactNode }) => <div className="sec"><span>{children}</span></div>;
 
   return (
     <div className="recibo-pantalla">
       <style>{`
         @page { size: 80mm auto; margin: 0; }
         .recibo-pantalla { background: #e7e2d8; min-height: 100vh; padding: 24px 0; }
-        .ticket { width: 76mm; margin: 0 auto; background: #fff; color: #000; padding: 4mm 3mm 6mm; font: 11.5px/1.35 Inter, Arial, sans-serif; }
+        .ticket { width: 76mm; margin: 0 auto; background: #fff; color: #111; padding: 6mm 4mm 7mm; font: 11px/1.4 Inter, Arial, sans-serif; box-shadow: 0 6px 24px rgba(0,0,0,.12); }
         .ticket .c { text-align: center; } .ticket .b { font-weight: 700; }
-        .ticket hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
-        .ticket table { width: 100%; border-collapse: collapse; }
-        .ticket td { vertical-align: top; padding: 1px 0; }
-        .ticket .r { text-align: right; white-space: nowrap; }
-        .ticket .chico { font-size: 9.5px; line-height: 1.3; }
-        .ticket h3 { font-size: 11px; font-weight: 700; margin: 4px 0 2px; text-transform: uppercase; }
+        .ticket .marca { font-family: "Cormorant Garamond", Georgia, serif; font-weight: 600; font-size: 27px; letter-spacing: .3em; line-height: 1; margin-right: -.3em; }
+        .ticket .sub-marca { font-size: 8px; letter-spacing: .55em; margin-top: 3px; margin-right: -.55em; }
+        .ticket .orn { display: flex; align-items: center; gap: 6px; margin: 7px 10mm; font-size: 8px; }
+        .ticket .orn::before, .ticket .orn::after { content: ""; flex: 1; border-top: 1px solid #111; }
+        .ticket .suc { font-family: "Cormorant Garamond", Georgia, serif; font-size: 16px; font-weight: 700; letter-spacing: .04em; }
+        .ticket .chico { font-size: 9px; line-height: 1.35; color: #333; }
+        .ticket .sec { display: flex; align-items: center; gap: 6px; margin: 10px 0 5px; font-size: 8.5px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; }
+        .ticket .sec::before, .ticket .sec::after { content: ""; flex: 1; border-top: 1px solid #111; }
+        .ticket .fila { display: flex; justify-content: space-between; gap: 8px; padding: 1.5px 0; }
+        .ticket .lbl { color: #555; }
+        .ticket .folio { font-size: 15px; font-weight: 800; letter-spacing: .06em; }
+        .ticket .prod { padding: 4px 0; border-bottom: 1px dotted #bbb; }
+        .ticket .prod:last-child { border-bottom: 0; }
+        .ticket .total { margin-top: 6px; border: 1.5px solid #111; border-radius: 6px; padding: 6px 8px; display: flex; justify-content: space-between; align-items: baseline; }
+        .ticket .total .n { font-family: "Cormorant Garamond", Georgia, serif; font-size: 22px; font-weight: 700; }
+        .ticket .acuse { text-align: center; font-size: 8.8px; line-height: 1.45; color: #222; }
+        .ticket .acuse p { margin: 0 0 4px; }
+        .ticket .acuse .t { font-size: 10px; font-weight: 800; letter-spacing: .08em; }
+        .ticket .firma { margin: 18px 8mm 2px; border-top: 1px solid #111; padding-top: 3px; text-align: center; font-size: 9px; }
+        .ticket .gracias { font-family: "Cormorant Garamond", Georgia, serif; font-style: italic; font-size: 18px; }
         .acciones { width: 76mm; margin: 12px auto 0; display: flex; gap: 8px; }
         @media print {
           .recibo-pantalla { background: none; padding: 0; } .acciones { display: none; }
-          .ticket { width: 72mm; margin: 0; padding: 0 2mm 4mm; }
-          header, nav { display: none !important; }
+          .ticket { width: 72mm; margin: 0; padding: 0 2mm 5mm; box-shadow: none; }
         }
       `}</style>
       <div className="ticket">
         <div className="c">
-          {d.logo ? <img src={d.logo} alt="Spa To Go" style={{ maxWidth: "46mm", maxHeight: "22mm", margin: "0 auto 4px" }} />
-            : <div style={{ fontFamily: "Cormorant Garamond, serif", fontSize: 24, letterSpacing: "0.28em", fontWeight: 600 }}>SPA TO GO<div style={{ fontSize: 10, letterSpacing: "0.5em" }}>MÉXICO</div></div>}
-          <div className="b" style={{ marginTop: 4 }}>{u?.nombre}</div>
-          {u?.direccion && <div className="chico">{u.direccion}</div>}
-          {u?.redes && <div className="chico">{u.redes}</div>}
-          <div className="chico">{u?.correo || "hola@spatogomx.com"} · Servicio a clientes: {u?.telefono_sc || "55-3245-1147"}</div>
+          {d.logo ? <img src={d.logo} alt="Spa To Go" style={{ maxWidth: "48mm", maxHeight: "24mm", margin: "0 auto" }} />
+            : <><div className="marca">SPA TO GO</div><div className="sub-marca">MÉXICO</div></>}
+          <div className="orn">✦</div>
+          <div className="suc">{u?.nombre}</div>
+          {u?.direccion && <div className="chico" style={{ marginTop: 2 }}>{u.direccion}</div>}
+          {u?.redes && <div className="chico" style={{ marginTop: 3 }}>{u.redes}</div>}
+          <div className="chico">{u?.correo || "hola@spatogomx.com"}</div>
+          <div className="chico">Servicio a clientes: <b>{u?.telefono_sc || "55-3245-1147"}</b></div>
         </div>
-        <hr />
-        <table><tbody>
-          <tr><td>Ticket</td><td className="r b">{v.codigo}</td></tr>
-          <tr><td>Fecha y hora</td><td className="r">{fechaTxt}</td></tr>
-          <tr><td>{asesores.length > 1 ? "Te atendieron" : "Te atendió"}</td><td className="r">{asesores.join(", ") || "—"}</td></tr>
-          {v.tipo === "apartado" && <tr><td>Tipo</td><td className="r b">APARTADO{v.estatus === "liquidada" ? " (liquidado)" : ""}</td></tr>}
-          {v.estatus === "cancelada" && <tr><td colSpan={2} className="c b">*** CANCELADO ***</td></tr>}
-        </tbody></table>
-        <hr />
-        <table>
-          <thead><tr><td className="b">Producto</td><td className="r b">Importe</td></tr></thead>
-          <tbody>{d.items.map((i, k) => (
-            <tr key={k}><td>{i.productos?.nombre}{Number(i.precio_unitario) === 0 && <span className="chico"> (regalo)</span>}
-                <div className="chico">{i.cantidad} pza × ${m(i.precio_unitario)}</div></td>
-              <td className="r">${m(i.cantidad * i.precio_unitario)}</td></tr>))}
-          </tbody>
-        </table>
-        <hr />
-        <table><tbody>
-          <tr><td>Subtotal (sin IVA)</td><td className="r">${m(sub)}</td></tr>
-          <tr><td>IVA 16%</td><td className="r">${m(iva)}</td></tr>
-          <tr><td className="b" style={{ fontSize: 13 }}>TOTAL (IVA incluido)</td><td className="r b" style={{ fontSize: 13 }}>${m(total)}</td></tr>
-        </tbody></table>
-        <hr />
-        <h3>Método de pago</h3>
-        <table><tbody>
-          {d.pagos.map((p, k) => <tr key={k}><td>{METODO[p.metodo] || p.metodo}{p.ultimos4 ? ` ****${p.ultimos4}` : ""}</td><td className="r">${m(p.monto)}</td></tr>)}
-          <tr><td className="b">Pagado</td><td className="r b">${m(v.pagado)}</td></tr>
-          {saldo > 0.009 && v.estatus !== "cancelada" && <tr><td className="b">Saldo pendiente</td><td className="r b">${m(saldo)}</td></tr>}
-        </tbody></table>
-        <hr />
-        <h3>Cliente</h3>
-        <div>{cliente || "Público en general"}</div>
-        {d.cliente?.telefono && <div>Tel. {d.cliente.telefono}</div>}
-        {v.comentarios && <><h3 style={{ marginTop: 8 }}>Notas</h3><div style={{ whiteSpace: "pre-wrap" }}>{v.comentarios}</div></>}
-        <hr />
-        <div className="chico">
-          <div className="c b" style={{ fontSize: 10.5 }}>ACUSE DE ACEPTACIÓN Y NO DEVOLUCIÓN</div>
-          <div className="c">(Expediente PROFECO: PFC.B.E.7/007209-2024)</div>
-          <div style={{ marginTop: 4 }}>Empresa: Spa To Go México S.A. de C.V.<br />Contacto: hola@spatogomx.com | PROFECO: 55 68 87 22</div>
-          <div className="b" style={{ marginTop: 4 }}>DECLARACIÓN DEL CLIENTE. Yo acepto que:</div>
-          <div>1. Recibí y comprendí el Contrato de Adhesión (disponible en tiendas y en spatogomex.com).</div>
-          <div>2. Verifiqué al recibir: empaque sellado, fecha de caducidad y coincidencia con la descripción del catálogo.</div>
-          <div>3. No hay derecho a retracto por la naturaleza higiénica de los productos ni en descuentos o promociones.</div>
-          <div>4. Los defectos deben reportarse en 24 horas por correo electrónico.</div>
-          <div className="b" style={{ marginTop: 4 }}>PARA RECLAMAR:</div>
-          <div>Presentar este documento + identificación oficial en un máximo de 24 horas. Exclusivo para defectos de fábrica (Art. 82 LFPC).</div>
-          <div style={{ marginTop: 4 }}>Precios con IVA incluido. Las comisiones bancarias no son reembolsables.</div>
-          <div style={{ marginTop: 14 }}>Nombre y firma de conformidad:</div>
-          <div style={{ borderBottom: "1px solid #000", height: 26 }} />
-          <div className="c" style={{ marginTop: 2 }}>{cliente || ""}</div>
+
+        <Titulo>{v.tipo === "apartado" ? (v.estatus === "liquidada" ? "Apartado liquidado" : "Apartado") : "Nota de venta"}</Titulo>
+        <div className="c folio">{v.codigo}</div>
+        <div className="c chico" style={{ marginBottom: 4 }}>{fechaCorta} · {horaTxt}</div>
+        <div className="fila"><span className="lbl">{asesores.length > 1 ? "Te atendieron" : "Te atendió"}</span><span className="b" style={{ textAlign: "right" }}>{asesores.join(", ") || "—"}</span></div>
+        {v.estatus === "cancelada" && <div className="c b" style={{ marginTop: 4, fontSize: 13 }}>*** CANCELADO ***</div>}
+
+        <Titulo>Productos</Titulo>
+        {d.items.map((i, k) => (
+          <div key={k} className="prod">
+            <div className="fila" style={{ padding: 0 }}><span className="b">{i.productos?.nombre}</span><span className="b">${m(i.cantidad * i.precio_unitario)}</span></div>
+            <div className="chico">{i.cantidad} {i.cantidad === 1 ? "pieza" : "piezas"} × ${m(i.precio_unitario)}{Number(i.precio_unitario) === 0 && " · cortesía"}</div>
+          </div>))}
+
+        <div style={{ marginTop: 8 }}>
+          <div className="fila"><span className="lbl">Subtotal</span><span>${m(sub)}</span></div>
+          <div className="fila"><span className="lbl">IVA 16%</span><span>${m(iva)}</span></div>
+          <div className="total"><span className="b" style={{ letterSpacing: ".12em", fontSize: 10 }}>TOTAL</span><span className="n">${m(total)}</span></div>
+          <div className="c chico" style={{ marginTop: 2 }}>IVA incluido</div>
         </div>
-        <hr />
+
+        <Titulo>Forma de pago</Titulo>
+        {d.pagos.map((p, k) => <div key={k} className="fila"><span>{METODO[p.metodo] || p.metodo}{p.ultimos4 ? ` ···· ${p.ultimos4}` : ""}</span><span>${m(p.monto)}</span></div>)}
+        <div className="fila b"><span>Pagado</span><span>${m(v.pagado)}</span></div>
+        {saldo > 0.009 && v.estatus !== "cancelada" && <div className="fila b"><span>Saldo pendiente</span><span>${m(saldo)}</span></div>}
+
+        <Titulo>Cliente</Titulo>
+        <div className="c b" style={{ fontSize: 12 }}>{cliente || "Público en general"}</div>
+        {d.cliente?.telefono && <div className="c chico">Tel. {d.cliente.telefono}</div>}
+
+        {v.comentarios && <><Titulo>Notas</Titulo><div className="c" style={{ whiteSpace: "pre-wrap" }}>{v.comentarios}</div></>}
+
+        <Titulo>Acuse</Titulo>
+        <div className="acuse">
+          <p className="t">ACUSE DE ACEPTACIÓN Y NO DEVOLUCIÓN</p>
+          <p>Expediente PROFECO: PFC.B.E.7/007209-2024</p>
+          <p>Spa To Go México S.A. de C.V.<br />hola@spatogomx.com · PROFECO: 55 68 87 22</p>
+          <p className="b" style={{ marginTop: 6 }}>Declaración del cliente</p>
+          <p>Recibí y comprendí el Contrato de Adhesión, disponible en tiendas y en spatogomex.com.</p>
+          <p>Verifiqué al recibir: empaque sellado, fecha de caducidad y coincidencia con la descripción del catálogo.</p>
+          <p>No hay derecho a retracto por la naturaleza higiénica de los productos ni en descuentos o promociones.</p>
+          <p>Los defectos deben reportarse en 24 horas por correo electrónico.</p>
+          <p className="b" style={{ marginTop: 6 }}>Para reclamar</p>
+          <p>Presentar este documento e identificación oficial en un máximo de 24 horas. Exclusivo para defectos de fábrica (Art. 82 LFPC).</p>
+          <p style={{ marginTop: 6 }}>Precios con IVA incluido. Las comisiones bancarias no son reembolsables.</p>
+        </div>
+        <div className="firma">{cliente ? `${cliente} · ` : ""}Nombre y firma de conformidad</div>
+
+        <div className="orn" style={{ marginTop: 12 }}>✦</div>
         <div className="c">
-          {qr && <img src={qr} alt="Términos y condiciones" style={{ width: "26mm", height: "26mm", margin: "4px auto" }} />}
-          <div className="chico">Escanea para ver nuestros términos y condiciones</div>
-          <div className="b" style={{ marginTop: 6 }}>¡Gracias por tu compra!</div>
+          {qr && <img src={qr} alt="Términos y condiciones" style={{ width: "24mm", height: "24mm", margin: "2px auto" }} />}
+          <div className="chico">Escanea para ver términos y condiciones</div>
+          <div className="gracias" style={{ marginTop: 8 }}>Gracias por tu compra</div>
+          <div className="chico" style={{ letterSpacing: ".15em" }}>SPATOGOMEX.COM</div>
         </div>
       </div>
       <div className="acciones">

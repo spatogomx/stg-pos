@@ -13,7 +13,7 @@ const EVENTOS = [
 
 // Checador en la caja de la sucursal: cada quien marca con su usuario, contraseña y una foto
 export default function Checador() {
-  const { ubicacion } = useSesion();
+  const { ubicacion, usuario } = useSesion();
   const video = useRef<HTMLVideoElement>(null);
   const [camara, setCamara] = useState<"cargando" | "lista" | "sin">("cargando");
   const [evento, setEvento] = useState<(typeof EVENTOS)[number][0]>("entrada");
@@ -64,6 +64,7 @@ export default function Checador() {
     setQuien(""); setFoto(null); setVista("");
   };
 
+  if (usuario?.rol === "asesor" && !usuario.asigna_mercancia) return <Aviso tipo="info">El checador lo abre el gerente de la sucursal.</Aviso>;
   if (!ubicacion) return <Aviso tipo="info">Primero elige la sucursal en Inicio.</Aviso>;
   return (
     <div className="mx-auto max-w-3xl space-y-4">
