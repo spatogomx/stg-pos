@@ -7,6 +7,7 @@ import Logo from "./Logo";
 
 const MENU: { href: string; txt: string; admin?: boolean; gerente?: boolean; asigna?: boolean }[] = [
   { href: "/dashboard", txt: "Dashboard", admin: true },
+  { href: "/ventas", txt: "Ventas", admin: true },
   { href: "/", txt: "Inicio" },
   { href: "/venta", txt: "Caja" },
   { href: "/apartados", txt: "Apartados" },
