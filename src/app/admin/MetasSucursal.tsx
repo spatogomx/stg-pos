@@ -25,7 +25,8 @@ export default function MetasSucursal() {
     const v = (metas[id] || "").replace(/[^\d.]/g, "");
     const r = v === "" ? await supabase.from("metas_sucursal").delete().eq("ubicacion_id", id).eq("mes", `${mes}-01`)
       : await supabase.from("metas_sucursal").upsert({ ubicacion_id: id, mes: `${mes}-01`, meta: Number(v), actualizado: new Date().toISOString() });
-    setMsg(r.error ? r.error.message : "Guardado");
+    const nombre = ubs.find((u) => u.id === id)?.nombre;
+    setMsg(r.error ? `No se guardó ${nombre}: ${r.error.message}` : `${nombre} guardada`);
   };
   const total = Object.values(metas).reduce((s, v) => s + (Number(v) || 0), 0);
   return (
@@ -38,8 +39,8 @@ export default function MetasSucursal() {
         </label>))}</div>
       <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">A las 2 pm avisar si una sucursal lleva menos de
         <input className="w-16 rounded border px-2 py-1 text-right" value={alerta} onChange={(e) => setAlerta(e.target.value.replace(/\D/g, ""))} />% de su meta del día
-        <Btn tipo="secundario" onClick={async () => { const { error } = await supabase.from("config").upsert({ clave: "alerta_meta_pct", valor: Number(alerta) }); setMsg(error ? error.message : "Guardado"); }}>Guardar</Btn></div>
-      {msg && <p className="mt-2 text-sm text-oro-oscuro">{msg}</p>}
+        <Btn tipo="secundario" onClick={async () => { const { error } = await supabase.from("config").upsert({ clave: "alerta_meta_pct", valor: Number(alerta) }); setMsg(error ? error.message : "Alerta guardada"); }}>Guardar</Btn></div>
+      {msg && <p className={`mt-2 text-sm ${msg.startsWith("No se guardó") ? "text-[#7a2e22]" : "text-oro-oscuro"}`}>{msg}</p>}
     </Tarjeta>
   );
 }
