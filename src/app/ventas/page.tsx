@@ -6,6 +6,7 @@ import { $, fecha, hoyMX } from "@/lib/fmt";
 import { Tarjeta, Aviso, inputBase, Btn } from "@/components/ui";
 import DetalleVenta, { VentaRow } from "@/components/DetalleVenta";
 import Comparativo from "./Comparativo";
+import { Cortes, Asistencia, Bitacora } from "./Control";
 
 type Fila = VentaRow & { telefono: string | null; asesores: string | null; de_masterpos: boolean };
 type Resumen = { tickets: number; ventas: number; apartados: number; canceladas: number; total: number; pagado: number; por_cobrar: number };
@@ -19,7 +20,7 @@ const etiqueta = (f: Fila) =>
 export default function Ventas() {
   const { usuario } = useSesion();
   const hoy = hoyMX();
-  const [vista, setVista] = useState<"lista" | "comparativo">("lista");
+  const [vista, setVista] = useState<"lista" | "comparativo" | "cortes" | "asistencia" | "bitacora">("lista");
   const [desde, setDesde] = useState(hoy.slice(0, 8) + "01");
   const [hasta, setHasta] = useState(hoy);
   const [ubic, setUbic] = useState("");
@@ -79,13 +80,13 @@ export default function Ventas() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-4">
         <h1 className="font-serif text-4xl">Ventas</h1>
-        <div className="flex rounded-full border border-linea bg-white p-1 text-sm">
-          {([["lista", "Historial de ventas"], ["comparativo", "Comparativos"]] as const).map(([k, t]) => (
+        <div className="flex flex-wrap rounded-full border border-linea bg-white p-1 text-sm">
+          {([["lista", "Historial de ventas"], ["comparativo", "Comparativos"], ["cortes", "Cortes de caja"], ["asistencia", "Asistencia"], ["bitacora", "Bitácora"]] as const).map(([k, t]) => (
             <button key={k} onClick={() => setVista(k)} className={`rounded-full px-3.5 py-1.5 ${vista === k ? "bg-carbon text-oro-claro" : "text-stone-600"}`}>{t}</button>))}
         </div>
       </div>
 
-      {vista === "comparativo" ? <Comparativo /> : <>
+      {vista === "comparativo" ? <Comparativo /> : vista === "cortes" ? <Cortes /> : vista === "asistencia" ? <Asistencia /> : vista === "bitacora" ? <Bitacora /> : <>
         <Tarjeta>
           <div className="flex flex-wrap items-end gap-2 text-sm">
             <label className="grid gap-1"><span className="text-xs text-stone-500">Desde</span><input type="date" className={inputBase + " w-40"} value={desde} onChange={(e) => setDesde(e.target.value)} /></label>

@@ -10,7 +10,8 @@ import { avisar } from "@/lib/avisar";
 import ConteoInventario, { ConteoLinea } from "@/components/ConteoInventario";
 
 export default function TurnoPage() {
-  const { ubicacion, turno, refrescarTurno } = useSesion();
+  const { ubicacion, turno, refrescarTurno, usuario } = useSesion();
+  const esAdmin = usuario?.rol === "admin";  // el arqueo es ciego: solo administración ve cuánto debería haber
   const [contado, setContado] = useState<number | null>(null);
   const [retiro, setRetiro] = useState("");
   const [notas, setNotas] = useState("");
@@ -39,13 +40,12 @@ export default function TurnoPage() {
       const r: Record<string, number> = {};
       (data || []).forEach((p) => (r[p.metodo] = (r[p.metodo] || 0) + Number(p.monto)));
       setPorMetodo(r);
-      const { data: e } = await supabase.rpc("efectivo_en_caja", { p_turno: turno.id });
-      setEnCaja(Number(e));
+      if (esAdmin) { const { data: e } = await supabase.rpc("efectivo_en_caja", { p_turno: turno.id }); setEnCaja(Number(e)); }
       const { data: t } = await supabase.from("turnos").select("abierto,abierto_por:usuarios!turnos_abierto_por_fkey(nombre)").eq("id", turno.id).maybeSingle();
       const ab = t as unknown as { abierto: string; abierto_por: { nombre: string } | null } | null;
       setAbrioNombre(ab?.abierto_por ? `${ab.abierto_por.nombre} · ${new Date(ab.abierto).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })}` : "");
     })();
-  }, [turno]);
+  }, [turno, esAdmin]);
 
   if (!ubicacion) return <Aviso tipo="info">Primero elige la sucursal en Inicio.</Aviso>;
 
@@ -82,8 +82,10 @@ export default function TurnoPage() {
     avisar("cierre", turno!.id);
     if (conteo.completo && conteo.faltantes > 0) avisar("conteo", `${turno!.id}-cierre`);
     await refrescarTurno();
-    setMsg({ t: Math.abs(d.diferencia) < 1 ? "ok" : "error",
-      m: `Día cerrado. Sistema: ${$(d.sistema)} · Contado: ${$(d.contado)} · Diferencia: ${$(d.diferencia)}` });
+    const cuadra = Math.abs(d.diferencia) < 1;
+    setMsg({ t: cuadra ? "ok" : "error",
+      m: cuadra ? `Día cerrado. El efectivo cuadró: ${$(d.contado)}.`
+        : `Día cerrado. Contaste ${$(d.contado)} y hay una ${d.diferencia < 0 ? "faltante" : "sobrante"} de ${$(Math.abs(d.diferencia))}. Ya se avisó a administración.` });
   };
 
   return (
@@ -95,10 +97,11 @@ export default function TurnoPage() {
           <ul className="space-y-1">
             {abrioNombre && <li className="flex justify-between text-sm text-stone-500"><span>Abrió</span><span>{abrioNombre}</span></li>}
             <li className="flex justify-between"><span>Efectivo inicial</span><b>{$(turno.efectivo_inicial)}</b></li>
-            {Object.entries(porMetodo).map(([m, v]) => (
+            {Object.entries(porMetodo).filter(([m]) => esAdmin || m !== "efectivo").map(([m, v]) => (
               <li key={m} className="flex justify-between"><span>{METODOS[m] || m}</span><b>{$(v)}</b></li>
             ))}
-            <li className="flex justify-between border-t pt-1 text-lg"><span>Efectivo que debe haber en caja</span><b>{enCaja !== null ? $(enCaja) : "…"}</b></li>
+            {esAdmin ? <li className="flex justify-between border-t pt-1 text-lg"><span>Efectivo que debe haber en caja</span><b>{enCaja !== null ? $(enCaja) : "…"}</b></li>
+              : <li className="border-t pt-2 text-sm text-stone-500">Cuenta el efectivo sin ver cuánto debería haber: el sistema compara tu conteo al cerrar (arqueo ciego).</li>}
           </ul>
         </Tarjeta>
       )}

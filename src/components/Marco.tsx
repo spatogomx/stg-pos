@@ -20,6 +20,8 @@ const MENU: { href: string; txt: string; admin?: boolean; gerente?: boolean; asi
   { href: "/videos", txt: "Videos" },
   { href: "/mi-stg", txt: "Mi STG" },
   { href: "/notificaciones", txt: "🔔" },
+  { href: "/checador", txt: "Checador" },
+  { href: "/autorizaciones", txt: "Autorizaciones", gerente: true },
   { href: "/admin", txt: "Administración", admin: true },
 ];
 
@@ -43,7 +45,7 @@ export default function Marco({ children }: { children: ReactNode }) {
   if (path.startsWith("/recibo/")) return <>{children}</>;
 
   const enCelular = esCelular;
-  const permitidaEnCelular = ["/mi-stg", "/notificaciones", "/dashboard", "/videos", "/clientes"].includes(path);
+  const permitidaEnCelular = ["/mi-stg", "/notificaciones", "/dashboard", "/videos", "/clientes", "/autorizaciones"].includes(path);
 
   const esGerente = usuario.rol !== "asesor";
   return (
@@ -52,7 +54,7 @@ export default function Marco({ children }: { children: ReactNode }) {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3">
           <Link href="/"><Logo claro /></Link>
           <nav className="flex flex-wrap gap-1 text-sm">
-            {MENU.filter((m) => (!m.admin || usuario.rol === "admin") && (!m.gerente || esGerente) && (!m.asigna || usuario.rol === "admin" || !!usuario.asigna_mercancia) && (!enCelular || ["/mi-stg", "/notificaciones", "/dashboard", "/videos", "/clientes"].includes(m.href))).map((m) => (
+            {MENU.filter((m) => (!m.admin || usuario.rol === "admin") && (!m.gerente || esGerente) && (!m.asigna || usuario.rol === "admin" || !!usuario.asigna_mercancia) && (!enCelular || ["/mi-stg", "/notificaciones", "/dashboard", "/videos", "/clientes", "/autorizaciones"].includes(m.href))).map((m) => (
               <Link key={m.href} href={m.href}
                 className={`rounded-full px-3.5 py-1.5 transition ${(path === m.href || (m.href !== "/" && path.startsWith(m.href + "/"))) ? "bg-oro text-carbon font-medium" : "text-stone-300 hover:text-oro-claro"}`}>
                 {m.txt}

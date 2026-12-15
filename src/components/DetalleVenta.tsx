@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { supabase as sbCaja } from "@/lib/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import AsignarAsesores from "./AsignarAsesores";
+import CancelarVenta from "./CancelarVenta";
 import { $, fecha, METODOS } from "@/lib/fmt";
 
 export type VentaRow = { id: number; codigo: string; fecha: string; tipo: string; estatus: string; total: number; pagado: number;
@@ -52,6 +53,7 @@ export default function DetalleVenta({ venta, version = 0, cliente, editarAsesor
       </div>
       <div><div className="font-medium">Pagos</div>{pagos.map((p, k) => <div key={k}>{fecha(p.fecha)} · {METODOS[p.metodo]} {p.ultimos4 ? `(${p.ultimos4})` : ""} · <b>{$(p.monto)}</b></div>)}</div>
       {venta.comentarios && <div className="text-stone-500">{venta.comentarios}</div>}
+      {editarAsesores && <CancelarVenta ventaId={venta.id} codigo={venta.codigo} total={venta.total} onHecho={() => { setRev((r) => r + 1); onCambio?.(); }} />}
     </div>
   );
 }

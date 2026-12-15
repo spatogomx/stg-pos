@@ -9,6 +9,7 @@ import BuscarCliente, { Cliente } from "@/components/BuscarCliente";
 import { avisar } from "@/lib/avisar";
 import AsignarAsesores from "@/components/AsignarAsesores";
 import AbrirTester from "@/components/AbrirTester";
+import { useAutorizacion, EstadoAutorizacion } from "@/components/PedirAutorizacion";
 import { mensajeIndicaciones } from "@/lib/indicaciones";
 
 type Producto = { id: number; sku: string; nombre: string; proveedor: string | null; precio_minimo: number; precio_lista: number; existencia: number; imagen_url: string | null; es_paquete: boolean; lleva_tester?: boolean };
@@ -79,6 +80,18 @@ export default function Venta() {
   // Mínimo GLOBAL: cada artículo puede ir a cualquier precio (hasta regalo en $0); el total no puede quedar debajo
   const minimoGlobal = lineas.reduce((s, l) => s + l.p.precio_minimo * l.cantidad, 0);
   const extra = Math.round((total - minimoGlobal) * 100) / 100;
+  const { aut, pedir: pedirAut, limpiar: limpiarAut } = useAutorizacion();
+  const [autTotal, setAutTotal] = useState<number | null>(null);
+  const autValida = aut?.estatus === "aprobada" && autTotal !== null && total >= autTotal - 0.01;
+  const pedirAutorizacion = async () => {
+    setError("");
+    if (comentarios.trim().length < 3) return setError("Escribe en comentarios por qué se vende abajo del mínimo");
+    try {
+      setAutTotal(total);
+      await pedirAut("bajo_minimo", ubicacion!.id, { total, minimo: minimoGlobal, diferencia: -extra, comentarios: comentarios.trim(),
+        productos: lineas.map((l) => `${l.cantidad} × ${l.p.nombre} a ${l.precio}`) });
+    } catch (e) { setError(errorTexto(e as never)); }
+  };
 
   if (!ubicacion) return <Aviso tipo="info">Primero elige la sucursal en Inicio.</Aviso>;
   if (!turno) return <Aviso tipo="info">El día no está abierto. <Link className="underline" href="/turno">Abrir el día</Link></Aviso>;
@@ -133,7 +146,7 @@ export default function Venta() {
   const cobrar = async () => {
     setError("");
     if (lineas.some((l) => !(Number(l.precio) >= 0) || l.precio.trim() === "")) return setError("Revisa los precios: cada artículo necesita precio (0 si es regalo)");
-    if (extra < 0) return setError(`La venta está ${$(-extra)} debajo del mínimo`);
+    if (extra < 0 && !autValida) return setError(`La venta está ${$(-extra)} debajo del mínimo. Pide autorización al gerente.`);
     if (reparto.length > 0 && Math.round(sumaPct * 100) !== 10000) return setError("El reparto entre asesores debe sumar 100%");
     if (comentarios.trim().length < 3) return setError("Escribe los comentarios de la venta");
     if (tipo === "apartado" && !cliente) return setError("Los apartados necesitan cliente (para poder localizarlo después)");
@@ -145,12 +158,13 @@ export default function Venta() {
       items: lineas.map((l) => ({ producto_id: l.p.id, cantidad: l.cantidad, precio_unitario: Number(l.precio) })),
       asesores: reparto.map((r) => ({ usuario_id: r.id, porcentaje: Number(r.pct) })),
       pagos: pagos.filter((p) => Number(p.monto) > 0).map((p) => ({ metodo: p.metodo, monto: Number(p.monto), ultimos4: p.ultimos4 })),
+      autorizacion_id: extra < 0 && autValida ? aut!.id : null,
     } });
     setEnviando(false);
     if (error) return setError(errorTexto(error));
     const d = data as { id: number; codigo: string; total: number; pagado: number };
     avisar("venta", d.id);
-    setHecho({ ...d, tipo, conAsesor: reparto.length > 0 });
+    setHecho({ ...d, tipo, conAsesor: reparto.length > 0 }); limpiarAut(); setAutTotal(null);
     if (cliente?.telefono) mensajeIndicaciones(cliente.nombre, lineas.map((l) => l.p.id)).then((m) => {
       if (m) setWaUrl(`https://wa.me/52${cliente.telefono!.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(m)}`);
     });
@@ -264,6 +278,12 @@ export default function Venta() {
           </div>
           <textarea className={inputCls + " mt-3"} rows={2} placeholder="Comentarios de la venta (obligatorio)" value={comentarios} onChange={(e) => setComentarios(e.target.value)} />
           {error && <div className="mt-3"><Aviso tipo="error">{error}</Aviso></div>}
+          {lineas.length > 0 && extra < 0 && (
+            <div className="mt-3 space-y-2">
+              {!aut ? <Btn tipo="secundario" className="w-full" onClick={pedirAutorizacion}>Pedir autorización al gerente (abajo del mínimo)</Btn>
+                : <EstadoAutorizacion aut={aut} onOtra={() => { limpiarAut(); setAutTotal(null); }} />}
+              {aut?.estatus === "aprobada" && !autValida && <p className="text-xs text-[#7a2e22]">El total bajó de lo que se autorizó ({$(autTotal || 0)}). Pide otra autorización.</p>}
+            </div>)}
           <Btn className="mt-3 w-full py-3 text-lg" onClick={cobrar} disabled={enviando || lineas.length === 0}>
             {enviando ? "Guardando…" : tipo === "apartado" ? "Registrar apartado" : "Cobrar"}
           </Btn>

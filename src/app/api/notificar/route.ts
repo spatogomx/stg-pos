@@ -45,7 +45,17 @@ export async function POST(req: Request) {
     const suc = (t.ubicaciones as unknown as { nombre: string })?.nombre;
     return NextResponse.json(await notificar("cierre_diferencia", String(id), {
       titulo: `⚠️ ${suc} cerró con ${dif < 0 ? "faltante" : "sobrante"} de ${$(Math.abs(dif))}`,
-      cuerpo: `Sistema ${$(t.efectivo_sistema)} · contado ${$(t.efectivo_contado)} · cerró ${yo.nombre}`, url: "/turno" }));
+      cuerpo: `Sistema ${$(t.efectivo_sistema)} · contado ${$(t.efectivo_contado)} · cerró ${yo.nombre}`, url: "/ventas" }));
+  }
+
+  if (tipo === "autorizacion") {
+    const { data: a } = await sb.from("autorizaciones").select("id,tipo,detalle,estatus,ubicaciones(nombre),usuarios:solicitado_por(nombre)").eq("id", id).single();
+    if (!a || a.estatus !== "pendiente") return NextResponse.json({ ok: true, enviados: 0 });
+    const suc = (a.ubicaciones as unknown as { nombre: string })?.nombre, quien = (a.usuarios as unknown as { nombre: string })?.nombre;
+    const d = a.detalle as { total?: number; minimo?: number; codigo?: string; motivo?: string };
+    const titulo = a.tipo === "bajo_minimo" ? `🔐 Venta abajo del mínimo en ${suc}` : `🔐 Cancelación en ${suc}`;
+    const cuerpo = a.tipo === "bajo_minimo" ? `${quien} pide vender en ${$(d.total || 0)} (mínimo ${$(d.minimo || 0)})` : `${quien} pide cancelar ${d.codigo} de ${$(d.total || 0)}: ${d.motivo || ""}`;
+    return NextResponse.json(await notificar("autorizacion", String(id), { titulo, cuerpo, url: "/autorizaciones" }));
   }
 
   if (tipo === "tester") {

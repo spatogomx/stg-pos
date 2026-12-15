@@ -26,6 +26,7 @@ export const EVENTOS: Record<string, { txt: string; roles: string[]; personal?: 
   traspaso_diferencias: { txt: "Traspaso recibido con faltantes", roles: ["admin", "gerente"] },
   cita_nueva: { txt: "Cita de facial nueva", roles: ["gerente"], personal: true },
   no_asistio: { txt: "Cliente no asistió a su cita", roles: ["gerente"], personal: true },
+  autorizacion: { txt: "Solicitud de autorización (abajo del mínimo o cancelación)", roles: ["admin", "gerente"] },
   apartado_liquidado: { txt: "Apartado liquidado (tuyo)", roles: [], personal: true },
 };
 

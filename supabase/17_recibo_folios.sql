@@ -50,7 +50,7 @@ declare
   v_ubic int := (p->>'ubicacion_id')::int;
   v_turno int; v_tipo tipo_venta := coalesce(p->>'tipo','venta')::tipo_venta;
   v_total numeric := 0; v_minimo numeric := 0; v_pagado numeric := 0; v_pct numeric := 0; v_nase int;
-  v_id bigint; v_codigo text; it jsonb; pr record; v_min_ant numeric; comp record; v_costo numeric;
+  v_id bigint; v_codigo text; it jsonb; pr record; v_min_ant numeric; comp record; v_costo numeric; v_aut_id bigint; v_aut_total numeric;
 begin
   if mi_usuario() is null then raise exception 'Sesión no válida'; end if;
   select id into v_turno from turnos where ubicacion_id = v_ubic and cerrado is null;
@@ -67,7 +67,13 @@ begin
     v_minimo := v_minimo + pr.precio_minimo * (it->>'cantidad')::int;
   end loop;
   if v_total < v_minimo then
-    raise exception 'La venta está $% debajo del mínimo global', round(v_minimo - v_total, 2);
+    -- Abajo del mínimo solo con autorización del gerente (pedida desde la caja)
+    select id, (detalle->>'total')::numeric into v_aut_id, v_aut_total from autorizaciones where id = nullif(p->>'autorizacion_id','')::bigint and tipo = 'bajo_minimo'
+       and estatus = 'aprobada' and usada_en is null and ubicacion_id = v_ubic;
+    if v_aut_id is null then
+      raise exception 'La venta está $% debajo del mínimo global', round(v_minimo - v_total, 2); end if;
+    if v_total < v_aut_total - 0.01 then
+      raise exception 'El total es menor al que autorizó el gerente ($%)', v_aut_total; end if;
   end if;
 
   -- Asesores: se pueden poner al cobrar o después (desde Recibos). Si vienen, deben sumar 100%.
@@ -120,6 +126,10 @@ begin
   select v_id, v_ubic, v_turno, (x->>'metodo')::metodo_pago, (x->>'monto')::numeric, nullif(x->>'ultimos4',''), mi_usuario()
   from jsonb_array_elements(coalesce(p->'pagos','[]')) x where (x->>'monto')::numeric > 0;
 
+  if v_aut_id is not null then
+    update autorizaciones set usada_en = v_id where id = v_aut_id;
+    perform anotar('venta_bajo_minimo', v_ubic, v_codigo, jsonb_build_object('total', v_total, 'minimo', v_minimo, 'autorizacion', v_aut_id));
+  end if;
   return jsonb_build_object('id', v_id, 'codigo', v_codigo, 'total', v_total, 'pagado', v_pagado, 'extra', v_total - v_minimo);
 end $$;
 grant execute on function registrar_venta(jsonb), asignar_asesores(bigint, jsonb),
