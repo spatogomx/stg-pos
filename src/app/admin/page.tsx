@@ -22,7 +22,7 @@ export default function Admin() {
       <div className="flex gap-2">
         {(["usuarios", "metas", "productos", "paquetes", "config", "recibo", "importar", "proyecciones"] as const).map((t) => (
           <button key={t} onClick={() => setTab(t)} className={`rounded-lg px-4 py-2 ${tab === t ? "bg-carbon text-oro-claro" : "bg-white border border-stone-300"}`}>
-            {{ usuarios: "Usuarios", metas: "Metas", productos: "Productos y precios", paquetes: "Paquetes", config: "Configuración", recibo: "Recibo", importar: "Importar de MasterPOS", proyecciones: "Instalar proyecciones" }[t]}</button>
+            {{ usuarios: "Usuarios", metas: "Metas", productos: "Productos y precios", paquetes: "Paquetes", config: "Configuración", recibo: "Recibo", importar: "Importar de MasterPOS", proyecciones: "Base de datos" }[t]}</button>
         ))}
       </div>
       {tab === "usuarios" && <Usuarios />}
@@ -31,7 +31,7 @@ export default function Admin() {
       {tab === "paquetes" && <Paquetes />}
       {tab === "config" && <Config />}
       {tab === "recibo" && <Tarjeta titulo="Datos del recibo"><DatosRecibo /></Tarjeta>}
-      {tab === "proyecciones" && <Tarjeta titulo="Instalar el módulo de proyecciones de Lía"><InstalarProyecciones /></Tarjeta>}
+      {tab === "proyecciones" && <Tarjeta titulo="Base de datos: proyecciones y actualizaciones"><InstalarProyecciones /></Tarjeta>}
       {tab === "importar" && <Tarjeta titulo="Importar datos de MasterPOS"><Importar /></Tarjeta>}
     </div>
   );

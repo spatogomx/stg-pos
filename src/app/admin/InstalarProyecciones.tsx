@@ -36,6 +36,17 @@ export default function InstalarProyecciones() {
         </div>
       ))}
       <p className="text-sm text-stone-500">Al terminar, entra al menú <b>Proyecciones</b>.</p>
+      <div className="mt-6 border-t border-linea pt-4">
+        <p className="mb-2 font-medium">Actualizaciones de la app</p>
+        <div className="rounded-2xl border border-stone-200 bg-white p-4 flex flex-wrap items-center gap-4">
+          <div className="flex-1 min-w-60">
+            <p className="font-medium">15-dic · Recibo nuevo, control de caja y traspasos</p>
+            <p className="text-sm text-stone-500">Folio 1-DDMMAA-1n, datos del recibo por sucursal, arqueo ciego, bitácora, autorizaciones, cancelaciones, checador y traspasos.</p>
+            {estado["act-15dic"] && <p className="mt-1 text-sm text-emerald-700">{estado["act-15dic"]}</p>}
+          </div>
+          <button onClick={() => copiar("act-15dic")} className="rounded-xl bg-carbon text-oro-claro px-4 py-2">Copiar actualización</button>
+        </div>
+      </div>
     </div>
   );
 }
