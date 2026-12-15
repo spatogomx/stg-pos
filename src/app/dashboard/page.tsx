@@ -4,6 +4,8 @@ import { supabase } from "@/lib/supabase";
 import { useSesion } from "@/lib/sesion";
 import { $, hoyMX, METODOS } from "@/lib/fmt";
 import { Tarjeta, Aviso, inputBase, Btn } from "@/components/ui";
+import { Pastel } from "@/components/Graficas";
+import Historico from "./Historico";
 
 type D = {
   por_sucursal: { nombre: string; zona: string; total: number; subtotal: number; tickets: number }[];
@@ -26,6 +28,7 @@ export default function Dashboard() {
   const [zona, setZona] = useState("");
   const [d, setD] = useState<D | null>(null);
   const [error, setError] = useState("");
+  const [vista, setVista] = useState<"periodo" | "historico">("periodo");
 
   useEffect(() => {
     if (usuario?.rol !== "admin") return;
@@ -54,18 +57,28 @@ export default function Dashboard() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="font-serif text-4xl">Dashboard</h1>
+        <div className="flex flex-wrap items-center gap-4">
+          <h1 className="font-serif text-4xl">Dashboard</h1>
+          <div className="flex rounded-full border border-linea bg-white p-1 text-sm">
+            {([["periodo", "Periodo"], ["historico", "Histórico y crecimiento"]] as const).map(([k, t]) => (
+              <button key={k} onClick={() => setVista(k)} className={`rounded-full px-3.5 py-1.5 ${vista === k ? "bg-carbon text-oro-claro" : "text-stone-600"}`}>{t}</button>))}
+          </div>
+        </div>
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <select className={inputBase + " w-48"} value={zona} onChange={(e) => setZona(e.target.value)}>
             <option value="">Toda la empresa</option>{(d?.zonas || []).map((z) => <option key={z}>{z}</option>)}
           </select>
+          {vista === "periodo" && <>
           <input type="date" className={inputBase + " w-40"} value={desde} onChange={(e) => setDesde(e.target.value)} /> a
           <input type="date" className={inputBase + " w-40"} value={hasta} onChange={(e) => setHasta(e.target.value)} />
           <Btn tipo="secundario" onClick={() => { setDesde(hoy); setHasta(hoy); }}>Hoy</Btn>
           <Btn tipo="secundario" onClick={() => { setDesde(inicioMes(hoy)); setHasta(hoy); }}>Este mes</Btn>
+          <Btn tipo="secundario" onClick={() => { setDesde(hoy.slice(0, 4) + "-01-01"); setHasta(hoy); }}>Este año</Btn>
+          </>}
         </div>
       </div>
       {error && <Aviso tipo="error">{error}</Aviso>}
+      {vista === "historico" ? <Historico zona={zona} /> : <>
 
       <div className="grid gap-3 md:grid-cols-3">
         <Par t={desde === hasta ? "Venta del día" : "Venta del periodo"} v={d?.periodo} />
@@ -80,7 +93,7 @@ export default function Dashboard() {
           <div className="font-serif text-3xl font-semibold">{d?.conteo.apartados ?? "–"}</div><div className="text-sm text-stone-500">{$(d?.conteo.monto_apartados)} en valor</div></div>
         <div className="rounded-2xl border border-linea bg-white px-4 py-3 md:col-span-2"><div className="text-xs uppercase tracking-wider text-stone-500">Cobrado por método</div>
           <div className="mt-1 grid grid-cols-2 gap-x-4 text-sm">
-            {["efectivo", "tarjeta_credito", "tarjeta_debito", "transferencia"].map((m) => (
+            {["efectivo", "tarjeta_credito", "tarjeta_debito", "transferencia", ...(Number(d?.pagos?.migracion) ? ["migracion"] : [])].map((m) => (
               <div key={m} className="flex justify-between"><span>{METODOS[m]}</span><b>{$(d?.pagos?.[m])}</b></div>))}
           </div></div>
       </div>
@@ -130,6 +143,11 @@ export default function Dashboard() {
           <p className="mt-2 text-xs text-stone-500">Cuenta las ventas del periodo y los apartados el día que se liquidan, para que no se pierda el costo.</p>
         </Tarjeta>}
       </div>
+
+      <Tarjeta titulo="¿Cuánto representa cada sucursal?">
+        <Pastel datos={(d?.por_sucursal || []).map((s) => ({ nombre: s.nombre, valor: Number(s.total) }))} />
+      </Tarjeta>
+      </>}
     </div>
   );
 }

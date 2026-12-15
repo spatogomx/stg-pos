@@ -12,7 +12,7 @@ export const METODOS: Record<string, string> = {
   tarjeta_credito: "Tarjeta crédito",
   tarjeta_debito: "Tarjeta débito",
   transferencia: "Transferencia",
-  migracion: "Pagado en MasterPOS",
+  migracion: "Histórico MasterPOS",
 };
 
 export const errorTexto = (e: unknown) => {
