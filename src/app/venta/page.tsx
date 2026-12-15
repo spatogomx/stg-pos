@@ -100,7 +100,7 @@ export default function Venta() {
         <p className="mt-3 text-sm text-stone-500">Dale el código al cliente: con él (o con su teléfono) se busca para abonar.</p>
         <div className="mt-4 flex flex-wrap gap-2">
           {waUrl && <a href={waUrl} target="_blank" rel="noreferrer" className="rounded-xl bg-[#1f7a4d] px-4 py-2.5 font-medium text-white">Enviar indicaciones por WhatsApp</a>}
-          <Btn onClick={() => window.print()} tipo="secundario">Imprimir</Btn>
+          <Btn onClick={() => window.open(`/recibo/${hecho.id}?imprimir=1`, "_blank")} tipo="secundario">Imprimir recibo</Btn>
           <Btn onClick={nuevaVenta}>Nueva venta</Btn>
         </div>
         {cliente && !cliente.telefono && <p className="mt-2 text-xs text-stone-500">El cliente no tiene teléfono para mandarle las indicaciones.</p>}

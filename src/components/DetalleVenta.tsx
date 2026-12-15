@@ -36,6 +36,10 @@ export default function DetalleVenta({ venta, version = 0, cliente, editarAsesor
         <span className="text-stone-500">Pagado</span><b>{$(venta.pagado)}</b>
         <span className="text-stone-500">Pendiente</span><b className={venta.total - venta.pagado > 0 ? "text-red-700" : ""}>{$(venta.total - venta.pagado)}</b>
       </div>
+      <div className="flex gap-2">
+        <a href={`/recibo/${venta.id}`} target="_blank" rel="noreferrer" className="rounded-lg border border-linea px-3 py-1.5 text-xs hover:border-oro">Ver recibo</a>
+        <a href={`/recibo/${venta.id}?imprimir=1`} target="_blank" rel="noreferrer" className="rounded-lg border border-linea px-3 py-1.5 text-xs hover:border-oro">Imprimir recibo</a>
+      </div>
       {items.length > 0 && <div><div className="font-medium">Productos</div>{items.map((i, k) => <div key={k}>{i.cantidad} × {i.productos?.nombre} · {$(i.precio_unitario)}</div>)}</div>}
       <div>
         <div className="flex items-center justify-between font-medium">Asesores
