@@ -82,7 +82,7 @@ export async function POST(req: Request) {
     if (!t || t.estatus !== "con_diferencias") return NextResponse.json({ ok: true, enviados: 0 });
     const o = (t.origen as unknown as { nombre: string })?.nombre, d = (t.destino as unknown as { nombre: string })?.nombre;
     return NextResponse.json(await notificar("traspaso_diferencias", String(id), {
-      titulo: `📦 Traspaso TR-${id} llegó incompleto`, cuerpo: `De ${o} a ${d} · recibió ${yo.nombre}`, url: "/inventario" }));
+      titulo: `📦 Traspaso TR-${id} llegó incompleto`, cuerpo: `De ${o} a ${d} · recibió ${yo.nombre}`, url: "/traspasos" }));
   }
 
   if (tipo === "cita_nueva" || tipo === "no_asistio") {

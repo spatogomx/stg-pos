@@ -20,6 +20,7 @@ const MENU: { href: string; txt: string; admin?: boolean; gerente?: boolean; asi
   { href: "/videos", txt: "Videos" },
   { href: "/mi-stg", txt: "Mi STG" },
   { href: "/notificaciones", txt: "🔔" },
+  { href: "/traspasos", txt: "Traspasos", gerente: true },
   { href: "/checador", txt: "Checador" },
   { href: "/autorizaciones", txt: "Autorizaciones", gerente: true },
   { href: "/admin", txt: "Administración", admin: true },
@@ -42,7 +43,7 @@ export default function Marco({ children }: { children: ReactNode }) {
 
   if (path === "/login" || publica) return <>{children}</>;
   if (cargando || !usuario) return <div className="p-10 text-center text-stone-500">Cargando…</div>;
-  if (path.startsWith("/recibo/")) return <>{children}</>;
+  if (path.startsWith("/recibo/") || path.startsWith("/traspasos/hoja/")) return <>{children}</>;
 
   const enCelular = esCelular;
   const permitidaEnCelular = ["/mi-stg", "/notificaciones", "/dashboard", "/videos", "/clientes", "/autorizaciones"].includes(path);

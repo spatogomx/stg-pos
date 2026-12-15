@@ -2,38 +2,30 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSesion } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
-import { fecha, errorTexto } from "@/lib/fmt";
+import { errorTexto } from "@/lib/fmt";
+import Link from "next/link";
 import { Btn, Tarjeta, Aviso, inputCls, inputBase } from "@/components/ui";
 import AbrirTester from "@/components/AbrirTester";
 import DiferenciasConteo from "@/components/DiferenciasConteo";
-import { avisar } from "@/lib/avisar";
 
 type Fila = { producto_id: number; cantidad: number; productos: { nombre: string; sku: string; proveedor: string | null; lleva_tester: boolean } };
-type Tr = { id: number; enviado: string; origen: { nombre: string }; traspaso_items: { producto_id: number; enviado: number; productos: { nombre: string } }[] };
 
 export default function Inventario() {
-  const { ubicacion, ubicaciones, usuario } = useSesion();
+  const { ubicacion, usuario } = useSesion();
   const [catalogo, setCatalogo] = useState<{ id: number; nombre: string }[]>([]);
   const [asignar, setAsignar] = useState("");
   const [filas, setFilas] = useState<Fila[]>([]);
   const [q, setQ] = useState("");
-  const [modo, setModo] = useState<"traspaso" | null>(null);
   const puedeAsignar = !!usuario?.asigna_mercancia;
-  const [prod, setProd] = useState("");
-  const [cant, setCant] = useState("1");
-  const [destino, setDestino] = useState("");
-  const [carrito, setCarrito] = useState<{ producto_id: number; nombre: string; cantidad: number }[]>([]);
-  const [pendientes, setPendientes] = useState<Tr[]>([]);
-  const [recibido, setRecibido] = useState<Record<string, string>>({});
+  const [pendientes, setPendientes] = useState(0);
   const [msg, setMsg] = useState<{ t: "error" | "ok"; m: string } | null>(null);
 
   const cargar = useCallback(async () => {
     if (!ubicacion) return;
     const { data } = await supabase.from("inventario").select("producto_id,cantidad,productos(nombre,sku,proveedor,lleva_tester)").eq("ubicacion_id", ubicacion.id);
     setFilas(((data as unknown as Fila[]) || []).sort((a, b) => a.productos.nombre.localeCompare(b.productos.nombre)));
-    const { data: tr } = await supabase.from("traspasos").select("id,enviado,origen:ubicaciones!traspasos_origen_id_fkey(nombre),traspaso_items(producto_id,enviado,productos(nombre))")
-      .eq("destino_id", ubicacion.id).eq("estatus", "en_transito");
-    setPendientes((tr as unknown as Tr[]) || []);
+    const { count } = await supabase.from("traspasos").select("id", { count: "exact", head: true }).eq("destino_id", ubicacion.id).eq("estatus", "en_transito");
+    setPendientes(count || 0);
     const { data: cat } = await supabase.from("productos").select("id,nombre").eq("activo", true).order("nombre");
     setCatalogo(cat || []);
   }, [ubicacion]);
@@ -41,14 +33,7 @@ export default function Inventario() {
 
   const vista = useMemo(() => filas.filter((f) => !q || f.productos.nombre.toLowerCase().includes(q.toLowerCase()) || f.productos.sku.includes(q)), [filas, q]);
   if (!ubicacion) return <Aviso tipo="info">Primero elige la sucursal en Inicio.</Aviso>;
-  const nombreProd = (id: string) => filas.find((f) => String(f.producto_id) === id)?.productos.nombre || "";
 
-  const enviar = async () => {
-    setMsg(null);
-    const { data, error } = await supabase.rpc("enviar_traspaso", { p_origen: ubicacion.id, p_destino: Number(destino), p_items: carrito.map(({ producto_id, cantidad }) => ({ producto_id, cantidad })) });
-    if (error) return setMsg({ t: "error", m: errorTexto(error) });
-    setMsg({ t: "ok", m: `Traspaso TR-${data} enviado` }); setModo(null); setCarrito([]); cargar();
-  };
   const asignarProducto = async () => {
     const { error } = await supabase.rpc("asignar_producto", { p_ubic: ubicacion.id, p_prod: Number(asignar) });
     if (error) return setMsg({ t: "error", m: errorTexto(error) });
@@ -60,13 +45,6 @@ export default function Inventario() {
     if (error) return setMsg({ t: "error", m: errorTexto(error) });
     setMsg({ t: "ok", m: `${f.productos.nombre} ya no se vende en ${ubicacion.nombre}` }); cargar();
   };
-  const recibir = async (t: Tr) => {
-    const items = t.traspaso_items.map((i) => ({ producto_id: i.producto_id, cantidad: Number(recibido[`${t.id}-${i.producto_id}`] ?? i.enviado) }));
-    const { error } = await supabase.rpc("recibir_traspaso", { p_id: t.id, p_items: items });
-    if (error) return setMsg({ t: "error", m: errorTexto(error) });
-    setMsg({ t: "ok", m: `Traspaso TR-${t.id} recibido` }); avisar("traspaso", t.id); cargar();
-  };
-
   // Los asesores solo ven testers
   if (usuario?.rol === "asesor") return (
     <div className="space-y-4">
@@ -79,47 +57,15 @@ export default function Inventario() {
   return (
     <div className="space-y-4">
       {msg && <Aviso tipo={msg.t}>{msg.m}</Aviso>}
-      {pendientes.map((t) => (
-        <Tarjeta key={t.id} titulo={`Traspaso por recibir · TR-${t.id} desde ${t.origen?.nombre}`}>
-          <p className="mb-2 text-sm text-stone-500">Enviado {fecha(t.enviado)}. Cuenta lo que llegó y corrige si falta algo.</p>
-          {t.traspaso_items.map((i) => (
-            <div key={i.producto_id} className="flex items-center gap-2 py-1">
-              <span className="flex-1">{i.productos.nombre}</span><span className="text-sm text-stone-500">enviado {i.enviado}</span>
-              <input className="w-16 rounded border px-2 py-1" inputMode="numeric" value={recibido[`${t.id}-${i.producto_id}`] ?? String(i.enviado)}
-                onChange={(e) => setRecibido({ ...recibido, [`${t.id}-${i.producto_id}`]: e.target.value.replace(/\D/g, "") })} />
-            </div>
-          ))}
-          <Btn className="mt-2" onClick={() => recibir(t)}>Confirmar recepción</Btn>
-        </Tarjeta>
-      ))}
+      <Tarjeta titulo="Traspasos">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span>{pendientes > 0 ? <b className="text-[#7a2e22]">{pendientes === 1 ? "Hay 1 traspaso por recibir" : `Hay ${pendientes} traspasos por recibir`}</b> : "No hay traspasos por recibir."}</span>
+          <Link href="/traspasos" className="rounded-xl bg-carbon px-4 py-2 text-oro-claro">Ir a traspasos</Link>
+        </div>
+      </Tarjeta>
       {puedeAsignar && <DiferenciasConteo ubicacionId={ubicacion.id} onCambio={cargar} />}
       <AbrirTester ubicacionId={ubicacion.id} onCambio={cargar}
         productos={filas.filter((f) => f.productos.lleva_tester).map((f) => ({ id: f.producto_id, nombre: f.productos.nombre, cantidad: f.cantidad }))} />
-      <div className="flex gap-2">
-        <Btn tipo="secundario" onClick={() => setModo(modo === "traspaso" ? null : "traspaso")}>Enviar traspaso</Btn>
-      </div>
-      {modo && (
-        <Tarjeta titulo="Nuevo traspaso">
-          <div className="grid gap-2 sm:grid-cols-[1fr_100px]">
-            <select className={inputCls} value={prod} onChange={(e) => setProd(e.target.value)}>
-              <option value="">Producto…</option>
-              {filas.map((f) => <option key={f.producto_id} value={f.producto_id}>{f.productos.nombre} ({f.cantidad})</option>)}
-            </select>
-            <input className={inputCls} inputMode="numeric" value={cant} onChange={(e) => setCant(e.target.value.replace(/\D/g, ""))} />
-          </div>
-          {(
-            <div className="mt-2 space-y-2">
-              <Btn tipo="secundario" disabled={!prod || !(Number(cant) > 0)} onClick={() => { setCarrito([...carrito.filter((c) => c.producto_id !== Number(prod)), { producto_id: Number(prod), nombre: nombreProd(prod), cantidad: Number(cant) }]); setProd(""); setCant("1"); }}>Agregar</Btn>
-              {carrito.map((c) => <div key={c.producto_id} className="flex justify-between text-sm"><span>{c.cantidad} × {c.nombre}</span><button className="text-red-600" onClick={() => setCarrito(carrito.filter((x) => x.producto_id !== c.producto_id))}>✕</button></div>)}
-              <select className={inputCls} value={destino} onChange={(e) => setDestino(e.target.value)}>
-                <option value="">Enviar a…</option>
-                {ubicaciones.filter((u) => u.id !== ubicacion.id).map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}
-              </select>
-              <Btn onClick={enviar} disabled={!destino || carrito.length === 0}>Enviar traspaso</Btn>
-            </div>
-          )}
-        </Tarjeta>
-      )}
       {puedeAsignar && (
         <Tarjeta titulo="Mercancía de esta sucursal">
           <p className="mb-2 text-sm text-stone-500">En Vender solo aparecen los productos asignados a {ubicacion.nombre}. Solo Tom, Yuval y Gustavo asignan mercancía.</p>
