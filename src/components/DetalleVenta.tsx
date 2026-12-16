@@ -4,6 +4,7 @@ import { supabase as sbCaja } from "@/lib/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import AsignarAsesores from "./AsignarAsesores";
 import CancelarVenta from "./CancelarVenta";
+import { EnviarReciboDeVenta } from "./EnviarRecibo";
 import { $, fecha, METODOS } from "@/lib/fmt";
 
 export type VentaRow = { id: number; codigo: string; fecha: string; tipo: string; estatus: string; total: number; pagado: number;
@@ -12,6 +13,7 @@ export type VentaRow = { id: number; codigo: string; fecha: string; tipo: string
 export default function DetalleVenta({ venta, version = 0, cliente, editarAsesores = false, onCambio }: { venta: VentaRow; version?: number; cliente?: SupabaseClient; editarAsesores?: boolean; onCambio?: () => void }) {
   const [rev, setRev] = useState(0);
   const [editando, setEditando] = useState(false);
+  const [enviar, setEnviar] = useState(false);
   const supabase = cliente || sbCaja;
   const [items, setItems] = useState<{ cantidad: number; precio_unitario: number; productos: { nombre: string } }[]>([]);
   const [pagos, setPagos] = useState<{ fecha: string; metodo: string; monto: number; ultimos4: string | null }[]>([]);
@@ -40,7 +42,9 @@ export default function DetalleVenta({ venta, version = 0, cliente, editarAsesor
       <div className="flex gap-2">
         <a href={`/recibo/${venta.id}`} target="_blank" rel="noreferrer" className="rounded-lg border border-linea px-3 py-1.5 text-xs hover:border-oro">Ver recibo</a>
         <a href={`/recibo/${venta.id}?imprimir=1`} target="_blank" rel="noreferrer" className="rounded-lg border border-linea px-3 py-1.5 text-xs hover:border-oro">Imprimir recibo</a>
+        <button onClick={() => setEnviar((x) => !x)} className="rounded-lg border border-linea px-3 py-1.5 text-xs hover:border-oro">Enviar por WhatsApp / SMS</button>
       </div>
+      {enviar && <EnviarReciboDeVenta ventaId={venta.id} />}
       {items.length > 0 && <div><div className="font-medium">Productos</div>{items.map((i, k) => <div key={k}>{i.cantidad} × {i.productos?.nombre} · {$(i.precio_unitario)}</div>)}</div>}
       <div>
         <div className="flex items-center justify-between font-medium">Asesores

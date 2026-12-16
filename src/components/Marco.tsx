@@ -32,7 +32,7 @@ export default function Marco({ children }: { children: ReactNode }) {
   const { cargando, usuario, ubicacion, turno, salir } = useSesion();
   const path = usePathname();
   const router = useRouter();
-  const publica = path.startsWith("/tester/");
+  const publica = path.startsWith("/tester/") || path.startsWith("/r/");
   const [esCelular, setEsCelular] = useState(false);
   useEffect(() => {
     const ver = () => setEsCelular(Math.min(window.innerWidth, window.innerHeight) < 600 && /Mobi|Android|iPhone/i.test(navigator.userAgent));

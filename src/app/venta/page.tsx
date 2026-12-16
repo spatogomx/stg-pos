@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { EnviarReciboDeVenta } from "@/components/EnviarRecibo";
 import Link from "next/link";
 import { useSesion } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
@@ -117,6 +118,7 @@ export default function Venta() {
           <Btn onClick={nuevaVenta}>Nueva venta</Btn>
         </div>
         {cliente && !cliente.telefono && <p className="mt-2 text-xs text-stone-500">El cliente no tiene teléfono para mandarle las indicaciones.</p>}
+        <div className="mt-4"><EnviarReciboDeVenta ventaId={hecho.id} /></div>
       </Tarjeta>
       {!hecho.conAsesor && (
         <Tarjeta titulo="Asesor(es) de esta venta">

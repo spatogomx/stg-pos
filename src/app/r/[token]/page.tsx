@@ -1,0 +1,27 @@
+import { admin } from "@/lib/server/supabaseAdmin";
+import ReciboVista, { Datos } from "@/components/ReciboVista";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Tu recibo · Spa To Go", robots: { index: false } };
+
+// Liga pública del recibo que recibe el cliente. Solo abre con el token único de la venta.
+export default async function ReciboPublico({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params;
+  const noHay = <p style={{ padding: 32, textAlign: "center" }}>Este recibo no existe o la liga está incompleta.</p>;
+  if (!/^[0-9a-f-]{36}$/i.test(token)) return noHay;
+  const sb = admin();
+  const { data: venta } = await sb.from("ventas")
+    .select("id,codigo,fecha,tipo,estatus,total,pagado,cliente_nombre,comentarios,cliente_id,ubicaciones(nombre,direccion,redes,correo,telefono_sc)").eq("token", token).maybeSingle();
+  if (!venta) return noHay;
+  const [it, pg, as, cl, cf] = await Promise.all([
+    sb.from("venta_items").select("cantidad,precio_unitario,productos(nombre)").eq("venta_id", venta.id).order("id"),
+    sb.from("pagos").select("metodo,monto,ultimos4").eq("venta_id", venta.id).order("fecha"),
+    sb.from("venta_asesores").select("porcentaje,usuarios(nombre)").eq("venta_id", venta.id),
+    venta.cliente_id ? sb.from("clientes").select("nombre,telefono").eq("id", venta.cliente_id).single() : Promise.resolve({ data: null }),
+    sb.from("config").select("clave,valor").in("clave", ["url_terminos", "logo_recibo"]),
+  ]);
+  const cfg = Object.fromEntries((cf.data || []).map((c) => [c.clave, String(c.valor ?? "")]));
+  const d: Datos = { venta: venta as never, items: (it.data as never) || [], pagos: (pg.data as never) || [], asesores: (as.data as never) || [],
+    cliente: (cl.data as never) || null, terminos: cfg.url_terminos || "https://spatogomex.com", logo: cfg.logo_recibo || "" };
+  return <ReciboVista d={d} publico />;
+}
