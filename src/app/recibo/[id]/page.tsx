@@ -80,7 +80,7 @@ export default function Recibo() {
         .ticket .prod { padding: 4px 0; border-bottom: 1px dotted #bbb; }
         .ticket .prod:last-child { border-bottom: 0; }
         .ticket .total { margin-top: 6px; border: 1.5px solid #111; border-radius: 6px; padding: 6px 8px; display: flex; justify-content: space-between; align-items: baseline; }
-        .ticket .total .n { font-family: "Cormorant Garamond", Georgia, serif; font-size: 22px; font-weight: 700; }
+        .ticket .total .n { font-size: 17px; font-weight: 800; }
         .ticket .acuse { text-align: center; font-size: 8.8px; line-height: 1.45; color: #222; }
         .ticket .acuse p { margin: 0 0 4px; }
         .ticket .acuse .t { font-size: 10px; font-weight: 800; letter-spacing: .08em; }
@@ -107,7 +107,7 @@ export default function Recibo() {
         <Titulo>{v.tipo === "apartado" ? (v.estatus === "liquidada" ? "Apartado liquidado" : "Apartado") : "Nota de venta"}</Titulo>
         <div className="c folio">{v.codigo}</div>
         <div className="c chico" style={{ marginBottom: 4 }}>{fechaCorta} · {horaTxt}</div>
-        <div className="fila"><span className="lbl">{asesores.length > 1 ? "Te atendieron" : "Te atendió"}</span><span className="b" style={{ textAlign: "right" }}>{asesores.join(", ") || "—"}</span></div>
+        <div className="fila"><span className="lbl">{asesores.length > 1 ? "Asesores" : "Asesor"}</span><span className="b" style={{ textAlign: "right" }}>{asesores.join(", ") || "—"}</span></div>
         {v.estatus === "cancelada" && <div className="c b" style={{ marginTop: 4, fontSize: 13 }}>*** CANCELADO ***</div>}
 
         <Titulo>Productos</Titulo>
@@ -156,7 +156,7 @@ export default function Recibo() {
           {qr && <img src={qr} alt="Términos y condiciones" style={{ width: "24mm", height: "24mm", margin: "2px auto" }} />}
           <div className="chico">Escanea para ver términos y condiciones</div>
           <div className="gracias" style={{ marginTop: 8 }}>Gracias por tu compra</div>
-          <div className="chico" style={{ letterSpacing: ".15em" }}>SPATOGOMEX.COM</div>
+          <div className="chico" style={{ letterSpacing: ".12em" }}>www.spatogomex.com</div>
         </div>
       </div>
       <div className="acciones">
