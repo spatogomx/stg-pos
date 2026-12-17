@@ -24,6 +24,7 @@ const MENU: { href: string; txt: string; ver: Quien }[] = [
   { href: "/checador", txt: "Checador", ver: "gerente_gus" },
   { href: "/autorizaciones", txt: "Autorizaciones", ver: "gerente" },
   { href: "/notificaciones", txt: "🔔", ver: "gerente" },
+  { href: "/facturacion", txt: "Facturación", ver: "admin" },
   { href: "/proyecciones", txt: "Proyecciones", ver: "admin" },
   { href: "/admin", txt: "Administración", ver: "admin" },
 ];
