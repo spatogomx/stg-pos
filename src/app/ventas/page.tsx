@@ -79,7 +79,7 @@ export default function Ventas() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-4">
-        <h1 className="font-serif text-4xl">{esAdmin ? "Ventas" : "Mis ventas"}</h1>
+        <div><h1 className="font-serif text-4xl">{esAdmin ? "Ventas" : "Mis ventas"}</h1>{!esAdmin && <p className="mt-1 text-sm text-stone-500">Tus ventas de cualquier fecha y las de tu sucursal solo del día de hoy.</p>}</div>
         {esAdmin && <div className="flex flex-wrap rounded-full border border-linea bg-white p-1 text-sm">
           {([["lista", "Historial de ventas"], ["comparativo", "Comparativos"], ["cortes", "Cortes de caja"], ["asistencia", "Asistencia"], ["bitacora", "Bitácora"]] as const).map(([k, t]) => (
             <button key={k} onClick={() => setVista(k)} className={`rounded-full px-3.5 py-1.5 ${vista === k ? "bg-carbon text-oro-claro" : "text-stone-600"}`}>{t}</button>))}

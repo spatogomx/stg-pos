@@ -7,7 +7,8 @@ import { Tarjeta, Aviso, inputBase } from "@/components/ui";
 import DetalleVenta, { VentaRow } from "@/components/DetalleVenta";
 
 export default function Recibos() {
-  const { ubicacion } = useSesion();
+  const { ubicacion, usuario } = useSesion();
+  const esAsesor = usuario?.rol === "asesor";
   const [dia, setDia] = useState(hoyMX());
   const [lista, setLista] = useState<VentaRow[]>([]);
   const [sel, setSel] = useState<VentaRow | null>(null);
@@ -26,7 +27,7 @@ export default function Recibos() {
   if (!ubicacion) return <Aviso tipo="info">Primero elige la sucursal en Inicio.</Aviso>;
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <Tarjeta titulo={`Recibos · ${ubicacion.nombre}`} accion={<input type="date" className={inputBase + " w-44"} value={dia} onChange={(e) => setDia(e.target.value)} />}>
+      <Tarjeta titulo={`Recibos · ${ubicacion.nombre}`} accion={esAsesor ? <span className="text-sm text-stone-500">Hoy</span> : <input type="date" className={inputBase + " w-44"} value={dia} onChange={(e) => setDia(e.target.value)} />}>
         {sinAsesor.length > 0 && <div className="mb-3"><Aviso tipo="error">{sinAsesor.length === 1 ? "1 venta no tiene asesor" : `${sinAsesor.length} ventas no tienen asesor`}. Ábrela y asígnalo para que cuente en comisiones.</Aviso></div>}
         <ul className="divide-y">
           {lista.map((v) => (

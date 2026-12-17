@@ -6,7 +6,7 @@ import { useSesion } from "@/lib/sesion";
 import Logo from "./Logo";
 
 // Quién ve cada opción: todos, gerentes y Gustavo (quien asigna mercancía), gerentes, o solo administración
-type Quien = "todos" | "gerente_gus" | "gerente" | "admin";
+type Quien = "todos" | "gerente_gus" | "gerente" | "admin" | "comisiones";
 const MENU: { href: string; txt: string; ver: Quien }[] = [
   { href: "/dashboard", txt: "Dashboard", ver: "admin" },
   { href: "/ventas", txt: "Ventas", ver: "todos" },
@@ -24,6 +24,7 @@ const MENU: { href: string; txt: string; ver: Quien }[] = [
   { href: "/checador", txt: "Checador", ver: "gerente_gus" },
   { href: "/autorizaciones", txt: "Autorizaciones", ver: "gerente" },
   { href: "/notificaciones", txt: "🔔", ver: "gerente" },
+  { href: "/comisiones", txt: "Comisiones", ver: "comisiones" },
   { href: "/facturacion", txt: "Facturación", ver: "admin" },
   { href: "/proyecciones", txt: "Proyecciones", ver: "admin" },
   { href: "/admin", txt: "Administración", ver: "admin" },
@@ -52,7 +53,7 @@ export default function Marco({ children }: { children: ReactNode }) {
   const permitidaEnCelular = ["/mi-stg", "/notificaciones", "/dashboard", "/videos", "/clientes", "/autorizaciones"].includes(path);
 
   const esGerente = usuario.rol !== "asesor";
-  const puedeVer = (q: Quien) => q === "todos" || usuario.rol === "admin" || (q === "gerente" && esGerente) || (q === "gerente_gus" && (esGerente || !!usuario.asigna_mercancia));
+  const puedeVer = (q: Quien) => q === "todos" || usuario.rol === "admin" || (q === "gerente" && esGerente) || (q === "gerente_gus" && (esGerente || !!usuario.asigna_mercancia)) || (q === "comisiones" && !!usuario.ve_comisiones);
   return (
     <div className="min-h-screen">
       <header className="bg-carbon text-stone-200">

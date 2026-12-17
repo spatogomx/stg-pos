@@ -123,7 +123,6 @@ export default function ReciboVista({ d, publico = false }: { d: Datos; publico?
           <p>Presentar este documento e identificación oficial en un máximo de 24 horas. Exclusivo para defectos de fábrica (Art. 82 LFPC).</p>
           <p style={{ marginTop: 6 }}>Precios con IVA incluido. Las comisiones bancarias no son reembolsables.</p>
         </div>
-        <div className="firma">{cliente ? `${cliente} · ` : ""}Nombre y firma de conformidad</div>
 
         <div className="orn" style={{ marginTop: 12 }}>✦</div>
         <div className="c">

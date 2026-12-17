@@ -11,7 +11,7 @@ import MetasSucursal from "./MetasSucursal";
 import Paquetes from "./Paquetes";
 import Metas from "./Metas";
 
-type U = { id: string; usuario: string; nombre: string; rol: string; nivel: string; esquema: string; fecha_ingreso: string | null; activo: boolean; asigna_mercancia?: boolean; auth_id: string | null };
+type U = { id: string; usuario: string; nombre: string; rol: string; nivel: string; esquema: string; fecha_ingreso: string | null; activo: boolean; asigna_mercancia?: boolean; ve_comisiones?: boolean; auth_id: string | null };
 type P = { id: number; sku: string; nombre: string; proveedor: string | null; costo: number; precio_minimo: number; precio_lista: number; activo: boolean; imagen_url: string | null; lleva_tester: boolean; modo_uso?: string | null };
 
 export default function Admin() {
@@ -79,7 +79,7 @@ function Usuarios() {
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead><tr className="text-left text-stone-500"><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Nivel</th><th>Esquema</th><th>Ingreso</th><th title="Puede asignar mercancía a sucursales">Asigna merc.</th><th>Activo</th><th>Acceso</th></tr></thead>
+          <thead><tr className="text-left text-stone-500"><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Nivel</th><th>Esquema</th><th>Ingreso</th><th title="Puede asignar mercancía a sucursales">Asigna merc.</th><th title="Ve la pestaña Comisiones (RRHH, facturación)">Ve comisiones</th><th>Activo</th><th>Acceso</th></tr></thead>
           <tbody>{us.filter((u) => verInactivos || u.activo).map((u) => (
             <tr key={u.id} className="border-t">
               <td className="py-1">{u.nombre}</td><td className="text-stone-500">{u.usuario}</td>
@@ -90,6 +90,7 @@ function Usuarios() {
                 <option value="especial_semanal">Especial semanal</option><option value="hibrido_medio_iva">Híbrido ÷1.08</option></select></td>
               <td><input type="date" className={sel} value={u.fecha_ingreso || ""} onChange={(e) => cambiar(u, "fecha_ingreso", e.target.value || null)} /></td>
               <td className="text-center"><input type="checkbox" checked={!!u.asigna_mercancia} onChange={(e) => cambiar(u, "asigna_mercancia", e.target.checked)} /></td>
+              <td className="text-center"><input type="checkbox" checked={u.rol === "admin" || !!u.ve_comisiones} disabled={u.rol === "admin"} onChange={(e) => cambiar(u, "ve_comisiones", e.target.checked)} /></td>
               <td><input type="checkbox" checked={u.activo} onChange={(e) => cambiar(u, "activo", e.target.checked)} /></td>
               <td className="whitespace-nowrap">
                 <input type="password" className={sel + " w-28"} placeholder={u.auth_id ? "nueva contraseña" : "contraseña"} value={pass[u.id] || ""} onChange={(e) => setPass({ ...pass, [u.id]: e.target.value })} />
