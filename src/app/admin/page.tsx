@@ -112,7 +112,15 @@ function Productos() {
   const [q, setQ] = useState("");
   const [msg, setMsg] = useState("");
   const [uso, setUso] = useState<number | null>(null);
-  useEffect(() => { (async () => { const { data } = await supabase.from("productos").select("*").eq("es_paquete", false).order("nombre"); setPs((data as P[]) || []); })(); }, []);
+  const [soloSinFoto, setSoloSinFoto] = useState(false);
+  const [exist, setExist] = useState<Record<number, number>>({});
+  useEffect(() => { (async () => {
+    const { data } = await supabase.from("productos").select("*").eq("es_paquete", false).order("nombre"); setPs((data as P[]) || []);
+    const { data: inv } = await supabase.from("inventario").select("producto_id,cantidad");
+    const m: Record<number, number> = {}; for (const r of inv || []) m[r.producto_id] = (m[r.producto_id] || 0) + Number(r.cantidad); setExist(m);
+  })(); }, []);
+  const sinFoto = ps.filter((p) => p.activo && !p.imagen_url && !p.sku.startsWith("HIST-")).sort((a, b) => (exist[b.id] || 0) - (exist[a.id] || 0));
+  const copiarSinFoto = () => navigator.clipboard.writeText(sinFoto.map((p) => `${p.sku}\t${p.nombre}\t${p.proveedor || ""}\t${exist[p.id] || 0} pzas`).join("\n")).then(() => setMsg(`Lista de ${sinFoto.length} productos sin foto copiada`));
   const subirFoto = async (p: P, f: File) => {
     const ext = (f.name.split(".").pop() || "jpg").toLowerCase();
     const ruta = `${p.sku}.${ext}`;
@@ -128,7 +136,9 @@ function Productos() {
     let ok = 0; const errores: string[] = []; const sinProducto: string[] = [];
     for (const f of Array.from(files)) {
       const base = f.name.replace(/\.[^.]+$/, "").trim();
-      const p = ps.find((x) => x.sku === base) || ps.find((x) => x.nombre.toLowerCase() === base.toLowerCase());
+      const mismos = ps.filter((x) => x.sku === base);
+      if (mismos.length > 1) { sinProducto.push(`${f.name} (ese SKU lo tienen ${mismos.length} productos: súbela tocando el cuadro de la foto de cada uno)`); continue; }
+      const p = mismos[0] || ps.find((x) => x.nombre.toLowerCase() === base.toLowerCase());
       if (!p) { sinProducto.push(f.name); continue; }
       setMsg(`Subiendo ${f.name}…`);
       const e = await subirFoto(p, f); if (e) errores.push(e); else ok++;
@@ -151,12 +161,13 @@ function Productos() {
       <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl bg-crema px-3 py-2 text-sm">
         <span>Subir varias fotos a la vez (el nombre del archivo debe ser el SKU, ej. <code>00000119.jpg</code>):</span>
         <input type="file" accept="image/*" multiple onChange={(e) => e.target.files && subirVarias(e.target.files)} />
-        <span className="text-stone-500">{ps.filter((p) => !p.imagen_url).length} productos sin foto</span>
+        <label className="ml-auto flex items-center gap-1.5"><input type="checkbox" checked={soloSinFoto} onChange={(e) => setSoloSinFoto(e.target.checked)} /> Ver solo los {sinFoto.length} activos sin foto (los de más existencia primero)</label>
+        <button onClick={copiarSinFoto} className="rounded-lg border border-linea bg-white px-2.5 py-1 text-xs">Copiar lista</button>
       </div>
       {msg && <p className="mb-2 text-sm text-oro-oscuro">{msg}</p>}
       <table className="w-full text-sm">
-        <thead><tr className="text-left text-stone-500"><th>Foto</th><th>Producto</th><th>SKU</th><th>Marca</th><th className="text-right">Costo</th><th className="text-right">Mínimo</th><th className="text-right">Lista</th><th>Tester</th><th>Activo</th><th>Modo de uso</th></tr></thead>
-        <tbody>{ps.filter((p) => !q || p.nombre.toLowerCase().includes(q.toLowerCase()) || p.sku.includes(q)).map((p) => [
+        <thead><tr className="text-left text-stone-500"><th>Foto</th><th>Producto</th><th>SKU</th><th>Marca</th><th className="text-right">Existencia</th><th className="text-right">Costo</th><th className="text-right">Mínimo</th><th className="text-right">Lista</th><th>Tester</th><th>Activo</th><th>Modo de uso</th></tr></thead>
+        <tbody>{(soloSinFoto ? sinFoto : ps).filter((p) => !q || p.nombre.toLowerCase().includes(q.toLowerCase()) || p.sku.includes(q)).map((p) => [
           <tr key={p.id} className="border-t">
             <td className="py-1">
               <label className="block h-11 w-11 cursor-pointer overflow-hidden rounded-lg border border-linea bg-marfil" title="Cambiar foto">
@@ -164,7 +175,7 @@ function Productos() {
                 <input type="file" accept="image/*" capture="environment" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) { const r = await subirFoto(p, f); setMsg(r || `Foto de ${p.nombre} actualizada`); } }} />
               </label>
             </td>
-            <td className="py-1">{p.nombre}</td><td>{p.sku}</td><td>{p.proveedor}</td><td className="text-right">{$(p.costo)}</td>
+            <td className="py-1">{p.nombre}</td><td>{p.sku}</td><td>{p.proveedor}</td><td className="text-right">{exist[p.id] ?? 0}</td><td className="text-right">{$(p.costo)}</td>
             {(["precio_minimo", "precio_lista"] as const).map((c) => (
               <td key={c} className="text-right"><input className="w-28 rounded border px-2 py-1 text-right" defaultValue={p[c]} onBlur={(e) => Number(e.target.value) !== Number(p[c]) && guardar(p, c, e.target.value)} /></td>
             ))}
@@ -173,7 +184,7 @@ function Productos() {
             <td><button className={`text-xs underline ${p.modo_uso ? "text-oro-oscuro" : "text-stone-400"}`} onClick={() => setUso(uso === p.id ? null : p.id)}>{p.modo_uso ? "Editar" : "Agregar"}</button></td>
           </tr>,
           uso === p.id && (
-            <tr key={`u${p.id}`} className="bg-crema/40"><td colSpan={10} className="px-3 py-2">
+            <tr key={`u${p.id}`} className="bg-crema/40"><td colSpan={11} className="px-3 py-2">
               <textarea className={inputCls} rows={4} defaultValue={p.modo_uso || ""} autoFocus
                 placeholder="Cómo se usa: cuándo, cuánto, frecuencia, recomendaciones. Esto se le manda al cliente por WhatsApp después de su compra."
                 onBlur={(e) => e.target.value.trim() !== (p.modo_uso || "") && guardarUso(p, e.target.value)} />
