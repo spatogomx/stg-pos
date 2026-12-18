@@ -16,8 +16,8 @@ const PREGUNTAS: { k: "completo" | "instrucciones" | "explicacion" | "molestia";
   { k: "completo", t: "¿Recibió todo?", mal: "no" }, { k: "instrucciones", t: "¿Tiene las instrucciones?", mal: "no" },
   { k: "explicacion", t: "¿Le explicaron bien?", mal: "no" }, { k: "molestia", t: "¿Alguna molestia?", mal: "si" }];
 
-export default function Ficha({ f, plantillas, sucursales, equipo, jefe, onCambio, onCerrar }: {
-  f: Fila; plantillas: Plantilla[]; sucursales: Sucursal[]; equipo: Persona[]; jefe: boolean; onCambio: (m: string, cerrado: boolean) => void; onCerrar: () => void }) {
+export default function Ficha({ f, plantillas, sucursales, equipo, jefe, modoInicial = "", onCambio, onCerrar }: {
+  f: Fila; modoInicial?: "" | "agendar"; plantillas: Plantilla[]; sucursales: Sucursal[]; equipo: Persona[]; jefe: boolean; onCambio: (m: string, cerrado: boolean) => void; onCerrar: () => void }) {
   const [det, setDet] = useState<Det | null>(null);
   const [err, setErr] = useState("");
   const [modo, setModo] = useState<"" | "llamada" | "whatsapp" | "agendar" | "nota">("");
@@ -30,7 +30,7 @@ export default function Ficha({ f, plantillas, sucursales, equipo, jefe, onCambi
     const { data, error } = await supabase.rpc("crm_ficha", { p_op: f.id });
     if (error) setErr(errorTexto(error)); else setDet(data as Det);
   }, [f.id]);
-  useEffect(() => { setModo(""); setNota(""); setSig(""); setHr(""); setCtl({}); setQueja(""); setErr(""); setDet(null); cargar(); }, [f.id, cargar]);
+  useEffect(() => { setModo(modoInicial); setNota(""); setSig(""); setHr(""); setCtl({}); setQueja(""); setErr(""); setDet(null); cargar(); }, [f.id, cargar, modoInicial]);
 
   const registrar = async (canal: string, resultado: string, extra: Record<string, unknown> = {}) => {
     if (ocupado) return false;
@@ -154,7 +154,7 @@ export default function Ficha({ f, plantillas, sucursales, equipo, jefe, onCambi
                 <ul className="divide-y divide-crema text-sm">{det.actividades.map((a) => <li key={a.id} className="py-1.5">
                   <div className="flex justify-between gap-2"><span>{a.resultado === "enviado" ? `WhatsApp: ${plantillas.find((p) => p.clave === a.plantilla)?.nombre || "mensaje"}` : `${RESULTADOS[a.resultado]}${a.canal === "whatsapp" ? " (WhatsApp)" : ""}`}</span>
                     <span className="shrink-0 text-stone-500">{diaCorto(a.fecha)} {hora(a.fecha)}</span></div>
-                  <div className="text-stone-500">{a.usuario}{a.nota ? `: ${a.nota}` : ""}</div></li>)}</ul>)}
+                  <div className="text-stone-500">{a.usuario}{a.nota ? `: ${a.resultado === "movio" ? a.nota.split(">").map((x) => ETAPAS[x] || x).join(" → ") : a.nota}` : ""}</div></li>)}</ul>)}
             </div>
           </>)}
       </div>

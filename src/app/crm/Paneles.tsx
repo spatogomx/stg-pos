@@ -19,12 +19,12 @@ export function Carteras({ sucursales, equipo }: { sucursales: Sucursal[]; equip
     if (!sel) return; setOcupado(true); setMsg(null);
     const { data, error } = await supabase.rpc("crm_cargar", { p_cartera: sel.c, p_nivel: sel.nv, p_ubic: ubic ? Number(ubic) : null, p_cuantos: cuantos, p_asignar: quien || null });
     setOcupado(false); if (error) return setMsg({ t: "error", m: errorTexto(error) });
-    setMsg({ t: "ok", m: `${n(data as number)} clientes ya están en Seguimiento para hoy.` }); setSel(null); cargar();
+    setMsg({ t: "ok", m: `${n(data as number)} clientes ya están en el Embudo para hoy.` }); setSel(null); cargar();
   };
   const nombreSuc = sucursales.find((s) => String(s.id) === ubic)?.nombre;
   return (
     <Tarjeta titulo="Carteras de clientes" accion={<select aria-label="Sucursal" className={inputBase} value={ubic} onChange={(e) => { setUbic(e.target.value); setSel(null); }}><option value="">Todas las sucursales</option>{sucursales.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}</select>}>
-      <p className="mb-3 max-w-prose text-sm text-stone-600">Se acomodan solas según la última compra y el total comprado. Toca un número para mandar esos clientes a Seguimiento. Solo cuenta a quienes se puede contactar hoy: con teléfono válido, sin seguimiento abierto y que no pidieron ser excluidos.</p>
+      <p className="mb-3 max-w-prose text-sm text-stone-600">Se acomodan solas según la última compra y el total comprado. Toca un número para mandar esos clientes al Embudo. Solo cuenta a quienes se puede contactar hoy: con teléfono válido, sin seguimiento abierto y que no pidieron ser excluidos.</p>
       {msg && <div className="mb-3"><Aviso tipo={msg.t}>{msg.m}</Aviso></div>}
       <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-sm">
         <thead><tr className="text-left text-stone-500"><th className="py-2 font-medium">Total comprado</th>{Object.values(EMBUDOS).map((t) => <th key={t} className="px-2 text-right font-medium">{t}</th>)}</tr></thead>
@@ -35,7 +35,7 @@ export function Carteras({ sucursales, equipo }: { sucursales: Sucursal[]; equip
         <p className="w-full text-sm"><b>{EMBUDOS[sel.c]}</b>, {sel.nv === null ? "todos los niveles" : NIVELES[sel.nv - 1]}{nombreSuc ? `, ${nombreSuc}` : ""}. Entran primero los de compra más reciente.</p>
         <Campo label="Cuántos"><input type="number" min={1} max={500} className={inputBase + " w-28"} value={cuantos} onChange={(e) => setCuantos(Number(e.target.value))} /></Campo>
         <Campo label="Los atiende"><select className={inputBase} value={quien} onChange={(e) => setQuien(e.target.value)}><option value="">Sin asignar</option>{equipo.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select></Campo>
-        <Btn disabled={ocupado || cuantos < 1} onClick={cargarClientes}>{ocupado ? "Cargando…" : "Mandar a Seguimiento"}</Btn></div>}
+        <Btn disabled={ocupado || cuantos < 1} onClick={cargarClientes}>{ocupado ? "Cargando…" : "Mandar al Embudo"}</Btn></div>}
     </Tarjeta>
   );
 }

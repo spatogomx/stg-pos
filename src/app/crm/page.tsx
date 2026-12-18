@@ -6,16 +6,17 @@ import { errorTexto, hoyMX } from "@/lib/fmt";
 import { Aviso, Btn, Tarjeta, inputBase } from "@/components/ui";
 import BuscarCliente from "@/components/BuscarCliente";
 import Ficha from "./Ficha";
+import Tablero from "./Tablero";
 import { Carteras, Mensajes, Numeros, Quejas } from "./Paneles";
 import { EMBUDOS, ETAPAS, Fila, Persona, Plantilla, Sucursal, diaCorto, fechaCorta, hora, toca } from "./comun";
 
-type Filtros = { q: string; embudo: string; etapa: string; ubic: string; asignado: string; vence: boolean };
-const VACIO: Filtros = { q: "", embudo: "", etapa: "", ubic: "", asignado: "", vence: true };
+type Filtros = { q: string; embudo: string; etapa: string; ubic: string; asignado: string; vence: boolean; vista: "tablero" | "lista" };
+const VACIO: Filtros = { q: "", embudo: "", etapa: "", ubic: "", asignado: "", vence: true, vista: "tablero" };
 const PAG = 50;
 
 export default function CRM() {
   const { usuario } = useSesion();
-  const [tab, setTab] = useState("seguimiento");
+  const [tab, setTab] = useState("embudo");
   const [plantillas, setPlantillas] = useState<Plantilla[]>([]);
   const [equipo, setEquipo] = useState<Persona[]>([]);
   const [sucursales, setSucursales] = useState<Sucursal[]>([]);
@@ -30,15 +31,15 @@ export default function CRM() {
     const { data: s } = await supabase.from("ubicaciones").select("id,nombre,cabinas").eq("activa", true).neq("tipo", "bodega").order("nombre"); setSucursales((s as Sucursal[]) || []);
   })(); }, [puede, cargarPlantillas]);
 
-  if (!puede) return <Aviso tipo="info">El CRM lo usan call center y administración. Un administrador da el acceso en Administración → Usuarios. Tus demos se registran en la pestaña <b>Demos</b>.</Aviso>;
-  const tabs = [["seguimiento", "Seguimiento"], ...(jefe ? [["carteras", "Carteras"], ["quejas", "Quejas"]] : []), ["numeros", "Números"], ...(jefe ? [["mensajes", "Mensajes"]] : [])];
+  if (!puede) return <Aviso tipo="info">El CRM lo usan call center y administración. Un administrador da el acceso en Administración → Usuarios. Tus demos se registran en la pestaña <b>Piso</b>.</Aviso>;
+  const tabs = [["embudo", "Embudo de clientes"], ...(jefe ? [["carteras", "Carteras"], ["quejas", "Quejas"]] : []), ["numeros", "Números"], ...(jefe ? [["mensajes", "Mensajes"]] : [])];
   return (
     <div className="space-y-4">
       <h1 className="font-serif text-4xl">CRM</h1>
       <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-linea">{tabs.map(([k, t]) => (
         <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-sm ${tab === k ? "border-oro font-semibold" : "border-transparent text-stone-500 hover:text-carbon"}`}>{t}</button>))}</div>
-      {/* Seguimiento no se desmonta: al volver conserva filtros, página y cliente */}
-      <div className={tab === "seguimiento" ? "" : "hidden"}><Seguimiento activo={tab === "seguimiento"} plantillas={plantillas} equipo={equipo} sucursales={sucursales} jefe={jefe} yo={usuario!.id} /></div>
+      {/* El embudo no se desmonta: al volver conserva filtros, página y cliente */}
+      <div className={tab === "embudo" ? "" : "hidden"}><Seguimiento activo={tab === "embudo"} plantillas={plantillas} equipo={equipo} sucursales={sucursales} jefe={jefe} yo={usuario!.id} /></div>
       {tab === "carteras" && <Carteras sucursales={sucursales} equipo={equipo} />}
       {tab === "quejas" && <Quejas />}
       {tab === "numeros" && <Numeros jefe={jefe} />}
@@ -53,14 +54,14 @@ function Seguimiento({ activo, plantillas, equipo, sucursales, jefe, yo }: { act
   const [filas, setFilas] = useState<Fila[]>([]); const [total, setTotal] = useState(0); const [etapas, setEtapas] = useState<Record<string, number>>({});
   const [sel, setSel] = useState<Fila | null>(null);
   const [msg, setMsg] = useState<{ t: "ok" | "error"; m: string } | null>(null);
-  const [cargando, setCargando] = useState(true); const [nuevo, setNuevo] = useState(false);
+  const [cargando, setCargando] = useState(true); const [nuevo, setNuevo] = useState(false); const [modo, setModo] = useState<"" | "agendar">(""); const [vuelta, setVuelta] = useState(0);
   const turno = useRef(0); const panel = useRef<HTMLDivElement>(null);
 
   useEffect(() => { try { const g = localStorage.getItem("stg_crm_filtros"); setFl(g ? { ...VACIO, ...JSON.parse(g), q: "" } : VACIO); } catch { setFl(VACIO); } }, []);
   const cambiar = (c: Partial<Filtros>) => setFl((p) => { const n = { ...(p || VACIO), ...c }; try { localStorage.setItem("stg_crm_filtros", JSON.stringify(n)); } catch {} setPag(0); return n; });
 
   const cargar = useCallback(async () => {
-    if (!fl) return;
+    if (!fl || (fl.vista === "tablero" && !fl.q.trim())) return;
     const t = ++turno.current; setCargando(true);
     // Al buscar por nombre o teléfono se busca en todo, sin importar los filtros
     const p = fl.q.trim() ? { q: fl.q } : { ...fl, asignado: fl.asignado === "yo" ? yo : fl.asignado };
@@ -74,15 +75,16 @@ function Seguimiento({ activo, plantillas, equipo, sucursales, jefe, yo }: { act
   }, [fl, pag, yo]);
   useEffect(() => { if (!activo) return; const h = setTimeout(cargar, 250); return () => clearTimeout(h); }, [cargar, activo]);
 
-  const abrir = (f: Fila) => { setSel(f); setMsg(null); if (window.innerWidth < 1024) setTimeout(() => panel.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); };
+  const abrir = (f: Fila, m: "" | "agendar" = "") => { setSel(f); setModo(m); setMsg(null); if (window.innerWidth < 1024) setTimeout(() => panel.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); };
   const despues = async (m: string, cerrado: boolean) => {
     setMsg({ t: "ok", m }); if (cerrado) setSel(null);
     if (sel && !cerrado) {     // trae la ficha al día aunque ya no esté en la lista filtrada
       const { data } = await supabase.rpc("crm_lista", { p: { q: sel.telefono || sel.nombre, limite: 50 } });
       const x = (data as { filas: Fila[] } | null)?.filas.find((y) => y.id === sel.id); if (x) setSel(x);
     }
-    cargar();
+    cargar(); setVuelta((v) => v + 1);
   };
+  const tablero = fl?.vista === "tablero" && !fl.q.trim();
   const hoy = hoyMX();
   if (!fl) return null;
   return (
@@ -98,17 +100,25 @@ function Seguimiento({ activo, plantillas, equipo, sucursales, jefe, yo }: { act
         const { error } = await supabase.rpc("crm_abrir", { p_cliente: c.id }); if (error) return setMsg({ t: "error", m: errorTexto(error) });
         setNuevo(false);
         const { data } = await supabase.rpc("crm_lista", { p: { q: c.nombre, limite: 50 } });
-        const x = (data as { filas: Fila[] } | null)?.filas.find((y) => y.cliente_id === c.id); if (x) abrir(x); cargar();
+        const x = (data as { filas: Fila[] } | null)?.filas.find((y) => y.cliente_id === c.id); if (x) abrir(x); cargar(); setVuelta((v) => v + 1);
       }} /></Tarjeta>}
       <div className="flex gap-2 overflow-x-auto pb-1">
-        <Chip on={fl.vence} onClick={() => cambiar({ vence: !fl.vence })} t={fl.vence ? "Pendientes de hoy" : "Todos los abiertos"} />
+        <Chip on={fl.vista === "tablero"} onClick={() => cambiar({ vista: "tablero" })} t="Tablero" /><Chip on={fl.vista === "lista"} onClick={() => cambiar({ vista: "lista" })} t="Lista" />
         <span className="mx-1 w-px shrink-0 bg-linea" />
-        {Object.entries(ETAPAS).map(([k, t]) => <Chip key={k} on={fl.etapa === k} onClick={() => cambiar({ etapa: fl.etapa === k ? "" : k })} t={fl.etapa && fl.etapa !== k ? t : `${t} ${etapas[k] || 0}`} />)}
+        <Chip on={fl.vence} onClick={() => cambiar({ vence: !fl.vence })} t={fl.vence ? "Pendientes de hoy" : "Todos los abiertos"} />
+        {!tablero && <span className="mx-1 w-px shrink-0 bg-linea" />}
+        {!tablero && Object.entries(ETAPAS).map(([k, t]) => <Chip key={k} on={fl.etapa === k} onClick={() => cambiar({ etapa: fl.etapa === k ? "" : k })} t={fl.etapa && fl.etapa !== k ? t : `${t} ${etapas[k] || 0}`} />)}
       </div>
       {msg && <Aviso tipo={msg.t}>{msg.m}</Aviso>}
-      <div className="grid items-start gap-4 lg:grid-cols-[1fr_420px]">
+      {tablero && <Tablero activo={activo} filtros={{ embudo: fl.embudo, ubic: fl.ubic, asignado: fl.asignado === "yo" ? yo : fl.asignado, vence: fl.vence }} vuelta={vuelta} sel={sel?.id ?? null} onAbrir={abrir} onMsg={(t, m) => setMsg({ t, m })} />}
+      {tablero && sel && (
+        <div className="fixed inset-0 z-40 bg-carbon/40" onClick={(e) => { if (e.target === e.currentTarget) setSel(null); }}>
+          <div role="dialog" aria-label={sel.nombre} className="ml-auto h-full w-full max-w-md overflow-y-auto bg-marfil p-3">
+            <Ficha f={sel} modoInicial={modo} plantillas={plantillas} sucursales={sucursales.filter((s) => s.cabinas > 0)} equipo={equipo} jefe={jefe} onCambio={despues} onCerrar={() => setSel(null)} />
+          </div></div>)}
+      {!tablero && <div className="grid items-start gap-4 lg:grid-cols-[1fr_420px]">
         <div ref={panel} className={`scroll-mt-4 lg:order-2 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto ${sel ? "" : "hidden lg:block"}`}>
-          {sel ? <Ficha f={sel} plantillas={plantillas} sucursales={sucursales.filter((s) => s.cabinas > 0)} equipo={equipo} jefe={jefe} onCambio={despues} onCerrar={() => setSel(null)} />
+          {sel ? <Ficha f={sel} modoInicial={modo} plantillas={plantillas} sucursales={sucursales.filter((s) => s.cabinas > 0)} equipo={equipo} jefe={jefe} onCambio={despues} onCerrar={() => setSel(null)} />
             : <div className="rounded-2xl border border-dashed border-linea p-10 text-center text-stone-500">Elige un cliente para ver su compra y registrar la llamada</div>}
         </div>
         <Tarjeta titulo={fl.q.trim() ? "Resultados" : fl.vence ? "Pendientes de hoy" : "Seguimientos abiertos"} accion={<span className="text-sm text-stone-500">{cargando ? "Cargando…" : `${total.toLocaleString("es-MX")} clientes`}</span>}>
@@ -126,7 +136,7 @@ function Seguimiento({ activo, plantillas, equipo, sucursales, jefe, yo }: { act
           {!cargando && filas.length === 0 && <p className="py-8 text-center text-sm text-stone-500">{fl.q.trim() ? "No hay seguimiento abierto con ese nombre o teléfono. Usa “Abrir cliente” para buscarlo en toda la base." : jefe ? "No hay pendientes con estos filtros. Carga clientes desde la pestaña Carteras." : "No hay pendientes con estos filtros."}</p>}
           {total > PAG && <div className="mt-3 flex items-center justify-between text-sm"><Btn tipo="secundario" disabled={pag === 0} onClick={() => setPag(pag - 1)}>Anteriores</Btn><span className="text-stone-500">Página {pag + 1} de {Math.ceil(total / PAG)}</span><Btn tipo="secundario" disabled={(pag + 1) * PAG >= total} onClick={() => setPag(pag + 1)}>Siguientes</Btn></div>}
         </Tarjeta>
-      </div>
+      </div>}
     </div>
   );
 }

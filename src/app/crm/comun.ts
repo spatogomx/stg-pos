@@ -15,7 +15,7 @@ export const ETAPAS: Record<string, string> = { contacto1: "Primer contacto", co
 export const NIVELES = ["$1 – 2,500", "$2,501 – 5,000", "$5,001 – 10,000", "$10,001 – 20,000", "Más de $20,000"];
 export const RESULTADOS: Record<string, string> = {
   agendada: "Agendó facial", reagendo: "Reagendó", contesto: "Contestó", no_contesto: "No contestó", telefono_invalido: "Teléfono inválido", confirmo: "Confirmó la cita",
-  no_interesa: "No le interesa", cancelo: "Canceló la cita", no_contactar: "Pidió no ser contactado", enviado: "WhatsApp", nota: "Nota" };
+  no_interesa: "No le interesa", cancelo: "Canceló la cita", no_contactar: "Pidió no ser contactado", enviado: "WhatsApp", nota: "Nota", movio: "Cambió de etapa" };
 export const CIERRES: Record<string, string> = { ganado: "Vino a su facial y compró", compro_sin_cita: "Compró sin facial", nueva_compra: "Volvió a comprar antes de terminar el seguimiento", no_interesa: "No le interesa",
   no_localizado: "No localizado", telefono_invalido: "Teléfono inválido", no_contactar: "Pidió no ser contactado", cancelo: "Canceló la cita", venta_cancelada: "Su venta se canceló" };
 

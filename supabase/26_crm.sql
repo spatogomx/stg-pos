@@ -443,6 +443,51 @@ begin
   return jsonb_build_object('ok', true, 'cita_id', v_cita);
 end $$;
 
+-- ───────── Tablero: mover una tarjeta de etapa ─────────
+-- "Cita" exige agendar (crm_agendar) y "Compró" solo lo pone la caja; por eso no se pueden mover a mano.
+create or replace function crm_mover(p_op bigint, p_etapa text) returns void language plpgsql security definer set search_path = public as $$
+declare o record; c record; v_hoy date := hoy_mx();
+begin
+  if not puede_crm() then raise exception 'Sin permiso para el CRM'; end if;
+  select * into o from crm_oportunidades where id = p_op for update;
+  if not found or o.cerrada is not null then raise exception 'Este seguimiento ya está cerrado'; end if;
+  if o.etapa = p_etapa then return; end if;
+  select * into c from citas where id = o.cita_id;
+  if p_etapa = 'cita' then raise exception 'Para pasarla a Cita hay que agendar fecha y sucursal';
+  elsif p_etapa in ('contacto1','contacto2','contacto3') then
+    if o.etapa = 'cita' then raise exception 'Tiene un facial agendado. Primero cancélalo o cámbialo de fecha.'; end if;
+    update crm_oportunidades set etapa = p_etapa, etapa_desde = now(), siguiente = greatest(coalesce(siguiente, v_hoy), v_hoy), actualizada = now() where id = o.id;
+  elsif p_etapa = 'asistio' then
+    if o.etapa <> 'cita' or c.id is null then raise exception 'Solo quien tiene un facial agendado puede pasar a Asistió'; end if;
+    if c.inicio > now() then raise exception 'Su facial todavía no llega (%)', to_char(c.inicio at time zone 'America/Mexico_City', 'DD/MM HH24:MI'); end if;
+    update citas set estatus = 'asistio' where id = c.id;
+  elsif p_etapa = 'reagendar' then
+    if o.etapa = 'cita' then
+      update citas set estatus = (case when c.inicio <= now() then 'no_asistio' else 'cancelada' end)::estatus_cita where id = c.id;
+    elsif o.etapa = 'asistio' then
+      update crm_oportunidades set etapa = 'reagendar', etapa_desde = now(), siguiente = v_hoy, actualizada = now() where id = o.id;
+    else raise exception 'Por reagendar es para quien ya tenía un facial'; end if;
+  else raise exception 'Etapa inválida'; end if;
+  insert into crm_actividades (oportunidad_id, cliente_id, usuario_id, canal, resultado, nota)
+  values (o.id, o.cliente_id, mi_usuario(), 'nota', 'movio', o.etapa || '>' || p_etapa);
+end $$;
+
+-- Columna "Compró": lo que la caja cerró en los últimos 7 días
+create or replace function crm_ganados(p jsonb) returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v_emb text := nullif(p->>'embudo',''); v_ubic int := nullif(p->>'ubic','')::int; v_asig text := nullif(p->>'asignado','');
+begin
+  if not puede_crm() then raise exception 'Sin permiso para el CRM'; end if;
+  return (with g as (
+    select o.id, o.cierre, o.cerrada, c.nombre, v.total, u.nombre as sucursal, us.nombre as asignado
+    from crm_oportunidades o join clientes c on c.id = o.cliente_id join ventas v on v.id = o.venta_ganada_id and v.estatus not in ('cancelada','devuelta')
+    join ubicaciones u on u.id = v.ubicacion_id left join usuarios us on us.id = o.asignado_a
+    where o.cierre in ('ganado','compro_sin_cita') and dia_mx(o.cerrada) > hoy_mx() - 7
+      and (v_emb is null or o.embudo = v_emb) and (v_ubic is null or v.ubicacion_id = v_ubic)
+      and (v_asig is null or (v_asig = 'nadie' and o.asignado_a is null) or o.asignado_a::text = v_asig))
+    select jsonb_build_object('total', count(*), 'monto', coalesce(sum(total), 0),
+      'filas', coalesce((select jsonb_agg(x) from (select * from g order by cerrada desc limit 30) x), '[]')) from g);
+end $$;
+
 -- Abrir seguimiento a cualquier cliente (por ejemplo, el que responde por WhatsApp)
 create or replace function crm_abrir(p_cliente int) returns bigint language plpgsql security definer set search_path = public as $$
 declare v_id bigint; v_ult timestamptz;
@@ -526,31 +571,91 @@ begin
           where o.cierre = 'telefono_invalido' and dia_mx(o.cerrada) between p_desde and p_hasta order by o.cerrada desc limit 100) x) else '[]'::jsonb end));
 end $$;
 
--- ───────── Demos de piso (asesores) ─────────
+-- ───────── App de piso (asesores) ─────────
+-- En las sucursales que ya venden en esta caja (caja_desde) la venta llega sola: el asesor solo registra "No compró" y el motivo.
+alter table ubicaciones add column if not exists caja_desde date;
+insert into config (clave, valor) values ('metas_piso', '{"demos":15,"ventas":3}'::jsonb) on conflict (clave) do nothing;
+
 create or replace function crm_guardar_demo(p jsonb) returns bigint language plpgsql security definer set search_path = public as $$
-declare v_yo uuid := mi_usuario(); v_id bigint; v_tel text := nullif(regexp_replace(coalesce(p->>'telefono',''), '\D', '', 'g'), '');
+declare v_yo uuid := mi_usuario(); v_id bigint; v_ubic int := (p->>'ubicacion_id')::int; v_compro boolean := coalesce((p->>'compro')::boolean, false);
 begin
   if v_yo is null then raise exception 'Sesión no válida'; end if;
-  if v_tel is not null and length(v_tel) <> 10 then raise exception 'El teléfono debe tener 10 dígitos'; end if;
-  if nullif(p->>'seguimiento','') is not null and v_tel is null then raise exception 'Para dar seguimiento hace falta el teléfono'; end if;
-  if exists (select 1 from crm_demos where usuario_id = v_yo and fecha > now() - interval '10 seconds') then raise exception 'Ya quedó registrada hace un momento'; end if;
-  insert into crm_demos (usuario_id, ubicacion_id, compro, nombre, telefono, interes, motivo, nota, seguimiento)
-  values (v_yo, (p->>'ubicacion_id')::int, (p->>'compro')::boolean, nullif(trim(p->>'nombre'),''), v_tel, nullif(trim(p->>'interes'),''),
-          case when not (p->>'compro')::boolean then nullif(p->>'motivo','') end, nullif(trim(p->>'nota'),''),
-          case when not (p->>'compro')::boolean then nullif(p->>'seguimiento','')::date end) returning id into v_id;
+  if not exists (select 1 from ubicaciones where id = v_ubic and activa and tipo <> 'bodega') then raise exception 'Elige la sucursal'; end if;
+  if v_compro and exists (select 1 from ubicaciones where id = v_ubic and caja_desde <= hoy_mx()) then
+    raise exception 'En esta sucursal la venta se cuenta sola desde la caja'; end if;
+  if not v_compro and nullif(p->>'motivo','') is null then raise exception 'Elige el motivo'; end if;
+  if exists (select 1 from crm_demos where usuario_id = v_yo and fecha > now() - interval '3 seconds') then raise exception 'Ya quedó registrada hace un momento'; end if;
+  insert into crm_demos (usuario_id, ubicacion_id, compro, motivo) values (v_yo, v_ubic, v_compro, case when not v_compro then p->>'motivo' end) returning id into v_id;
   return v_id;
+end $$;
+
+-- Datos opcionales del cliente, después de registrar
+create or replace function crm_demo_contacto(p jsonb) returns void language plpgsql security definer set search_path = public as $$
+declare v_tel text := crm_tel10(p->>'telefono'); v_sig date := nullif(p->>'seguimiento','')::date;
+begin
+  if v_tel is null then raise exception 'El teléfono debe tener 10 dígitos'; end if;
+  if v_sig < hoy_mx() then raise exception 'La fecha para escribirle ya pasó'; end if;
+  update crm_demos set nombre = nullif(trim(p->>'nombre'),''), telefono = v_tel, interes = nullif(trim(p->>'interes'),''), seguimiento = v_sig
+   where id = (p->>'id')::bigint and usuario_id = mi_usuario();
+  if not found then raise exception 'Demo no encontrada'; end if;
+end $$;
+create or replace function crm_demo_borrar(p_id bigint) returns void language plpgsql security definer set search_path = public as $$
+begin
+  delete from crm_demos where id = p_id and usuario_id = mi_usuario() and fecha > now() - interval '10 minutes';
+  if not found then raise exception 'Solo se puede deshacer durante los primeros 10 minutos'; end if;
 end $$;
 create or replace function crm_demo_seguida(p_id bigint) returns void language plpgsql security definer set search_path = public as $$
 begin update crm_demos set seguimiento_hecho = now() where id = p_id and usuario_id = mi_usuario(); end $$;
 
-create or replace function crm_demos_resumen(p_desde date, p_hasta date) returns jsonb language plpgsql stable security definer set search_path = public as $$
+-- Demos = lo registrado en piso + las ventas de caja (solo donde ya se vende aquí)
+create or replace function crm_piso_base(p_desde date, p_hasta date)
+returns table (usuario_id uuid, ubicacion_id int, fecha timestamptz, compro boolean, motivo text, telefono text, seguimiento date, hecho timestamptz, manual boolean, ref text)
+language sql stable security definer set search_path = public as $$
+  select d.usuario_id, d.ubicacion_id, d.fecha, d.compro, d.motivo, d.telefono, d.seguimiento, d.seguimiento_hecho, true, 'd' || d.id
+  from crm_demos d where dia_mx(d.fecha) between p_desde and p_hasta
+  union all
+  select va.usuario_id, v.ubicacion_id, v.fecha, true, null, null, null, null, false, 'v' || v.id
+  from ventas v join venta_asesores va on va.venta_id = v.id join ubicaciones u on u.id = v.ubicacion_id
+  where dia_mx(v.fecha) between p_desde and p_hasta and v.masterpos_id is null and v.total > 0
+    and v.estatus not in ('cancelada','devuelta') and dia_mx(v.fecha) >= u.caja_desde $$;
+
+-- Lo que ve cada asesor al abrir
+create or replace function crm_mi_piso() returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v_yo uuid := mi_usuario();
 begin
-  if mi_usuario() is null then raise exception 'Sesión no válida'; end if;
-  return (select coalesce(jsonb_agg(x order by x.demos desc), '[]') from (
-    select u.nombre, count(*) as demos, count(*) filter (where d.compro) as compraron, count(*) filter (where not d.compro and d.telefono is not null) as con_telefono,
-           count(*) filter (where d.seguimiento <= hoy_mx() and d.seguimiento_hecho is null) as seguimientos_vencidos
-    from crm_demos d join usuarios u on u.id = d.usuario_id
-    where dia_mx(d.fecha) between p_desde and p_hasta and (es_gerente() or d.usuario_id = mi_usuario()) group by 1) x);
+  if v_yo is null then raise exception 'Sesión no válida'; end if;
+  return (select jsonb_build_object(
+    'demos', count(*), 'ventas', count(*) filter (where compro),
+    'metas', (select valor from config where clave = 'metas_piso'),
+    'checador', (select a.ubicacion_id from asistencia a where a.usuario_id = v_yo and dia_mx(a.fecha) = hoy_mx() and a.evento = 'entrada' order by a.fecha desc limit 1),
+    'caja', (select coalesce(jsonb_agg(id), '[]') from ubicaciones where caja_desde <= hoy_mx()),
+    'pendientes', (select coalesce(jsonb_agg(x), '[]') from (select d.id, d.fecha, d.nombre, d.telefono, d.interes, d.motivo from crm_demos d
+        where d.usuario_id = v_yo and d.seguimiento <= hoy_mx() and d.seguimiento_hecho is null order by d.seguimiento limit 50) x))
+    from crm_piso_base(hoy_mx(), hoy_mx()) where usuario_id = v_yo);
+end $$;
+
+-- Lo que ve la gerencia. "seguidas" = registradas a menos de un minuto de la anterior (señal de captura al final, no en el momento)
+create or replace function crm_piso_equipo(p_desde date, p_hasta date, p_ubic int default null) returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  if not es_gerente() then raise exception 'Solo gerentes y administración ven al equipo'; end if;
+  return (with b as (
+      select x.*, x.manual and x.fecha - lag(x.fecha) over (partition by x.usuario_id, x.manual order by x.fecha) < interval '1 minute' as seguida
+      from crm_piso_base(p_desde, p_hasta) x where p_ubic is null or x.ubicacion_id = p_ubic)
+    select jsonb_build_object(
+      'asesores', (select coalesce(jsonb_agg(x order by x.demos desc, x.nombre), '[]') from (
+          select u.nombre, count(*) as demos, count(*) filter (where b.compro) as ventas, count(*) filter (where b.telefono is not null) as telefonos,
+                 count(*) filter (where b.seguida) as seguidas, count(*) filter (where b.seguimiento <= hoy_mx() and b.hecho is null) as vencidos,
+                 mode() within group (order by b.motivo) as motivo
+          from b join usuarios u on u.id = b.usuario_id group by u.id, u.nombre) x),
+      'sucursales', (select coalesce(jsonb_agg(x order by x.demos desc), '[]') from (
+          select ub.nombre, count(distinct b.ref) as demos, count(distinct b.ref) filter (where b.compro) as ventas from b join ubicaciones ub on ub.id = b.ubicacion_id group by 1) x),
+      'motivos', (select coalesce(jsonb_agg(x order by x.n desc), '[]') from (select motivo, count(*) as n from b where motivo is not null group by 1) x)));
+end $$;
+
+create or replace function crm_caja_sucursal(p_ubic int, p_activa boolean) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not es_admin() then raise exception 'Solo administración'; end if;
+  update ubicaciones set caja_desde = case when p_activa then hoy_mx() end where id = p_ubic;
 end $$;
 
 -- Personas con acceso (para asignar)
@@ -565,7 +670,7 @@ do $$ declare f record; begin
   end loop;
   for f in select p.oid::regprocedure as s from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and p.proname in ('puede_crm','es_jefe_crm','crm_carteras','crm_cargar','crm_lista','crm_ficha','crm_registrar','crm_agendar',
-             'crm_abrir','crm_asignar','crm_ver_quejas','crm_mover_queja','crm_numeros','crm_guardar_demo','crm_demo_seguida','crm_demos_resumen','crm_equipo') loop
+             'crm_abrir','crm_asignar','crm_ver_quejas','crm_mover_queja','crm_numeros','crm_mover','crm_ganados','crm_guardar_demo','crm_demo_contacto','crm_demo_borrar','crm_demo_seguida','crm_mi_piso','crm_piso_equipo','crm_caja_sucursal','crm_equipo') loop
     execute format('grant execute on function %s to authenticated', f.s);
   end loop;
 end $$;
