@@ -22,7 +22,7 @@ export default function Piso() {
 
   const cargar = useCallback(async () => {
     const { data, error } = await supabase.rpc("crm_mi_piso"); if (error) return setErr(errorTexto(error));
-    const m = data as Mio; setMio(m); setSuc((s) => s || m.jornada?.ubicacion_id || m.checador || ubicacion?.id || 0);
+    const m = data as Mio; if (!m?.meta || !m.catalogo) return setErr("Falta instalar la actualización de Piso en la base de datos"); setMio(m); setSuc((s) => s || m.jornada?.ubicacion_id || m.checador || ubicacion?.id || 0);
   }, [ubicacion]);
   useEffect(() => { cargar(); const v = () => { if (document.visibilityState === "visible") cargar(); }; document.addEventListener("visibilitychange", v); const t = setInterval(() => setAhora(Date.now()), 30000); return () => { document.removeEventListener("visibilitychange", v); clearInterval(t); }; }, [cargar]);
 
