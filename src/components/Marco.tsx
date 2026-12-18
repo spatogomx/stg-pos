@@ -6,7 +6,7 @@ import { useSesion } from "@/lib/sesion";
 import Logo from "./Logo";
 
 // Quién ve cada opción: todos, gerentes y Gustavo (quien asigna mercancía), gerentes, o solo administración
-type Quien = "todos" | "gerente_gus" | "gerente" | "admin" | "comisiones";
+type Quien = "todos" | "gerente_gus" | "gerente" | "admin" | "comisiones" | "crm";
 const MENU: { href: string; txt: string; ver: Quien }[] = [
   { href: "/dashboard", txt: "Dashboard", ver: "admin" },
   { href: "/ventas", txt: "Ventas", ver: "todos" },
@@ -16,6 +16,8 @@ const MENU: { href: string; txt: string; ver: Quien }[] = [
   { href: "/agenda", txt: "Agenda de faciales", ver: "todos" },
   { href: "/recibos", txt: "Recibos", ver: "todos" },
   { href: "/clientes", txt: "Clientes", ver: "todos" },
+  { href: "/crm", txt: "CRM", ver: "crm" },
+  { href: "/demos", txt: "Demos", ver: "todos" },
   { href: "/inventario", txt: "Inventario", ver: "todos" },
   { href: "/turno", txt: "Abrir / cerrar día", ver: "todos" },
   { href: "/videos", txt: "Videos", ver: "todos" },
@@ -51,17 +53,17 @@ export default function Marco({ children }: { children: ReactNode }) {
   if (path.startsWith("/recibo/") || path.startsWith("/traspasos/hoja/")) return <>{children}</>;
 
   const enCelular = esCelular;
-  const permitidaEnCelular = ["/mi-stg", "/notificaciones", "/dashboard", "/videos", "/clientes", "/autorizaciones"].includes(path);
+  const permitidaEnCelular = ["/mi-stg", "/notificaciones", "/dashboard", "/videos", "/clientes", "/crm", "/demos", "/autorizaciones"].includes(path);
 
   const esGerente = usuario.rol !== "asesor";
-  const puedeVer = (q: Quien) => q === "todos" || usuario.rol === "admin" || (q === "gerente" && esGerente) || (q === "gerente_gus" && (esGerente || !!usuario.asigna_mercancia)) || (q === "comisiones" && !!usuario.ve_comisiones);
+  const puedeVer = (q: Quien) => q === "todos" || usuario.rol === "admin" || (q === "gerente" && esGerente) || (q === "gerente_gus" && (esGerente || !!usuario.asigna_mercancia)) || (q === "comisiones" && !!usuario.ve_comisiones) || (q === "crm" && !!usuario.crm_rol);
   return (
     <div className="min-h-screen">
       <header className="bg-carbon text-stone-200">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3">
           <Link href="/"><Logo claro /></Link>
           <nav className="flex flex-wrap gap-1 text-sm">
-            {MENU.filter((m) => puedeVer(m.ver) && (!enCelular || ["/mi-stg", "/notificaciones", "/dashboard", "/videos", "/clientes", "/autorizaciones"].includes(m.href))).map((m) => (
+            {MENU.filter((m) => puedeVer(m.ver) && (!enCelular || ["/mi-stg", "/notificaciones", "/dashboard", "/videos", "/clientes", "/crm", "/demos", "/autorizaciones"].includes(m.href))).map((m) => (
               <Link key={m.href} href={m.href}
                 className={`rounded-full px-3.5 py-1.5 transition ${(path === m.href || (m.href !== "/" && path.startsWith(m.href + "/"))) ? "bg-oro text-carbon font-medium" : "text-stone-300 hover:text-oro-claro"}`}>
                 {m.txt}
