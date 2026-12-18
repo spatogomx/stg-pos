@@ -8,24 +8,26 @@ import Logo from "./Logo";
 // Quién ve cada opción: todos, gerentes y Gustavo (quien asigna mercancía), gerentes, o solo administración
 type Quien = "todos" | "solo_no_admin" | "gerente_gus" | "gerente" | "admin" | "comisiones" | "crm";
 type Item = { href: string; txt: string; ver: Quien };
-// Menú agrupado: cada grupo se abre como lista. Si alguien solo ve un grupo (asesores), se muestra plano.
+// Menú agrupado: cada grupo se abre como lista. Los asesores lo ven plano. Caja va como botón fijo.
 const GRUPOS: { nombre: string; items: Item[] }[] = [
   { nombre: "Sucursal", items: [
     { href: "/", txt: "Inicio", ver: "todos" },
-    { href: "/venta", txt: "Caja", ver: "todos" },
     { href: "/apartados", txt: "Apartados", ver: "todos" },
     { href: "/agenda", txt: "Agenda de faciales", ver: "todos" },
     { href: "/recibos", txt: "Recibos", ver: "todos" },
     { href: "/clientes", txt: "Clientes", ver: "todos" },
     { href: "/piso", txt: "Piso", ver: "todos" },
-    { href: "/inventario", txt: "Inventario", ver: "todos" },
     { href: "/turno", txt: "Abrir / cerrar día", ver: "todos" },
     { href: "/ventas", txt: "Mis ventas", ver: "solo_no_admin" },
     { href: "/videos", txt: "Videos", ver: "todos" },
     { href: "/mi-stg", txt: "Mi STG", ver: "todos" },
   ] },
-  { nombre: "Operación", items: [
+  { nombre: "Mercancía", items: [
+    { href: "/inventario", txt: "Inventario", ver: "todos" },
     { href: "/traspasos", txt: "Traspasos", ver: "gerente_gus" },
+    { href: "/proyecciones", txt: "Proyecciones y pedidos", ver: "admin" },
+  ] },
+  { nombre: "Operación", items: [
     { href: "/checador", txt: "Checador", ver: "gerente_gus" },
     { href: "/autorizaciones", txt: "Autorizaciones", ver: "gerente" },
   ] },
@@ -33,7 +35,6 @@ const GRUPOS: { nombre: string; items: Item[] }[] = [
     { href: "/dashboard", txt: "Dashboard", ver: "admin" },
     { href: "/ventas", txt: "Ventas", ver: "admin" },
     { href: "/metricas", txt: "Métricas", ver: "admin" },
-    { href: "/proyecciones", txt: "Proyecciones", ver: "admin" },
   ] },
   { nombre: "Administración", items: [
     { href: "/facturacion", txt: "Facturación", ver: "admin" },
@@ -82,6 +83,7 @@ export default function Marco({ children }: { children: ReactNode }) {
       <header className="bg-carbon text-stone-200">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3">
           <Link href="/"><Logo claro /></Link>
+          {!enCelular && <Link href="/venta" className={`rounded-full px-4 py-1.5 text-sm font-semibold ring-1 transition ${path === "/venta" ? "bg-oro text-carbon ring-oro" : "bg-oro/15 text-oro-claro ring-oro/50 hover:bg-oro hover:text-carbon"}`}>Caja</Link>}
           <nav className="flex flex-wrap items-center gap-1 text-sm">
             {(() => {
               const activo = (h: string) => path === h || (h !== "/" && path.startsWith(h + "/"));
@@ -93,7 +95,7 @@ export default function Marco({ children }: { children: ReactNode }) {
                     : `rounded-full px-3.5 py-1.5 transition ${activo(m.href) ? "bg-oro text-carbon font-medium" : "text-stone-300 hover:text-oro-claro"}`}>
                   {m.txt}
                 </Link>);
-              if (grupos.length <= 1) return grupos.flatMap((g) => g.items.map((m) => liga(m)));
+              if (grupos.length <= 1 || !esGerente) return grupos.flatMap((g) => g.items.map((m) => liga(m)));
               return grupos.map((g) => {
                 const aqui = g.items.some((m) => activo(m.href));
                 return (

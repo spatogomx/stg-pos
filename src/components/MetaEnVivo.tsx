@@ -35,7 +35,7 @@ export default function MetaEnVivo({ ubicacionId, grande = false }: { ubicacionI
             <b>{pct.toFixed(0)}%</b>
             <span>{falta > 0 ? <>Faltan <b>{$(falta)}</b></> : <b className="text-emerald-700">¡Meta del día lograda!</b>}</span></div>
           {m.meta_mes && <div className="mt-4 border-t border-crema pt-3 text-sm text-stone-600">Mes: {$(m.mes)} de {$(m.meta_mes)} · <b>{pctMes.toFixed(0)}%</b><div className="mt-1"><Barra pct={pctMes} /></div></div>}
-        </>) : <p className="mt-2 text-sm text-stone-500">Esta sucursal todavía no tiene meta del mes. Se captura en Administración → Metas.</p>}
+        </>) : <p className="mt-2 text-sm text-stone-500">Esta sucursal todavía no tiene meta del mes. Se captura en Administración → Configuración → Metas.</p>}
       </div>
       <div className="rounded-2xl border border-linea bg-white p-5">
         <div className="mb-2 text-xs uppercase tracking-wider text-stone-500">Así van hoy las sucursales</div>

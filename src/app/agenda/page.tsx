@@ -71,7 +71,7 @@ export default function Agenda() {
     noAsistio: citas.filter((c) => c.estatus === "no_asistio").length,
   }), [citas]);
 
-  if (ubics.length === 0) return <Aviso tipo="info">Ninguna sucursal tiene cabinas configuradas. Un administrador las da de alta en Administración → Configuración.</Aviso>;
+  if (ubics.length === 0) return <Aviso tipo="info">Ninguna sucursal tiene cabinas configuradas. Un administrador las da de alta en Administración → Configuración → Sucursales y recibo.</Aviso>;
 
   const fechaLarga = new Date(dia + "T12:00:00Z").toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 

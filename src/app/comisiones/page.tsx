@@ -149,7 +149,7 @@ function Escalas({ esAdmin }: { esAdmin: boolean }) {
             </td>)}</tr>))}</tbody></table>
       </Tarjeta>
       <Tarjeta titulo="Nivel de cada persona">
-        <p className="mb-2 text-sm text-stone-500">Se cambian en Administración → Usuarios. Asesor sin nivel se paga como N1.</p>
+        <p className="mb-2 text-sm text-stone-500">Se cambian en Administración → Configuración → Usuarios. Asesor sin nivel se paga como N1.</p>
         <table className="w-full text-sm"><thead><tr className="text-left text-xs text-stone-500"><th>Nombre</th><th>Nivel</th><th>Esquema</th><th>Ingreso</th></tr></thead>
           <tbody>{us.filter((u) => u.rol !== "admin").map((u) => <tr key={u.id} className="border-t border-crema"><td className="py-1">{u.nombre}</td><td>{u.nivel || "N1"}</td><td className="text-xs">{ESQ[u.esquema] || u.esquema}</td><td className="text-xs">{u.fecha_ingreso || "—"}</td></tr>)}</tbody></table>
       </Tarjeta>

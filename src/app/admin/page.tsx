@@ -14,26 +14,28 @@ import Metas from "./Metas";
 type U = { id: string; usuario: string; nombre: string; rol: string; nivel: string; esquema: string; fecha_ingreso: string | null; activo: boolean; asigna_mercancia?: boolean; ve_comisiones?: boolean; crm_rol?: string | null; auth_id: string | null };
 type P = { id: number; sku: string; nombre: string; proveedor: string | null; costo: number; precio_minimo: number; precio_lista: number; activo: boolean; imagen_url: string | null; lleva_tester: boolean; modo_uso?: string | null };
 
+type Tab = "usuarios" | "productos" | "sucursales" | "metas" | "base";
+const TABS: [Tab, string][] = [["usuarios", "Usuarios"], ["productos", "Productos y precios"], ["sucursales", "Sucursales y recibo"], ["metas", "Metas"], ["base", "Base de datos"]];
+
 export default function Admin() {
   const { usuario } = useSesion();
-  const [tab, setTab] = useState<"usuarios" | "metas" | "productos" | "paquetes" | "config" | "recibo" | "importar" | "proyecciones">("usuarios");
+  const [tab, setTab] = useState<Tab>("usuarios");
+  useEffect(() => { const t = new URLSearchParams(window.location.search).get("tab") as Tab | null; if (t && TABS.some(([k]) => k === t)) setTab(t); }, []);
   if (usuario?.rol !== "admin") return <Aviso tipo="error">Solo administradores.</Aviso>;
+  const cambiar = (t: Tab) => { setTab(t); window.history.replaceState(null, "", `/admin?tab=${t}`); };
   return (
     <div className="space-y-4">
-      <div className="flex gap-2">
-        {(["usuarios", "metas", "productos", "paquetes", "config", "recibo", "importar", "proyecciones"] as const).map((t) => (
-          <button key={t} onClick={() => setTab(t)} className={`rounded-lg px-4 py-2 ${tab === t ? "bg-carbon text-oro-claro" : "bg-white border border-stone-300"}`}>
-            {{ usuarios: "Usuarios", metas: "Metas", productos: "Productos y precios", paquetes: "Paquetes", config: "Configuración", recibo: "Recibo", importar: "Importar de MasterPOS", proyecciones: "Base de datos" }[t]}</button>
-        ))}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h1 className="font-serif text-4xl">Configuración</h1>
+        <div className="flex flex-wrap rounded-full border border-linea bg-white p-1 text-sm">
+          {TABS.map(([k, t]) => <button key={k} onClick={() => cambiar(k)} className={`rounded-full px-3.5 py-1.5 ${tab === k ? "bg-carbon text-oro-claro" : "text-stone-600"}`}>{t}</button>)}
+        </div>
       </div>
       {tab === "usuarios" && <Usuarios />}
-      {tab === "productos" && <Productos />}
+      {tab === "productos" && <div className="space-y-4"><Productos /><Paquetes /></div>}
+      {tab === "sucursales" && <div className="space-y-4"><Config /><Tarjeta titulo="Datos del recibo"><DatosRecibo /></Tarjeta></div>}
       {tab === "metas" && <div className="space-y-4"><MetasSucursal /><Metas /></div>}
-      {tab === "paquetes" && <Paquetes />}
-      {tab === "config" && <Config />}
-      {tab === "recibo" && <Tarjeta titulo="Datos del recibo"><DatosRecibo /></Tarjeta>}
-      {tab === "proyecciones" && <Tarjeta titulo="Base de datos: proyecciones y actualizaciones"><InstalarProyecciones /></Tarjeta>}
-      {tab === "importar" && <Tarjeta titulo="Importar datos de MasterPOS"><Importar /></Tarjeta>}
+      {tab === "base" && <div className="space-y-4"><Tarjeta titulo="Actualizaciones de la base de datos"><InstalarProyecciones /></Tarjeta><Tarjeta titulo="Importar datos de MasterPOS"><Importar /></Tarjeta></div>}
     </div>
   );
 }
@@ -206,7 +208,7 @@ function Config() {
     setMsg(error ? error.message : "Guardado");
   };
   return (
-    <Tarjeta titulo="Configuración">
+    <Tarjeta titulo="Reglas de operación por sucursal">
       <label className="flex items-center gap-2">Anticipo mínimo de apartado:
         <input className="w-20 rounded border px-2 py-1 text-right" value={pct} onChange={(e) => setPct(e.target.value)} /> % del total
         <Btn onClick={guardar}>Guardar</Btn></label>

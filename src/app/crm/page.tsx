@@ -31,7 +31,7 @@ export default function CRM() {
     const { data: s } = await supabase.from("ubicaciones").select("id,nombre,cabinas").eq("activa", true).neq("tipo", "bodega").order("nombre"); setSucursales((s as Sucursal[]) || []);
   })(); }, [puede, cargarPlantillas]);
 
-  if (!puede) return <Aviso tipo="info">El CRM lo usan call center y administración. Un administrador da el acceso en Administración → Usuarios. Tus demos se registran en la pestaña <b>Piso</b>.</Aviso>;
+  if (!puede) return <Aviso tipo="info">El CRM lo usan call center y administración. Un administrador da el acceso en Administración → Configuración → Usuarios. Tus demos se registran en la pestaña <b>Piso</b>.</Aviso>;
   const tabs = [["embudo", "Embudo de clientes"], ...(jefe ? [["carteras", "Carteras"], ["quejas", "Quejas"]] : []), ["numeros", "Números"], ...(jefe ? [["mensajes", "Mensajes"]] : [])];
   return (
     <div className="space-y-4">
