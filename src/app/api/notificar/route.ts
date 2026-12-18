@@ -9,7 +9,7 @@ const $ = (n: number) => Number(n || 0).toLocaleString("es-MX", { style: "curren
 export async function POST(req: Request) {
   const yo = await usuarioDeToken(req.headers.get("authorization")?.replace("Bearer ", ""));
   if (!yo) return NextResponse.json({ error: "Sin sesión" }, { status: 401 });
-  const { tipo, id, prueba } = await req.json();
+  const { tipo, id, prueba, texto, ubic } = await req.json();
   const sb = admin();
 
   if (prueba) {
@@ -94,6 +94,19 @@ export async function POST(req: Request) {
     return NextResponse.json(await notificar(tipo, String(id), tipo === "cita_nueva"
       ? { titulo: `📅 Cita nueva en ${suc}`, cuerpo: `${c.cliente_nombre} · ${hora} · ${c.servicio || "Facial"}`, url: "/agenda" }
       : { titulo: `🚫 ${c.cliente_nombre} no asistió`, cuerpo: `${suc} · ${hora}. Hay que reagendar.`, url: "/agenda" }, personales));
+  }
+
+  // Aviso escrito por administración: a todo el equipo o a quien trabaja hoy en una sucursal
+  if (tipo === "aviso_piso") {
+    if (yo.rol !== "admin") return NextResponse.json({ error: "Solo administración" }, { status: 403 });
+    const cuerpo = String(texto || "").trim().slice(0, 200);
+    if (!cuerpo) return NextResponse.json({ error: "Escribe el aviso" }, { status: 400 });
+    const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
+    const { data, error } = ubic
+      ? await sb.from("crm_jornadas").select("id:usuario_id").eq("dia", hoy).eq("ubicacion_id", Number(ubic)).not("inicio", "is", null)
+      : await sb.from("usuarios").select("id").eq("activo", true);
+    if (error) return NextResponse.json({ error: "No se pudo enviar el aviso" }, { status: 500 });
+    return NextResponse.json(await notificar("aviso_piso", crypto.randomUUID(), { titulo: `Aviso de ${yo.nombre}`, cuerpo, url: "/piso" }, ((data || []) as { id: string }[]).map((u) => u.id)));
   }
 
   return NextResponse.json({ error: "Tipo desconocido" }, { status: 400 });

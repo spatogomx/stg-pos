@@ -28,6 +28,7 @@ export const EVENTOS: Record<string, { txt: string; roles: string[]; personal?: 
   no_asistio: { txt: "Cliente no asistió a su cita", roles: ["gerente"], personal: true },
   meta_baja: { txt: "Sucursal abajo de su meta a las 2 pm", roles: ["admin", "gerente"] },
   autorizacion: { txt: "Solicitud de autorización (abajo del mínimo o cancelación)", roles: ["admin", "gerente"] },
+  aviso_piso: { txt: "Aviso al equipo de piso", roles: [], personal: true },
   apartado_liquidado: { txt: "Apartado liquidado (tuyo)", roles: [], personal: true },
 };
 
