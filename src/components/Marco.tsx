@@ -50,7 +50,7 @@ export default function Marco({ children }: { children: ReactNode }) {
   const { cargando, usuario, ubicacion, turno, salir } = useSesion();
   const path = usePathname();
   const router = useRouter();
-  const publica = path.startsWith("/tester/") || path.startsWith("/r/");
+  const publica = path.startsWith("/tester/") || path.startsWith("/r/") || path === "/instalar";
   const [esCelular, setEsCelular] = useState(false);
   const [abierto, setAbierto] = useState<string | null>(null);
   useEffect(() => { setAbierto(null); }, [path]);

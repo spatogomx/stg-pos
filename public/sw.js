@@ -1,5 +1,11 @@
 // Service worker de Spa To Go · Caja: recibe notificaciones y abre la app al tocarlas
-self.addEventListener("install", () => self.skipWaiting());
+const OFFLINE = "/offline.html";
+self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(caches.open("stg-v1").then((c) => c.add(OFFLINE)).catch(() => {})); });
+// Si no hay internet al abrir una pantalla, se muestra un aviso en lugar de la página de error del navegador
+self.addEventListener("fetch", (e) => {
+  if (e.request.mode !== "navigate") return;
+  e.respondWith(fetch(e.request).catch(() => caches.match(OFFLINE)));
+});
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
 self.addEventListener("push", (event) => {

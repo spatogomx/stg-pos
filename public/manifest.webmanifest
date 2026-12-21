@@ -1,14 +1,24 @@
 {
+  "id": "/",
   "name": "Spa To Go · Caja",
   "short_name": "Spa To Go",
+  "description": "Punto de venta de Spa To Go México: ventas, apartados, inventario, checador y métricas de sucursal.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#1c1a17",
   "theme_color": "#1c1a17",
   "lang": "es-MX",
+  "dir": "ltr",
+  "categories": ["business", "productivity"],
   "icons": [
-    { "src": "/icono-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icono-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "/capturas/caja-1.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide", "label": "Apartados por cobrar" },
+    { "src": "/capturas/caja-2.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide", "label": "Métricas de asesores" }
   ]
 }
