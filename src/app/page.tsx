@@ -8,6 +8,7 @@ import { Tarjeta, Aviso, Btn, Campo, inputCls } from "@/components/ui";
 import { emailDe } from "@/lib/supabase";
 import { clienteTemporal } from "@/lib/clienteTemporal";
 import MetaEnVivo from "@/components/MetaEnVivo";
+import { autoImprimir, setAutoImprimir } from "@/lib/impresora";
 
 export default function Inicio() {
   const { usuario, ubicaciones, ubicacion, elegirUbicacion, turno } = useSesion();
@@ -28,6 +29,8 @@ export default function Inicio() {
     setCambiando(false); setG({ u: "", p: "" });
     elegirUbicacion(0);
   };
+  const [auto, setAuto] = useState(false);
+  useEffect(() => { setAuto(autoImprimir()); }, []);
   const [resumen, setResumen] = useState<{ ventas: number; cobrado: number; apartados: number } | null>(null);
 
   useEffect(() => {
@@ -73,6 +76,10 @@ export default function Inicio() {
           </>
         )}
       </Tarjeta>
+      {ubicacion && libre && <Tarjeta titulo="Impresora de tickets de esta computadora">
+        <label className="flex items-center gap-2"><input type="checkbox" checked={auto} onChange={(e) => { setAuto(e.target.checked); setAutoImprimir(e.target.checked); }} /> Imprimir el recibo automáticamente al cobrar</label>
+        <p className="mt-1 text-xs text-stone-500">Solo afecta a esta computadora. Para que salga sin ventana de impresión, Chrome debe abrirse con el acceso directo de caja (modo impresión directa).</p>
+      </Tarjeta>}
       {ubicacion && <div><MetaEnVivo ubicacionId={ubicacion.id} /><Link href="/meta" className="mt-1 inline-block text-xs text-stone-500 underline">Ver en pantalla completa</Link></div>}
       {ubicacion && (
         <Tarjeta titulo={turno ? "Día abierto" : "El día no está abierto"}>
