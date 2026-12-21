@@ -21,7 +21,7 @@ export default function Apartados() {
   const [lista, setLista] = useState<Ap[]>([]);
   const [res, setRes] = useState<Res | null>(null);
   const [filtro, setFiltro] = useState<Filtro>("todos");
-  const [orden, setOrden] = useState<"sin_abono" | "saldo" | "avance">("sin_abono");
+  const [orden, setOrden] = useState<"reciente" | "saldo" | "avance">("reciente");
   const [sel, setSel] = useState<VentaRow | null>(null);
   const [ver, setVer] = useState(0);
   const [metodo, setMetodo] = useState("tarjeta_credito");
@@ -43,8 +43,7 @@ export default function Apartados() {
   };
   const vista = lista
     .filter((a) => filtro === "todos" || (filtro === "atrasados" ? a.dias_sin_abono > 30 : filtro === "casi" ? a.pagado / a.total >= 0.7 : a.dias_abierto <= 7))
-    .sort((a, b) => orden === "saldo" ? b.saldo - a.saldo : orden === "avance" ? b.pagado / b.total - a.pagado / a.total : b.dias_sin_abono - a.dias_sin_abono);
-  const whats = (a: Ap) => `https://wa.me/52${a.telefono}?text=${encodeURIComponent(`Hola${a.cliente ? " " + a.cliente.split(" ")[0] : ""}, te saluda ${usuario?.nombre} de Spa To Go. Tu apartado ${a.codigo} lleva ${$(a.pagado)} de ${$(a.total)}; te faltan ${$(a.saldo)} para llevarte tus productos. ¿Te gustaría pasar esta semana a liquidarlo o dejar un abono? Con gusto te esperamos en ${a.sucursal}.`)}`;
+    .sort((a, b) => orden === "saldo" ? b.saldo - a.saldo : orden === "avance" ? b.pagado / b.total - a.pagado / a.total : a.dias_sin_abono - b.dias_sin_abono);
 
   const abonar = async () => {
     if (!sel || !ubicacion) return;
@@ -70,7 +69,7 @@ export default function Apartados() {
       <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
       <Tarjeta titulo={filtro === "atrasados" ? "Por recuperar (más de 30 días sin abonar)" : filtro === "casi" ? "Casi liquidados" : filtro === "recientes" ? "Nuevos esta semana" : "Apartados abiertos"}
         accion={<select className="rounded-lg border border-linea px-2 py-1 text-sm" value={orden} onChange={(e) => setOrden(e.target.value as never)}>
-          <option value="sin_abono">Más tiempo sin abonar</option><option value="saldo">Mayor saldo</option><option value="avance">Más cerca de liquidar</option></select>}>
+          <option value="reciente">Abono más reciente primero</option><option value="saldo">Mayor saldo</option><option value="avance">Más cerca de liquidar</option></select>}>
         <input className={inputCls} placeholder="Buscar por teléfono, código o nombre del cliente" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
         {!q && <p className="mt-1 text-xs text-stone-500">{soloMios ? `Tus apartados de ${ubicacion?.nombre || "todas las sucursales"}. Para cobrarle a otro cliente, búscalo por teléfono, código o nombre.` : `Los de ${ubicacion?.nombre || "todas las sucursales"}. Al buscar se ve toda la empresa.`}</p>}
         {err && <div className="mt-2"><Aviso tipo="error">{err}</Aviso></div>}
@@ -85,8 +84,6 @@ export default function Apartados() {
                   <span className={`rounded-full px-2 py-0.5 ${color(a.dias_sin_abono)}`}>{a.dias_sin_abono === 0 ? "Abonó hoy" : `${a.dias_sin_abono} días sin abonar`}</span>
                   <span className="text-stone-500">abierto hace {a.dias_abierto} días</span></div>
               </button>
-              {a.telefono && <div className="mt-2 flex gap-2"><a href={whats(a)} target="_blank" rel="noreferrer" className="rounded-lg bg-carbon px-3 py-1.5 text-xs text-oro-claro">Recordarle por WhatsApp</a>
-                <a href={`tel:${a.telefono}`} className="rounded-lg border border-linea px-3 py-1.5 text-xs">Llamar</a></div>}
             </li>); })}
           {vista.length === 0 && <li className="py-6 text-center text-stone-500">{q ? "Sin resultados" : "Nada en esta lista."}</li>}
         </ul>
