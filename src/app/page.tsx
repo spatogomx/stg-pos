@@ -67,7 +67,7 @@ export default function Inicio() {
           <>
             <select className={inputCls + " max-w-sm"} value={ubicacion?.id || ""} onChange={(e) => elegirUbicacion(Number(e.target.value))}>
               <option value="">Elige la sucursal…</option>
-              {ubicaciones.map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}
+              {ubicaciones.filter((u) => u.tipo !== "bodega").map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}
             </select>
             <p className="mt-2 text-sm text-stone-500">{libre ? "Como gerente o administración puedes cambiarla cuando quieras." : "Una vez elegida, queda fija en esta computadora. Para cambiarla se necesita un gerente."}</p>
           </>

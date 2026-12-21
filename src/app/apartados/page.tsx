@@ -2,51 +2,49 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSesion } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
-import { $, fecha, METODOS, errorTexto } from "@/lib/fmt";
+import { $, METODOS, errorTexto } from "@/lib/fmt";
 import { Btn, Tarjeta, Aviso, inputCls } from "@/components/ui";
 import DetalleVenta, { VentaRow } from "@/components/DetalleVenta";
 import { avisar } from "@/lib/avisar";
 
 const SEL = "id,codigo,fecha,tipo,estatus,total,pagado,cliente_nombre,comentarios,ubicaciones(nombre)";
+type Ap = { id: number; codigo: string; fecha: string; total: number; pagado: number; saldo: number; sucursal: string; cliente: string | null; telefono: string | null;
+  ultimo_abono: string | null; asesores: string | null; mio: boolean; dias_sin_abono: number; dias_abierto: number };
+type Res = { numero: number; saldo: number; atrasados: number; saldo_atrasado: number; casi: number };
+type Filtro = "todos" | "atrasados" | "casi" | "recientes";
+const color = (d: number) => d > 60 ? "bg-[#a65d4e] text-white" : d > 30 ? "bg-[#d9a066] text-carbon" : "bg-crema text-stone-700";
 
 export default function Apartados() {
   const { ubicacion, turno, usuario } = useSesion();
   const soloMios = usuario?.rol === "asesor";
   const [q, setQ] = useState("");
-  const [lista, setLista] = useState<VentaRow[]>([]);
+  const [lista, setLista] = useState<Ap[]>([]);
+  const [res, setRes] = useState<Res | null>(null);
+  const [filtro, setFiltro] = useState<Filtro>("todos");
+  const [orden, setOrden] = useState<"sin_abono" | "saldo" | "avance">("sin_abono");
   const [sel, setSel] = useState<VentaRow | null>(null);
   const [ver, setVer] = useState(0);
   const [metodo, setMetodo] = useState("tarjeta_credito");
   const [monto, setMonto] = useState("");
   const [u4, setU4] = useState("");
   const [msg, setMsg] = useState<{ t: "error" | "ok"; m: string } | null>(null);
+  const [err, setErr] = useState("");
 
   const buscar = useCallback(async () => {
-    const s = q.trim();
-    let qry = supabase.from("ventas").select(SEL).eq("tipo", "apartado").eq("estatus", "abierta").order("fecha", { ascending: false }).limit(30);
-    if (s) {
-      const dig = s.replace(/\D/g, "");
-      if (dig.length >= 7 && dig.length === s.replace(/\s/g, "").length) {
-        const { data: cs } = await supabase.from("clientes").select("id").ilike("telefono", `%${dig}%`).limit(20);
-        const ids = (cs || []).map((c) => c.id);
-        qry = ids.length ? qry.in("cliente_id", ids) : qry.eq("id", -1);
-      } else {
-        qry = qry.or(`codigo.ilike.%${s}%,cliente_nombre.ilike.%${s}%`);
-      }
-    } else {
-      if (ubicacion) qry = qry.eq("ubicacion_id", ubicacion.id);
-      // Sin búsqueda, cada asesor solo ve sus propios apartados; buscando por código, nombre o teléfono encuentra cualquiera para poder cobrarlo
-      if (soloMios && usuario) {
-        const { data: mias } = await supabase.from("venta_asesores").select("venta_id").eq("usuario_id", usuario.id);
-        const ids = (mias || []).map((m) => m.venta_id);
-        qry = ids.length ? qry.in("id", ids.slice(0, 500)) : qry.eq("id", -1);
-      }
-    }
-    const { data } = await qry;
-    setLista((data as unknown as VentaRow[]) || []);
-  }, [q, ubicacion, soloMios, usuario]);
-
+    const { data, error } = await supabase.rpc("apartados_por_cobrar", { p_ubic: ubicacion?.id ?? null, p_q: q.trim() || null });
+    if (error) { setErr(errorTexto(error)); return; }
+    setErr(""); const d = data as { filas: Ap[]; resumen: Res }; setLista(d.filas || []); setRes(d.resumen);
+  }, [q, ubicacion]);
   useEffect(() => { const t = setTimeout(buscar, 300); return () => clearTimeout(t); }, [buscar]);
+
+  const abrir = async (id: number) => {
+    const { data } = await supabase.from("ventas").select(SEL).eq("id", id).single();
+    if (data) { setSel(data as unknown as VentaRow); setMsg(null); }
+  };
+  const vista = lista
+    .filter((a) => filtro === "todos" || (filtro === "atrasados" ? a.dias_sin_abono > 30 : filtro === "casi" ? a.pagado / a.total >= 0.7 : a.dias_abierto <= 7))
+    .sort((a, b) => orden === "saldo" ? b.saldo - a.saldo : orden === "avance" ? b.pagado / b.total - a.pagado / a.total : b.dias_sin_abono - a.dias_sin_abono);
+  const whats = (a: Ap) => `https://wa.me/52${a.telefono}?text=${encodeURIComponent(`Hola${a.cliente ? " " + a.cliente.split(" ")[0] : ""}, te saluda ${usuario?.nombre} de Spa To Go. Tu apartado ${a.codigo} lleva ${$(a.pagado)} de ${$(a.total)}; te faltan ${$(a.saldo)} para llevarte tus productos. ¿Te gustaría pasar esta semana a liquidarlo o dejar un abono? Con gusto te esperamos en ${a.sucursal}.`)}`;
 
   const abonar = async () => {
     if (!sel || !ubicacion) return;
@@ -61,18 +59,36 @@ export default function Apartados() {
   };
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <Tarjeta titulo="Apartados abiertos">
-        <input className={inputCls} placeholder="Código, nombre del cliente o teléfono" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
-        {!q && <p className="mt-1 text-xs text-stone-500">{soloMios ? `Mostrando tus apartados de ${ubicacion?.nombre || "todas las sucursales"}. Para cobrarle a otro cliente, búscalo por código, nombre o teléfono.` : `Mostrando los de ${ubicacion?.nombre || "todas las sucursales"}. Al buscar se ve toda la empresa.`}</p>}
-        <ul className="mt-2 divide-y">
-          {lista.map((v) => (
-            <li key={v.id}><button onClick={() => { setSel(v); setMsg(null); }} className={`w-full px-2 py-2 text-left hover:bg-stone-50 ${sel?.id === v.id ? "bg-crema" : ""}`}>
-              <div className="flex justify-between"><b>{v.cliente_nombre || "Sin cliente"}</b><span className="text-red-700">{$(v.total - v.pagado)}</span></div>
-              <div className="text-xs text-stone-500">{v.codigo} · {v.ubicaciones?.nombre} · {fecha(v.fecha)}</div>
-            </button></li>
-          ))}
-          {lista.length === 0 && <li className="py-4 text-center text-stone-500">Sin resultados</li>}
+    <div className="space-y-4">
+      <h1 className="font-serif text-4xl">Apartados</h1>
+      {res && !q && <div className="grid gap-3 sm:grid-cols-4">
+        {([["Por cobrar", $(res.saldo), `${res.numero} apartados abiertos`, "todos"], ["Sin abono hace más de 30 días", $(res.saldo_atrasado), `${res.atrasados} clientes por recuperar`, "atrasados"],
+          ["Casi liquidados", String(res.casi), "llevan 70% o más: a un abono de entregar", "casi"], ["Nuevos esta semana", String(lista.filter((a) => a.dias_abierto <= 7).length), "dales seguimiento desde ya", "recientes"]] as const).map(([t, v, n, f]) =>
+          <button key={t} onClick={() => setFiltro(filtro === f ? "todos" : f)} className={`rounded-2xl border bg-white p-4 text-left transition ${filtro === f && f !== "todos" ? "border-oro ring-2 ring-oro/40" : "border-linea hover:border-oro"}`}>
+            <div className="text-xs text-stone-500">{t}</div><div className="font-serif text-2xl">{v}</div><div className="text-xs text-stone-500">{n}</div></button>)}
+      </div>}
+      <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+      <Tarjeta titulo={filtro === "atrasados" ? "Por recuperar (más de 30 días sin abonar)" : filtro === "casi" ? "Casi liquidados" : filtro === "recientes" ? "Nuevos esta semana" : "Apartados abiertos"}
+        accion={<select className="rounded-lg border border-linea px-2 py-1 text-sm" value={orden} onChange={(e) => setOrden(e.target.value as never)}>
+          <option value="sin_abono">Más tiempo sin abonar</option><option value="saldo">Mayor saldo</option><option value="avance">Más cerca de liquidar</option></select>}>
+        <input className={inputCls} placeholder="Buscar por teléfono, código o nombre del cliente" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+        {!q && <p className="mt-1 text-xs text-stone-500">{soloMios ? `Tus apartados de ${ubicacion?.nombre || "todas las sucursales"}. Para cobrarle a otro cliente, búscalo por teléfono, código o nombre.` : `Los de ${ubicacion?.nombre || "todas las sucursales"}. Al buscar se ve toda la empresa.`}</p>}
+        {err && <div className="mt-2"><Aviso tipo="error">{err}</Aviso></div>}
+        <ul className="mt-3 space-y-2">
+          {vista.map((a) => { const pct = Math.round((a.pagado / a.total) * 100); return (
+            <li key={a.id} className={`rounded-xl border p-3 ${sel?.id === a.id ? "border-oro bg-crema/50" : "border-linea bg-white"}`}>
+              <button onClick={() => abrir(a.id)} className="w-full text-left">
+                <div className="flex items-start justify-between gap-3"><div><b>{a.cliente || "Sin nombre"}</b><div className="text-xs text-stone-500">{a.codigo} · {a.sucursal}{a.asesores ? ` · ${a.asesores}` : ""}</div></div>
+                  <div className="text-right"><div className="font-semibold text-[#a65d4e]">{$(a.saldo)}</div><div className="text-[11px] text-stone-500">de {$(a.total)}</div></div></div>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-crema"><div className={`h-full rounded-full ${pct >= 70 ? "bg-emerald-600" : "bg-oro"}`} style={{ width: `${pct}%` }} /></div>
+                <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px]"><span>{pct}% pagado</span>
+                  <span className={`rounded-full px-2 py-0.5 ${color(a.dias_sin_abono)}`}>{a.dias_sin_abono === 0 ? "Abonó hoy" : `${a.dias_sin_abono} días sin abonar`}</span>
+                  <span className="text-stone-500">abierto hace {a.dias_abierto} días</span></div>
+              </button>
+              {a.telefono && <div className="mt-2 flex gap-2"><a href={whats(a)} target="_blank" rel="noreferrer" className="rounded-lg bg-carbon px-3 py-1.5 text-xs text-oro-claro">Recordarle por WhatsApp</a>
+                <a href={`tel:${a.telefono}`} className="rounded-lg border border-linea px-3 py-1.5 text-xs">Llamar</a></div>}
+            </li>); })}
+          {vista.length === 0 && <li className="py-6 text-center text-stone-500">{q ? "Sin resultados" : "Nada en esta lista."}</li>}
         </ul>
       </Tarjeta>
       {sel && (
@@ -97,6 +113,7 @@ export default function Apartados() {
           ) : <div className="mt-3"><Aviso tipo="info">Abre el día para recibir abonos.</Aviso></div>)}
         </Tarjeta>
       )}
+      </div>
     </div>
   );
 }

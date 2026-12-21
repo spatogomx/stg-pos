@@ -16,7 +16,8 @@ const GRUPOS: { nombre: string; items: Item[] }[] = [
     { href: "/agenda", txt: "Agenda de faciales", ver: "todos" },
     { href: "/recibos", txt: "Recibos", ver: "todos" },
     { href: "/clientes", txt: "Clientes", ver: "todos" },
-    { href: "/piso", txt: "Piso", ver: "todos" },
+    { href: "/piso", txt: "Métricas del asesor", ver: "todos" },
+    { href: "/checador", txt: "Checador", ver: "todos" },
     { href: "/turno", txt: "Abrir / cerrar día", ver: "todos" },
     { href: "/ventas", txt: "Mis ventas", ver: "solo_no_admin" },
     { href: "/videos", txt: "Videos", ver: "todos" },
@@ -28,13 +29,13 @@ const GRUPOS: { nombre: string; items: Item[] }[] = [
     { href: "/proyecciones", txt: "Proyecciones y pedidos", ver: "admin" },
   ] },
   { nombre: "Operación", items: [
-    { href: "/checador", txt: "Checador", ver: "gerente_gus" },
     { href: "/autorizaciones", txt: "Autorizaciones", ver: "gerente" },
   ] },
   { nombre: "Reportes", items: [
     { href: "/dashboard", txt: "Dashboard", ver: "admin" },
     { href: "/ventas", txt: "Ventas", ver: "admin" },
     { href: "/metricas", txt: "Métricas", ver: "admin" },
+    { href: "/piso/equipo", txt: "Piso del equipo", ver: "admin" },
   ] },
   { nombre: "Administración", items: [
     { href: "/facturacion", txt: "Facturación", ver: "admin" },
