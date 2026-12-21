@@ -113,7 +113,7 @@ begin
              or (length(v_q) >= 3 and (coalesce(c.nombre, v.cliente_nombre) ilike '%' || v_q || '%'))
            else (p_ubic is null or v.ubicacion_id = p_ubic)
              and (not v_ase or exists (select 1 from venta_asesores va where va.venta_id = v.id and va.usuario_id = v_yo)) end
-    limit 400),
+    ),
   f as (select a.*, v_hoy - (coalesce(a.ultimo_abono, a.fecha) at time zone 'America/Mexico_City')::date as dias_sin_abono,
                v_hoy - (a.fecha at time zone 'America/Mexico_City')::date as dias_abierto from a)
   select jsonb_build_object(
