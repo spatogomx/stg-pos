@@ -1,4 +1,10 @@
-import { ReactNode } from "react";
+import { ReactNode, createContext, useContext } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { supabase } from "@/lib/supabase";
+
+// Cliente con la sesión de quien consulta (en la caja puede ser otra persona que la de la computadora)
+export const CliCtx = createContext<SupabaseClient>(supabase);
+export const useCli = () => useContext(CliCtx);
 
 export type Demo = { ref: string; demo_id: number | null; venta_id: number | null; fecha: string; compro: boolean; productos: string[]; monto: number; nuevo: boolean | null; motivo: string | null; segundo: boolean | null;
   motivo_segundo: string | null; nota: string | null; nombre: string | null; telefono: string | null; manual: boolean; sucursal: string; asesor?: string };

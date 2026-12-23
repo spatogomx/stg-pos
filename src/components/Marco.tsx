@@ -12,15 +12,15 @@ type Item = { href: string; txt: string; ver: Quien };
 const GRUPOS: { nombre: string; items: Item[] }[] = [
   { nombre: "Sucursal", items: [
     { href: "/", txt: "Inicio", ver: "todos" },
+    { href: "/turno", txt: "Abrir / cerrar día", ver: "todos" },
     { href: "/apartados", txt: "Apartados", ver: "todos" },
     { href: "/agenda", txt: "Agenda de faciales", ver: "todos" },
     { href: "/recibos", txt: "Recibos", ver: "todos" },
     { href: "/clientes", txt: "Clientes", ver: "todos" },
     { href: "/piso", txt: "Métricas del asesor", ver: "todos" },
     { href: "/checador", txt: "Checador", ver: "todos" },
-    { href: "/turno", txt: "Abrir / cerrar día", ver: "todos" },
     { href: "/ventas", txt: "Mis ventas", ver: "solo_no_admin" },
-    { href: "/videos", txt: "Videos", ver: "todos" },
+    { href: "/videos", txt: "Academia", ver: "todos" },
     { href: "/mi-stg", txt: "Mi STG", ver: "todos" },
   ] },
   { nombre: "Mercancía", items: [
@@ -40,10 +40,13 @@ const GRUPOS: { nombre: string; items: Item[] }[] = [
   { nombre: "Administración", items: [
     { href: "/facturacion", txt: "Facturación", ver: "admin" },
     { href: "/comisiones", txt: "Comisiones", ver: "comisiones" },
+    { href: "/aperturas", txt: "Aperturas y cierres", ver: "admin" },
     { href: "/crm", txt: "CRM", ver: "crm" },
     { href: "/admin", txt: "Configuración", ver: "admin" },
   ] },
 ];
+// Para usar la sucursal primero se abre el día
+const REQUIERE_DIA = ["/venta", "/apartados", "/recibos", "/agenda", "/clientes"];
 const EN_CELULAR = ["/mi-stg", "/notificaciones", "/dashboard", "/videos", "/clientes", "/crm", "/piso", "/autorizaciones"];
 
 export default function Marco({ children }: { children: ReactNode }) {
@@ -88,13 +91,13 @@ export default function Marco({ children }: { children: ReactNode }) {
           <nav className="flex flex-wrap items-center gap-1 text-sm">
             {(() => {
               const activo = (h: string) => path === h || (h !== "/" && path.startsWith(h + "/"));
-              const grupos = GRUPOS.map((g) => ({ ...g, items: g.items.filter((m) => puedeVer(m.ver) && (!enCelular || EN_CELULAR.includes(m.href))) })).filter((g) => g.items.length);
+              const grupos = GRUPOS.map((g) => ({ ...g, items: g.items.filter((m) => puedeVer(m.ver) && (!enCelular || EN_CELULAR.includes(m.href)) && (m.href !== "/videos" || enCelular)) })).filter((g) => g.items.length);
               const liga = (m: Item, enLista = false) => (
                 <Link key={m.href + m.txt} href={m.href}
                   className={enLista
                     ? `block rounded-lg px-3 py-2 ${activo(m.href) ? "bg-oro/15 font-medium text-carbon" : "text-stone-700 hover:bg-crema"}`
                     : `rounded-full px-3.5 py-1.5 transition ${activo(m.href) ? "bg-oro text-carbon font-medium" : "text-stone-300 hover:text-oro-claro"}`}>
-                  {m.txt}
+                  {m.href === "/turno" ? (turno ? "Cerrar día" : "Abrir día") : m.txt}
                 </Link>);
               if (grupos.length <= 1 || !esGerente) return grupos.flatMap((g) => g.items.map((m) => liga(m)));
               return grupos.map((g) => {
@@ -134,6 +137,17 @@ export default function Marco({ children }: { children: ReactNode }) {
               {usuario.rol === "admin" && <Link href="/dashboard" className="rounded-xl border border-linea py-3">Dashboard</Link>}
               <Link href="/notificaciones" className="rounded-xl border border-linea py-3">Notificaciones</Link>
             </div>
+          </div>
+        ) : path === "/videos" && !enCelular ? (
+          <div className="mx-auto max-w-sm rounded-2xl border border-linea bg-white p-6 text-center">
+            <div className="font-serif text-2xl">La Academia se ve en tu teléfono</div>
+            <p className="mt-2 text-sm text-stone-600">Entra a la app desde tu celular para ver los videos.</p>
+          </div>
+        ) : REQUIERE_DIA.includes(path) && !turno && !enCelular && !(usuario.rol === "admin" && path !== "/venta") ? (
+          <div className="mx-auto max-w-md rounded-2xl border border-linea bg-white p-6 text-center">
+            <div className="font-serif text-2xl">{ubicacion ? `Abre el día en ${ubicacion.nombre}` : "Elige la sucursal de esta computadora"}</div>
+            <p className="mt-2 text-sm text-stone-600">{ubicacion ? "Para usar la sucursal primero hay que abrir el día: contar el inventario y el efectivo inicial." : "Se elige una sola vez en Inicio."}</p>
+            <Link href={ubicacion ? "/turno" : "/"} className="mt-4 inline-block rounded-xl bg-carbon px-6 py-3 font-medium text-oro-claro">{ubicacion ? "Abrir el día" : "Ir a Inicio"}</Link>
           </div>
         ) : children}
       </main>

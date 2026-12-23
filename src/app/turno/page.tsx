@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useSesion } from "@/lib/sesion";
 import { supabase, emailDe } from "@/lib/supabase";
 import { clienteTemporal } from "@/lib/clienteTemporal";
@@ -12,8 +13,11 @@ import ConteoInventario, { ConteoLinea } from "@/components/ConteoInventario";
 export default function TurnoPage() {
   const { ubicacion, turno, refrescarTurno, usuario } = useSesion();
   const esAdmin = usuario?.rol === "admin";  // el arqueo es ciego: solo administración ve cuánto debería haber
+  const router = useRouter();
   const [contado, setContado] = useState<number | null>(null);
-  const [retiro, setRetiro] = useState("");
+  const [denom, setDenom] = useState<Record<string, number>>({});
+  const [retiro, setRetiro] = useState<number | null>(null);
+  const [denomRetiro, setDenomRetiro] = useState<Record<string, number>>({});
   const [notas, setNotas] = useState("");
   const [msg, setMsg] = useState<{ t: "error" | "ok"; m: string } | null>(null);
   const [porMetodo, setPorMetodo] = useState<Record<string, number>>({});
@@ -32,6 +36,9 @@ export default function TurnoPage() {
   const conteoListo = !conteoOblig || conteo.completo;
   const conteoJson = () => !conteoOblig && !conteo.completo ? null : conteo.lineas.map((l) => ({ producto_id: l.producto_id, contado: l.contado === "" ? null : Number(l.contado), comentario: l.comentario }));
   const onTotal = useCallback((t: number | null) => setContado(t), []);
+  const onDenom = useCallback((d: Record<string, number>) => setDenom(d), []);
+  const onRetiro = useCallback((t: number | null) => setRetiro(t), []);
+  const onDenomRetiro = useCallback((d: Record<string, number>) => setDenomRetiro(d), []);
 
   useEffect(() => {
     if (!turno) return;
@@ -62,7 +69,7 @@ export default function TurnoPage() {
     setMsg(null);
     if (!conteoListo) return setMsg({ t: "error", m: "Termina el conteo de inventario (y explica los faltantes) antes de abrir." });
     const c = await confirmarPersona(); if (!c) return;
-    const { data: tid, error } = await c.rpc("abrir_turno", { p_ubicacion: ubicacion.id, p_efectivo: contado ?? 0, p_notas: notas || null, p_conteo: conteoJson() });
+    const { data: tid, error } = await c.rpc("abrir_turno", { p_ubicacion: ubicacion.id, p_efectivo: contado ?? 0, p_notas: notas || null, p_conteo: conteoJson(), p_denom: denom });
     c.auth.signOut().catch(() => {});
     if (error) return setMsg({ t: "error", m: errorTexto(error) });
     if (conteo.completo && conteo.faltantes > 0) avisar("conteo", `${tid}-apertura`);
@@ -73,24 +80,27 @@ export default function TurnoPage() {
     if (contado === null) return setMsg({ t: "error", m: "Cuenta el efectivo antes de cerrar." });
     setMsg(null);
     if (!conteoListo) return setMsg({ t: "error", m: "Termina el conteo de inventario (y explica los faltantes) antes de cerrar." });
+    if ((retiro ?? 0) > contado) return setMsg({ t: "error", m: "El sobre no puede llevar más efectivo del que contaste en la caja." });
     const c = await confirmarPersona(); if (!c) return;
-    const { data, error } = await c.rpc("cerrar_turno", { p_turno: turno!.id, p_contado: contado, p_retiro: Number(retiro) || 0, p_notas: notas || null, p_conteo: conteoJson() });
+    const tid = turno!.id;
+    const { data, error } = await c.rpc("cerrar_turno", { p_turno: tid, p_contado: contado, p_retiro: retiro ?? 0, p_notas: notas || null, p_conteo: conteoJson(), p_denom: denom, p_denom_retiro: denomRetiro });
     c.auth.signOut().catch(() => {});
     if (error) return setMsg({ t: "error", m: errorTexto(error) });
     setQuien("");
-    const d = data as { sistema: number; contado: number; diferencia: number };
-    avisar("cierre", turno!.id);
+    void data;
+    avisar("cierre", tid);
     if (conteo.completo && conteo.faltantes > 0) avisar("conteo", `${turno!.id}-cierre`);
     await refrescarTurno();
-    const cuadra = Math.abs(d.diferencia) < 1;
-    setMsg({ t: cuadra ? "ok" : "error",
-      m: cuadra ? `Día cerrado. El efectivo cuadró: ${$(d.contado)}.`
-        : `Día cerrado. Contaste ${$(d.contado)} y hay una ${d.diferencia < 0 ? "faltante" : "sobrante"} de ${$(Math.abs(d.diferencia))}. Ya se avisó a administración.` });
+    router.push(`/reporte-dia/${tid}?cierre=1`);
   };
 
   return (
     <div className="space-y-4">
-      <h1 className="font-serif text-4xl">{turno ? "Cerrar el día" : "Abrir el día"} · {ubicacion.nombre}</h1>
+      <div className={`rounded-2xl px-6 py-5 ${turno ? "bg-[#4a2a24] text-white" : "bg-[#e6efe3] text-[#1f3d1a]"}`}>
+        <div className="text-xs font-semibold uppercase tracking-[0.2em] opacity-80">{turno ? "Cierre del día" : "Apertura del día"}</div>
+        <h1 className="font-serif text-4xl">{turno ? "Cerrar" : "Abrir"} {ubicacion.nombre}</h1>
+        <p className="mt-1 text-sm opacity-90">{turno ? "Cuenta inventario y efectivo, separa el sobre y confirma. Al final sale el Reporte X para fotografiarlo." : "Cuenta el inventario y el efectivo inicial y confirma con tu usuario para empezar a vender."}</p>
+      </div>
       {msg && <Aviso tipo={msg.t}>{msg.m}</Aviso>}
       {turno && (
         <Tarjeta titulo="Lo cobrado hoy">
@@ -110,15 +120,17 @@ export default function TurnoPage() {
         <ConteoInventario key={`${ubicacion.id}-${turno?.id ?? "nuevo"}`} ubicacionId={ubicacion.id} onCambio={onConteo} />
       </Tarjeta>
       <Tarjeta titulo={turno ? "2. Cuenta el efectivo de la caja" : "2. Cuenta el efectivo inicial"}>
-        <ContadorEfectivo onTotal={onTotal} />
+        <ContadorEfectivo onTotal={onTotal} onDetalle={onDenom} titulo={turno ? "Efectivo en caja" : "Efectivo inicial"} />
       </Tarjeta>
-      <Tarjeta>
+      {turno && (
+        <Tarjeta titulo="3. Retiro de efectivo (lo que se guarda en sobre)">
+          <p className="mb-3 text-sm text-stone-600">Cuenta los billetes y monedas que van al sobre. Quedan guardados con el cierre del día.</p>
+          <ContadorEfectivo onTotal={onRetiro} onDetalle={onDenomRetiro} titulo="Total del sobre" />
+          {contado !== null && retiro !== null && <p className="mt-1 text-sm text-stone-600">Se queda en caja para mañana: <b>{$(Math.max(0, contado - retiro))}</b></p>}
+        </Tarjeta>
+      )}
+      <Tarjeta titulo={turno ? "4. Confirma el cierre" : "3. Confirma la apertura"}>
         <div className="grid gap-3 sm:grid-cols-2">
-          {turno && (
-            <Campo label="Retiro de efectivo (lo que se lleva logística)">
-              <input className={inputCls} inputMode="decimal" value={retiro} onChange={(e) => setRetiro(e.target.value)} />
-            </Campo>
-          )}
           <Campo label="Notas"><input className={inputCls} value={notas} onChange={(e) => setNotas(e.target.value)} /></Campo>
         </div>
         <div className="mt-4 border-t border-crema pt-4">

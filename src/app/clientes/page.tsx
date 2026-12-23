@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
 import { useSesion } from "@/lib/sesion";
+import Identidad, { BarraQuien, type Quien } from "@/components/Identidad";
 import { $ } from "@/lib/fmt";
 import { Tarjeta, Aviso, Btn, inputCls, inputBase } from "@/components/ui";
 import HistorialCliente from "@/components/HistorialCliente";
@@ -11,8 +11,13 @@ type C = { cliente_id: number; nombre: string; telefono: string | null; email: s
 const POR_PAGINA = 50;
 const f = (d: string) => new Date(d).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" });
 
-export default function Clientes() {
-  const { usuario } = useSesion();
+export default function ClientesPagina() {
+  return <Identidad titulo="Clientes">{(q, salir) => <Clientes q={q} salir={salir} />}</Identidad>;
+}
+
+function Clientes({ q: quien, salir }: { q: Quien; salir: () => void }) {
+  const cli = quien.cli;
+  const { ubicacion } = useSesion();
   const [q, setQ] = useState("");
   const [orden, setOrden] = useState("ultima");
   const [pag, setPag] = useState(0);
@@ -25,19 +30,20 @@ export default function Clientes() {
   useEffect(() => {
     const t = setTimeout(async () => {
       setCargando(true); setErr("");
-      const { data, error } = await supabase.rpc("clientes_resumen", { p_q: q.trim() || null, p_orden: orden, p_limite: POR_PAGINA, p_offset: pag * POR_PAGINA });
+      const { data, error } = await cli.rpc("clientes_resumen", { p_q: q.trim() || null, p_orden: orden, p_limite: POR_PAGINA, p_offset: pag * POR_PAGINA, p_ubic: quien.rol === "admin" ? null : ubicacion?.id ?? null });
       if (error) setErr(error.message); else setLista((data as C[]) || []);
       setCargando(false);
     }, 300);
     return () => clearTimeout(t);
-  }, [q, orden, pag]);
+  }, [q, orden, pag, cli, quien.rol, ubicacion]);
 
-  const ger = usuario?.rol !== "asesor";
+  const ger = quien.rol !== "asesor";
   const total = lista[0]?.total_filas ?? 0;
 
   return (
     <div className="space-y-4">
       <h1 className="font-serif text-4xl">Clientes</h1>
+      {quien.rol !== "admin" && <BarraQuien q={quien} salir={salir} />}
       <Tarjeta>
         <div className="mb-3 grid gap-2 sm:grid-cols-[1fr_auto]">
           <input className={inputCls} placeholder="Busca por nombre o teléfono" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
@@ -70,7 +76,7 @@ export default function Clientes() {
                 {ger && <span className="truncate text-stone-600" title={c.asesores || ""}><span className="text-stone-400 lg:hidden">Asesor: </span>{c.asesores || "—"}</span>}
                 <span className={`lg:text-right ${saldo > 0 ? "font-semibold text-[#7a2e22]" : "text-stone-400"}`}><span className="font-normal text-stone-400 lg:hidden">Saldo: </span>{saldo > 0 ? $(saldo) : "—"}</span>
               </div>
-              {abierto === c.cliente_id && <HistorialCliente clienteId={c.cliente_id} />}
+              {abierto === c.cliente_id && <HistorialCliente clienteId={c.cliente_id} sb={cli} />}
             </li>
           );
         })}</ul>

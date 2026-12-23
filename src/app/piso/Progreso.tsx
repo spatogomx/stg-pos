@@ -1,17 +1,17 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { supabase } from "@/lib/supabase";
 import { errorTexto, hoyMX } from "@/lib/fmt";
 import { Aviso, Tarjeta } from "@/components/ui";
-import { Barra, Dato, Demo, Dias, FilaDemo, Meta, Opciones, Ranking, diaHora, lunes, masDias, mesFin, mesIni, pct, pesos } from "./comun";
+import { Barra, Dato, Demo, Dias, FilaDemo, Meta, Opciones, Ranking, diaHora, lunes, masDias, mesFin, mesIni, pct, pesos, useCli } from "./comun";
 
 type Dia = { dia: string; demos: number; ventas: number; monto: number; nuevos: number };
 type Prog = { dias: Dia[]; objeciones: { motivo: string; n: number }[]; historial: Demo[]; tramos: { desde: number; pct: number }[]; esquema: string };
 
 export default function Progreso({ meta }: { meta: Meta }) {
+  const cli = useCli();
   const h = hoyMX(); const [per, setPer] = useState<"semana" | "mes">("semana"); const desde = per === "semana" ? lunes(h) : mesIni(h);
   const [p, setP] = useState<Prog | null>(null); const [err, setErr] = useState(""); const [sel, setSel] = useState<string | null>(null); const [ver, setVer] = useState(20);
-  useEffect(() => { let vivo = true; supabase.rpc("crm_mi_progreso", { p_desde: desde }).then(({ data, error }) => { if (!vivo) return; if (error) setErr(errorTexto(error)); else { setErr(""); setP(data as Prog); } }); return () => { vivo = false; }; }, [desde]);
+  useEffect(() => { let vivo = true; cli.rpc("crm_mi_progreso", { p_desde: desde }).then(({ data, error }) => { if (!vivo) return; if (error) setErr(errorTexto(error)); else { setErr(""); setP(data as Prog); } }); return () => { vivo = false; }; }, [desde, cli]);
   const suma = useMemo(() => (a: string, b: string) => (p?.dias || []).filter((x) => x.dia >= a && x.dia <= b).reduce((s, x) => ({ demos: s.demos + x.demos, ventas: s.ventas + x.ventas, monto: s.monto + Number(x.monto), nuevos: s.nuevos + x.nuevos, dias: s.dias + 1 }), { demos: 0, ventas: 0, monto: 0, nuevos: 0, dias: 0 }), [p]);
   if (err) return <Aviso tipo="error">{err}</Aviso>; if (!p) return <p className="py-10 text-center text-stone-600">Cargando…</p>;
   const mes = suma(mesIni(h), h), act = suma(desde, h), ayer = suma(masDias(h, -1), masDias(h, -1)), hoy = suma(h, h), l = lunes(h), sem = suma(l, h), semAnt = suma(masDias(l, -7), masDias(h, -7));

@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { useSesion } from "@/lib/sesion";
-import { supabase } from "@/lib/supabase";
+import Identidad, { BarraQuien, type Quien } from "@/components/Identidad";
 import { $, METODOS, errorTexto } from "@/lib/fmt";
 import { Btn, Tarjeta, Aviso, inputCls } from "@/components/ui";
 import DetalleVenta, { VentaRow } from "@/components/DetalleVenta";
@@ -14,9 +14,14 @@ type Res = { numero: number; saldo: number; atrasados: number; saldo_atrasado: n
 type Filtro = "todos" | "atrasados" | "casi" | "recientes";
 const color = (d: number) => d > 60 ? "bg-[#a65d4e] text-white" : d > 30 ? "bg-[#d9a066] text-carbon" : "bg-crema text-stone-700";
 
-export default function Apartados() {
-  const { ubicacion, turno, usuario } = useSesion();
-  const soloMios = usuario?.rol === "asesor";
+export default function ApartadosPagina() {
+  return <Identidad titulo="Apartados">{(q, salir) => <Apartados q={q} salir={salir} />}</Identidad>;
+}
+
+function Apartados({ q: quien, salir }: { q: Quien; salir: () => void }) {
+  const cli = quien.cli;
+  const { ubicacion, turno } = useSesion();
+  const soloMios = quien.rol === "asesor";
   const [q, setQ] = useState("");
   const [lista, setLista] = useState<Ap[]>([]);
   const [res, setRes] = useState<Res | null>(null);
@@ -31,14 +36,14 @@ export default function Apartados() {
   const [err, setErr] = useState("");
 
   const buscar = useCallback(async () => {
-    const { data, error } = await supabase.rpc("apartados_por_cobrar", { p_ubic: ubicacion?.id ?? null, p_q: q.trim() || null });
+    const { data, error } = await cli.rpc("apartados_por_cobrar", { p_ubic: ubicacion?.id ?? null, p_q: q.trim() || null });
     if (error) { setErr(errorTexto(error)); return; }
     setErr(""); const d = data as { filas: Ap[]; resumen: Res }; setLista(d.filas || []); setRes(d.resumen);
-  }, [q, ubicacion]);
+  }, [q, ubicacion, cli]);
   useEffect(() => { const t = setTimeout(buscar, 300); return () => clearTimeout(t); }, [buscar]);
 
   const abrir = async (id: number) => {
-    const { data } = await supabase.from("ventas").select(SEL).eq("id", id).single();
+    const { data } = await cli.from("ventas").select(SEL).eq("id", id).single();
     if (data) { setSel(data as unknown as VentaRow); setMsg(null); }
   };
   const vista = lista
@@ -49,7 +54,7 @@ export default function Apartados() {
     if (!sel || !ubicacion) return;
     setMsg(null);
     if (metodo.startsWith("tarjeta") && u4.length !== 4) return setMsg({ t: "error", m: "Captura los últimos 4 dígitos" });
-    const { data, error } = await supabase.rpc("registrar_abono", { p_venta: sel.id, p_ubic: ubicacion.id, p_metodo: metodo, p_monto: Number(monto), p_ultimos4: u4 || null });
+    const { data, error } = await cli.rpc("registrar_abono", { p_venta: sel.id, p_ubic: ubicacion.id, p_metodo: metodo, p_monto: Number(monto), p_ultimos4: u4 || null });
     if (error) return setMsg({ t: "error", m: errorTexto(error) });
     const d = data as { pagado: number; pendiente: number; estatus: string };
     if (d.estatus === "liquidada") avisar("apartado_liquidado", sel.id);
@@ -60,6 +65,7 @@ export default function Apartados() {
   return (
     <div className="space-y-4">
       <h1 className="font-serif text-4xl">Apartados</h1>
+      {quien.rol !== "admin" && <BarraQuien q={quien} salir={salir} />}
       {res && !q && <div className="grid gap-3 sm:grid-cols-4">
         {([["Por cobrar", $(res.saldo), `${res.numero} apartados abiertos`, "todos"], ["Sin abono hace más de 30 días", $(res.saldo_atrasado), `${res.atrasados} clientes por recuperar`, "atrasados"],
           ["Casi liquidados", String(res.casi), "llevan 70% o más: a un abono de entregar", "casi"], ["Nuevos esta semana", String(lista.filter((a) => a.dias_abierto <= 7).length), "dales seguimiento desde ya", "recientes"]] as const).map(([t, v, n, f]) =>
