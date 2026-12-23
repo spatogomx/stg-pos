@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 
-type Prod = { producto_id: number; cantidad: number; productos: { nombre: string; sku: string; es_paquete: boolean } };
+type Prod = { producto_id: number; cantidad: number; productos: { nombre: string; sku: string; es_paquete: boolean; activo?: boolean } };
 
 // Ticket de 80 mm con todos los productos de la sucursal, en el mismo orden y con el mismo número que la pantalla de conteo.
 // Administración decide por sucursal si trae las piezas que debe haber o si sale en blanco (conteo a ciegas).
@@ -15,11 +15,11 @@ export default function ListaConteo() {
   useEffect(() => { (async () => {
     const [u, i] = await Promise.all([
       supabase.from("ubicaciones").select("nombre,lista_con_cantidades").eq("id", id).single(),
-      supabase.from("inventario").select("producto_id,cantidad,productos(nombre,sku,es_paquete)").eq("ubicacion_id", id),
+      supabase.from("inventario").select("producto_id,cantidad,productos(nombre,sku,es_paquete,activo)").eq("ubicacion_id", id),
     ]);
     if (u.error || i.error) return setError("No se pudo preparar la lista");
     setSuc(u.data as never);
-    setProds(((i.data as unknown as Prod[]) || []).filter((p) => !p.productos.es_paquete).sort((a, b) => a.productos.nombre.localeCompare(b.productos.nombre)));
+    setProds(((i.data as unknown as Prod[]) || []).filter((p) => !p.productos.es_paquete && p.productos.activo !== false).sort((a, b) => a.productos.nombre.localeCompare(b.productos.nombre)));
   })(); }, [id]);
   useEffect(() => { if (prods && new URLSearchParams(window.location.search).get("imprimir") === "1") setTimeout(() => window.print(), 300); }, [prods]);
 
