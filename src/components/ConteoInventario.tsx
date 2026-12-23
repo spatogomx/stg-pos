@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { inputBase } from "./ui";
+import { imprimirListaConteo } from "@/lib/impresora";
 
 export type ConteoLinea = { producto_id: number; contado: string; comentario: string };
 type Prod = { producto_id: number; cantidad: number; productos: { nombre: string; imagen_url: string | null; es_paquete: boolean } };
@@ -39,6 +40,7 @@ export default function ConteoInventario({ ubicacionId, onCambio }: { ubicacionI
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [c, prods, completo]);
 
+  const num = useMemo(() => Object.fromEntries(prods.map((p, k) => [p.producto_id, k + 1])), [prods]);
   const vista = useMemo(() => prods.filter((p) => !q || p.productos.nombre.toLowerCase().includes(q.toLowerCase())), [prods, q]);
   const poner = (id: number, k: "contado" | "comentario", v: string) => setC((x) => ({ ...x, [id]: { contado: x[id]?.contado ?? "", comentario: x[id]?.comentario ?? "", [k]: v } }));
 
@@ -47,7 +49,10 @@ export default function ConteoInventario({ ubicacionId, onCambio }: { ubicacionI
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-stone-600">Cuenta cada producto físicamente y escribe las piezas. <b>{contados} de {prods.length}</b> contados
           {faltantes.length > 0 && <span className="text-[#7a2e22]"> · {faltantes.length} con faltante</span>}</p>
-        <input className={inputBase + " w-56 py-1.5"} placeholder="Buscar producto" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => imprimirListaConteo(ubicacionId)} className="rounded-xl border border-oro/60 bg-white px-3 py-1.5 text-sm font-medium hover:bg-crema">🖨 Imprimir lista para contar</button>
+          <input className={inputBase + " w-56 py-1.5"} placeholder="Buscar producto" value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
         {vista.map((p) => {
@@ -60,7 +65,7 @@ export default function ConteoInventario({ ubicacionId, onCambio }: { ubicacionI
                   : <div className="flex h-20 w-full items-center justify-center rounded-lg bg-crema text-xs text-stone-400">Sin foto</div>}
                 {e === "falta" && <div className="absolute inset-0 rounded-lg bg-[#b3261e]/45 mix-blend-multiply" />}
               </div>
-              <div className="mt-1.5 line-clamp-2 min-h-[2.5rem] text-xs font-medium leading-snug">{p.productos.nombre}</div>
+              <div className="mt-1.5 line-clamp-2 min-h-[2.5rem] text-xs font-medium leading-snug"><span className="mr-1 font-bold text-oro-oscuro">{num[p.producto_id]}.</span>{p.productos.nombre}</div>
               <input className={`mt-1 w-full rounded-lg border px-2 py-1.5 text-center text-lg font-semibold ${e === "falta" ? "border-[#7a2e22]" : "border-linea"}`} inputMode="numeric" placeholder="Piezas"
                 value={c[p.producto_id]?.contado ?? ""} onChange={(ev) => poner(p.producto_id, "contado", ev.target.value.replace(/\D/g, ""))} />
               {e === "falta" && (

@@ -11,3 +11,12 @@ export function imprimirRecibo(ventaId: number) {
   document.body.appendChild(f);
   setTimeout(() => f.remove(), 60000);
 }
+
+// Lista de conteo de inventario de la sucursal, en el mismo orden que la pantalla de apertura
+export function imprimirListaConteo(ubicacionId: number) {
+  const f = document.createElement("iframe");
+  f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
+  f.src = `/lista-conteo/${ubicacionId}?imprimir=1`;
+  document.body.appendChild(f);
+  setTimeout(() => f.remove(), 60000);
+}

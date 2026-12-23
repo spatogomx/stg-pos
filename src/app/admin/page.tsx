@@ -202,17 +202,22 @@ function Config() {
   const [conteoOblig, setConteoOblig] = useState(true);
   const [telCorp, setTelCorp] = useState("");
   const [msg, setMsg] = useState("");
-  const [ubics, setUbics] = useState<{ id: number; nombre: string; cabinas: number }[]>([]);
+  const [ubics, setUbics] = useState<{ id: number; nombre: string; cabinas: number; lista_con_cantidades: boolean }[]>([]);
   useEffect(() => { (async () => {
     const { data } = await supabase.from("config").select("valor").eq("clave", "anticipo_minimo_pct").single(); if (data) setPct(String(data.valor));
     const { data: u2 } = await supabase.from("config").select("valor").eq("clave", "umbral_venta_grande").maybeSingle(); if (u2) setUmbral(String(u2.valor));
     const { data: co } = await supabase.from("config").select("valor").eq("clave", "conteo_obligatorio").maybeSingle(); if (co) setConteoOblig(co.valor !== false && co.valor !== "false");
     const { data: tc } = await supabase.from("config").select("valor").eq("clave", "telefono_corporativo").maybeSingle(); if (tc) setTelCorp(String(tc.valor || ""));
-    const { data: u } = await supabase.from("ubicaciones").select("id,nombre,cabinas").neq("tipo", "bodega").order("id"); setUbics(u || []);
+    const { data: u } = await supabase.from("ubicaciones").select("id,nombre,cabinas,lista_con_cantidades").neq("tipo", "bodega").order("id"); setUbics(u || []);
   })(); }, []);
   const guardarCabinas = async (id: number, n: number) => {
     const { error } = await supabase.from("ubicaciones").update({ cabinas: n }).eq("id", id);
     setMsg(error ? error.message : "Cabinas actualizadas"); if (!error) setUbics(ubics.map((u) => (u.id === id ? { ...u, cabinas: n } : u)));
+  };
+  const guardarLista = async (id: number, v: boolean) => {
+    const { error } = await supabase.from("ubicaciones").update({ lista_con_cantidades: v }).eq("id", id);
+    setMsg(error ? error.message : v ? "La lista impresa trae las piezas que debe haber" : "La lista impresa sale en blanco (conteo a ciegas)");
+    if (!error) setUbics(ubics.map((u) => (u.id === id ? { ...u, lista_con_cantidades: v } : u)));
   };
   const guardar = async () => {
     const { error } = await supabase.from("config").update({ valor: Number(pct), actualizado: new Date().toISOString() }).eq("clave", "anticipo_minimo_pct");
@@ -242,6 +247,18 @@ function Config() {
               <select className="rounded border px-2 py-1" value={u.cabinas} onChange={(e) => guardarCabinas(u.id, Number(e.target.value))}>
                 {[0, 1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
               </select>
+            </label>
+          ))}
+        </div>
+      </div>
+      <div className="mt-6">
+        <div className="mb-2 font-medium">Lista de conteo impresa</div>
+        <p className="mb-2 text-sm text-stone-500">Al abrir el día se imprime la lista de productos para contar. Con la casilla marcada trae las piezas que debe haber y el equipo solo pone palomita; si ves que no cuentan bien, desmárcala y la lista sale en blanco para que cuenten a ciegas.</p>
+        <div className="grid gap-2 sm:grid-cols-3">
+          {ubics.map((u) => (
+            <label key={u.id} className="flex items-center justify-between gap-2 rounded-xl border border-linea px-3 py-2 text-sm">
+              <span>{u.nombre}</span>
+              <span className="flex items-center gap-1.5"><input type="checkbox" checked={u.lista_con_cantidades !== false} onChange={(e) => guardarLista(u.id, e.target.checked)} />Con cantidades</span>
             </label>
           ))}
         </div>
