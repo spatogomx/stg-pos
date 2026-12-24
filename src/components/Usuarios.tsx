@@ -22,7 +22,7 @@ export default function Usuarios() {
   const puedo = DA[yo?.rol || ""] || [];
   const [us, setUs] = useState<U[]>([]);
   const [msg, setMsg] = useState<{ t: "error" | "ok"; m: string } | null>(null);
-  const [nuevo, setNuevo] = useState({ usuario: "", nombre: "", rol: puedo[0] || "asesor" });
+  const [nuevo, setNuevo] = useState({ usuario: "", nombre: "", rol: (puedo.includes("asesor") ? "asesor" : puedo[0]) || "asesor" });
   const [pass, setPass] = useState<Record<string, string>>({});
   const [verInactivos, setVerInactivos] = useState(false);
   const cargar = useCallback(async () => {
