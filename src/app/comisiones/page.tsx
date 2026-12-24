@@ -7,7 +7,8 @@ import { useSesion } from "@/lib/sesion";
 
 type Det = { dia: string; sucursal: string; venta: number; base: number; porcentaje: number; comision: number };
 type Fila = { usuario_id: string; nombre: string; nivel: string; esquema: string; fecha_ingreso: string | null; venta: number; comision: number;
-  apoyo: number; etiqueta_apoyo: string | null; ajustes: number; lista_ajustes: { id: number; concepto: string; monto: number }[]; total: number; detalle: Det[] };
+  apoyo: number; etiqueta_apoyo: string | null; ajustes: number; lista_ajustes: { id: number; concepto: string; monto: number }[]; total: number; detalle: Det[];
+  descuentos?: { codigo: string; fecha: string; sucursal: string; total: number; minimo: number; bajo_minimo: number; msi: number | null; pct_msi: number; porcentaje: number; cobrado: number; quitado: number }[]; venta_quitada?: number };
 type Nomina = { cerrada: boolean; cerrada_el?: string; cerrada_por?: string; filas: Fila[] };
 type Tramo = { esquema: string; nivel: string; desde: number; porcentaje: number };
 
@@ -81,13 +82,13 @@ function NominaSemanal({ esAdmin }: { esAdmin: boolean }) {
         {err && <div className="mb-3"><Aviso tipo="error">{err}</Aviso></div>}
         {n?.cerrada ? <div className="mb-3"><Aviso tipo="ok">Semana cerrada {n.cerrada_el ? `el ${new Date(n.cerrada_el).toLocaleString("es-MX")}` : ""}{n.cerrada_por ? ` por ${n.cerrada_por}` : ""}. Estos montos ya no cambian.
           {esAdmin && <button onClick={reabrir} className="ml-2 underline">Reabrir</button>}</Aviso></div>
-          : <p className="mb-3 text-sm text-stone-500">Se calcula con lo cobrado de lunes a domingo (ventas y abonos), según el nivel y esquema de cada asesor. Islas sobre el total con IVA; tiendas sobre ÷1.16 (Brandon y LeoM ÷1.08). Apoyo a nuevos: semanas 1–8 $500, desde la 9 y hasta 4 meses $1,000.{!terminada && <b> La semana sigue en curso.</b>}</p>}
+          : <p className="mb-3 text-sm text-stone-500">Se calcula con lo cobrado de lunes a domingo (ventas y abonos), según el nivel y esquema de cada asesor. Islas sobre el total con IVA; tiendas sobre ÷1.16 (Brandon y LeoM ÷1.08). Apoyo a nuevos: semanas 1–8 $500, desde la 9 y hasta 4 meses $1,000. Ventas debajo del mínimo: lo que faltó se resta de la venta (cobró $4,500 con mínimo de $5,000 → se paga sobre $4,000). Ventas a MSI sin el extra: se resta el % que administración ponga en Escalas.{!terminada && <b> La semana sigue en curso.</b>}</p>}
         <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead><tr className="text-left text-xs text-stone-500"><th className="py-1">Asesor</th><th>Nivel</th><th>Esquema</th><th className="text-right">Venta cobrada</th><th className="text-right">Comisión</th><th className="text-right">Apoyo nuevos</th><th className="text-right">Ajustes</th><th className="text-right">Total</th></tr></thead>
           <tbody>{filas.map((f) => (<Fragment key={f.usuario_id}>
             <tr className="cursor-pointer border-t border-crema hover:bg-crema/40" onClick={() => setAbierto(abierto === f.usuario_id ? null : f.usuario_id)}>
               <td className="py-1.5 font-medium">{abierto === f.usuario_id ? "▾" : "▸"} {f.nombre}</td><td>{f.nivel}</td><td className="text-xs">{ESQ[f.esquema] || f.esquema}</td>
-              <td className="text-right">{$(f.venta)}</td><td className="text-right">{$(f.comision)}</td>
+              <td className="text-right">{$(f.venta)}{f.venta_quitada ? <div className="text-xs text-red-700">−{$(f.venta_quitada)} por descuentos</div> : null}</td><td className="text-right">{$(f.comision)}</td>
               <td className="text-right">{f.apoyo ? <>{$(f.apoyo)} <span className="text-xs text-stone-500">{f.etiqueta_apoyo}</span></> : "—"}</td>
               <td className={`text-right ${f.ajustes < 0 ? "text-red-700" : ""}`}>{f.ajustes ? $(f.ajustes) : "—"}</td>
               <td className="text-right font-semibold">{$(f.total)}</td>
@@ -95,6 +96,8 @@ function NominaSemanal({ esAdmin }: { esAdmin: boolean }) {
             {abierto === f.usuario_id && <tr className="bg-crema/30"><td colSpan={8} className="px-3 py-2 text-xs">
               {f.detalle.length === 0 && <div className="text-stone-500">Sin venta esta semana.</div>}
               {f.detalle.map((d, i) => <div key={i}>{corto(d.dia)} · {d.sucursal}: venta {$(d.venta)} · base {$(d.base)} × {d.porcentaje ?? 0}% = <b>{$(d.comision ?? 0)}</b></div>)}
+              {(f.descuentos || []).length > 0 && <div className="mt-2 rounded-lg bg-[#fbf1ee] px-2 py-1.5"><b className="text-[#7a2e22]">Ventas con descuento en la base</b>
+                {(f.descuentos || []).map((d, i) => <div key={i}>{corto(d.fecha)} · {d.codigo} · {d.sucursal}: cobró {$(d.total)}{Number(d.bajo_minimo) > 0 && <> · {$(d.bajo_minimo)} debajo del mínimo ({$(d.minimo)})</>}{Number(d.pct_msi) > 0 && <> · {d.msi} MSI sin el extra: −{d.pct_msi}%</>}{Number(d.porcentaje) < 100 && <> · le toca {d.porcentaje}%</>} → se le quitan <b>{$(d.quitado)}</b> de la venta</div>)}</div>}
               {f.lista_ajustes.map((a) => <div key={a.id} className="mt-1">Ajuste: {a.concepto} <b>{$(a.monto)}</b>{!n?.cerrada && <button onClick={() => borrar(a.id)} className="ml-2 text-red-700 underline">quitar</button>}</div>)}
             </td></tr>}
           </Fragment>))}
@@ -137,6 +140,7 @@ function Escalas({ esAdmin }: { esAdmin: boolean }) {
   const grupos = tramos.reduce<Record<string, Tramo[]>>((m, t) => { const k = `${t.esquema}|${t.nivel}`; (m[k] = m[k] || []).push(t); return m; }, {});
   return (
     <div className="grid gap-4 lg:grid-cols-2">
+      <DescuentosMSI esAdmin={esAdmin} />
       <Tarjeta titulo="Escalas de comisión">
         {msg && <div className="mb-2"><Aviso tipo={msg.startsWith("No") ? "error" : "ok"}>{msg}</Aviso></div>}
         <p className="mb-2 text-sm text-stone-500">El % aplica a toda la venta del periodo al alcanzar el escalón. Islas: venta del día; tienda y especial: venta de la semana.{esAdmin ? " Cambia un valor y sal de la casilla para guardarlo." : ""}</p>
@@ -154,5 +158,30 @@ function Escalas({ esAdmin }: { esAdmin: boolean }) {
           <tbody>{us.filter((u) => u.rol !== "admin").map((u) => <tr key={u.id} className="border-t border-crema"><td className="py-1">{u.nombre}</td><td>{u.nivel || "N1"}</td><td className="text-xs">{ESQ[u.esquema] || u.esquema}</td><td className="text-xs">{u.fecha_ingreso || "—"}</td></tr>)}</tbody></table>
       </Tarjeta>
     </div>
+  );
+}
+
+// Descuento en la base de comisión por vender a MSI sin cobrar el extra (lo decide administración)
+function DescuentosMSI({ esAdmin }: { esAdmin: boolean }) {
+  const [c, setC] = useState<Record<string, number> | null>(null); const [msg, setMsg] = useState("");
+  useEffect(() => { supabase.rpc("comision_msi_config", { p: null }).then(({ data, error }) => { if (!error) setC(data as Record<string, number>); }); }, []);
+  const guardar = async (k: string, v: string) => {
+    const n = { ...(c || {}), [k]: Number(v) || 0 };
+    const { data, error } = await supabase.rpc("comision_msi_config", { p: n });
+    setMsg(error ? "No se guardó: " + error.message : "Guardado"); if (!error) setC(data as Record<string, number>);
+  };
+  if (!c) return null;
+  return (
+    <Tarjeta titulo="Descuentos en la base de comisión">
+      {msg && <div className="mb-2"><Aviso tipo={msg.startsWith("No") ? "error" : "ok"}>{msg}</Aviso></div>}
+      <p className="mb-3 text-sm text-stone-600"><b>Debajo del mínimo:</b> lo que faltó para llegar al mínimo se resta de la venta. Si el mínimo era $5,000 y se cobró $4,500, la comisión se calcula sobre $4,000 en la escala que corresponda.</p>
+      <p className="mb-3 text-sm text-stone-600"><b>Meses sin intereses:</b> si se cobró a meses y el extra sobre el mínimo no alcanzó a cubrir la comisión del banco (con las tasas del estado de resultados), se resta este % de la venta. En 0% no se descuenta.</p>
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">{["3", "6", "9", "12", "18", "24"].map((k) => (
+        <label key={k} className="text-xs text-stone-500">{k} MSI
+          {esAdmin ? <div className="flex items-center gap-1"><input className="w-full rounded border border-linea px-2 py-1.5 text-sm text-carbon" inputMode="decimal" defaultValue={c[k] ?? 0} onBlur={(e) => Number(e.target.value) !== Number(c[k] ?? 0) && guardar(k, e.target.value)} />%</div>
+            : <div className="text-sm font-semibold text-carbon">{c[k] ?? 0}%</div>}
+        </label>))}</div>
+      <p className="mt-2 text-xs text-stone-500">Aplica a ventas cobradas en este POS (no a las de MasterPOS), proporcional a cada pago y al % de cada asesor. En la nómina se ve el detalle de cada venta.</p>
+    </Tarjeta>
   );
 }
