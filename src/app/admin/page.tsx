@@ -82,13 +82,13 @@ function Productos() {
   const cargarPreparadas = async () => {
     const r = await fetch("/carga-fotos/manifest.json", { cache: "no-store" });
     if (!r.ok) return setMsg("No hay fotos preparadas");
-    const lista: { archivo: string; sku: string; nombre?: string }[] = await r.json();
+    const lista: { archivo: string; sku: string; nombre?: string; forzar?: boolean }[] = await r.json();
     let ok = 0, yaTenia = 0; const sinProducto: string[] = []; const errores: string[] = [];
     for (const it of lista) {
       const mismos = ps.filter((x) => x.sku === it.sku);
       const p = it.nombre ? mismos.find((x) => x.nombre.toLowerCase() === it.nombre!.toLowerCase()) : mismos.length === 1 ? mismos[0] : undefined;
       if (!p) { sinProducto.push(it.archivo); continue; }
-      if (p.imagen_url) { yaTenia++; continue; }
+      if (p.imagen_url && !it.forzar) { yaTenia++; continue; }
       setMsg(`Subiendo ${p.nombre}…`);
       const b = await fetch(`/carga-fotos/${it.archivo}`).then((x) => x.blob());
       const e = await subirFoto(p, new File([b], it.archivo, { type: "image/jpeg" }));
