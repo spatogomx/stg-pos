@@ -50,6 +50,18 @@ function Productos() {
   const [marca, setMarca] = useState("");
   const [sucFiltro, setSucFiltro] = useState(0);
   const [abiertoSuc, setAbiertoSuc] = useState<number | null>(null);
+  const [editando, setEditando] = useState<number | null>(null);
+  const [form, setForm] = useState({ nombre: "", sku: "", proveedor: "", costo: "" });
+  const editar = (p: P) => { setEditando(editando === p.id ? null : p.id); setForm({ nombre: p.nombre, sku: p.sku, proveedor: p.proveedor || "", costo: String(p.costo) }); };
+  const guardarDatos = async (p: P) => {
+    const cambios = { nombre: form.nombre.trim(), sku: form.sku.trim(), proveedor: form.proveedor.trim() || null, costo: Number(form.costo) };
+    if (!cambios.nombre || !cambios.sku) return setMsg("El nombre y el SKU no pueden quedar vacíos");
+    if (!Number.isFinite(cambios.costo) || cambios.costo < 0) return setMsg("Revisa el costo");
+    const { error } = await supabase.from("productos").update(cambios).eq("id", p.id);
+    if (error) return setMsg(error.message.includes("duplicate") ? `El SKU ${cambios.sku} ya lo tiene otro producto` : error.message);
+    setPs(ps.map((x) => (x.id === p.id ? { ...x, ...cambios } : x)));
+    setMsg(`${cambios.nombre} actualizado`); setEditando(null);
+  };
   const [ubics, setUbics] = useState<{ id: number; nombre: string; tipo: string }[]>([]);
   // pza[producto][ubicacion] = piezas (existe el renglón = va en esa sucursal), excl = quitados con piezas
   const [pza, setPza] = useState<Record<number, Record<number, number>>>({});
@@ -155,6 +167,7 @@ function Productos() {
         <button onClick={copiarSinFoto} className="rounded-lg border border-linea bg-white px-2.5 py-1 text-xs">Copiar lista</button>
       </div>
       {msg && <p className="mb-2 text-sm text-oro-oscuro">{msg}</p>}
+      <datalist id="marcas-lista">{marcas.filter((m) => m !== "Sin marca").map((m) => <option key={m} value={m} />)}</datalist>
       <table className="w-full text-sm">
         <thead><tr className="text-left text-stone-500"><th>Foto</th><th>Producto</th><th>SKU</th><th>Marca</th><th className="text-right">Existencia</th><th className="text-right">Costo</th><th className="text-right">Mínimo</th><th className="text-right">Lista</th><th>Tester</th><th>Activo</th><th>Sucursales</th><th>Modo de uso</th></tr></thead>
         <tbody>{(soloSinFoto ? sinFoto : ps).filter((p) => (!q || p.nombre.toLowerCase().includes(q.toLowerCase()) || p.sku.includes(q)) && (!marca || (p.proveedor || "Sin marca") === marca) && (!sucFiltro || va(p.id, sucFiltro))).map((p) => [
@@ -165,7 +178,7 @@ function Productos() {
                 <input type="file" accept="image/*" capture="environment" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) { const r = await subirFoto(p, f); setMsg(r || `Foto de ${p.nombre} actualizada`); } }} />
               </label>
             </td>
-            <td className="py-1">{p.nombre}</td><td>{p.sku}</td><td>{p.proveedor}</td><td className="text-right">{exist[p.id] ?? 0}</td><td className="text-right">{$(p.costo)}</td>
+            <td className="py-1">{p.nombre} <button className="ml-1 text-xs text-oro-oscuro underline" onClick={() => editar(p)}>{editando === p.id ? "Cerrar" : "Editar"}</button></td><td>{p.sku}</td><td>{p.proveedor}</td><td className="text-right">{exist[p.id] ?? 0}</td><td className="text-right">{$(p.costo)}</td>
             {(["precio_minimo", "precio_lista"] as const).map((c) => (
               <td key={c} className="text-right"><input className="w-28 rounded border px-2 py-1 text-right" defaultValue={p[c]} onBlur={(e) => Number(e.target.value) !== Number(p[c]) && guardar(p, c, e.target.value)} /></td>
             ))}
@@ -174,6 +187,18 @@ function Productos() {
             <td><button className="text-xs text-oro-oscuro underline" onClick={() => setAbiertoSuc(abiertoSuc === p.id ? null : p.id)}>{cuantas(p.id)} de {sucursales.length}</button></td>
             <td><button className={`text-xs underline ${p.modo_uso ? "text-oro-oscuro" : "text-stone-400"}`} onClick={() => setUso(uso === p.id ? null : p.id)}>{p.modo_uso ? "Editar" : "Agregar"}</button></td>
           </tr>,
+          editando === p.id && (
+            <tr key={`e${p.id}`} className="bg-crema/40"><td colSpan={12} className="px-3 py-3">
+              <div className="grid gap-2 sm:grid-cols-[2fr_1fr_1fr_1fr_auto] sm:items-end">
+                <label className="text-xs text-stone-500">Nombre<input className={inputCls} value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} /></label>
+                <label className="text-xs text-stone-500">SKU<input className={inputCls} value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} /></label>
+                <label className="text-xs text-stone-500">Marca<input className={inputCls} list="marcas-lista" value={form.proveedor} onChange={(e) => setForm({ ...form, proveedor: e.target.value })} /></label>
+                <label className="text-xs text-stone-500">Costo<input className={inputCls} inputMode="decimal" value={form.costo} onChange={(e) => setForm({ ...form, costo: e.target.value.replace(/[^0-9.]/g, "") })} /></label>
+                <Btn onClick={() => guardarDatos(p)}>Guardar</Btn>
+              </div>
+              <p className="mt-2 text-xs text-stone-500">Los precios, el tester, si está activo y las sucursales se cambian directo en el renglón. Cada cambio queda registrado en la bitácora.</p>
+            </td></tr>
+          ),
           abiertoSuc === p.id && (
             <tr key={`s${p.id}`} className="bg-crema/40"><td colSpan={12} className="px-3 py-3">
               <div className="mb-2 flex flex-wrap items-center gap-3 text-sm">
