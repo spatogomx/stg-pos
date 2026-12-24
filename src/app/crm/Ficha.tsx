@@ -221,10 +221,10 @@ function Agendar({ f, sucursales, onOk, onError }: { f: Fila; sucursales: Sucurs
   const [canal, setCanal] = useState("llamada"); const [nota, setNota] = useState(""); const [ocupado, setOcupado] = useState(false);
   const [asesor, setAsesor] = useState(""); const [asesores, setAsesores] = useState<Persona[]>([]);
   const [ocupadas, setOcupadas] = useState<{ inicio: string; cliente_nombre: string }[]>([]);
-  const [huecos, setHuecos] = useState<{ dia: string; libres: string[] }[]>([]); const [manual, setManual] = useState(false);
+  const [huecos, setHuecos] = useState<{ dia: string; libres: string[]; sin_facialista?: string[] }[]>([]); const [manual, setManual] = useState(false); const [vip, setVip] = useState(false);
   useEffect(() => { if (!ubic) return setHuecos([]);
     supabase.rpc("crm_huecos", { p_ubic: ubic, p_desde: hoyMX(), p_dias: 7, p_dur: dur }).then(({ data }) => {
-      const h = (data as { dia: string; libres: string[] }[]) || []; setHuecos(h);
+      const h = (data as { dia: string; libres: string[]; sin_facialista?: string[] }[]) || []; setHuecos(h);
       const primero = h.find((x) => x.libres.length); if (primero && !h.some((x) => x.dia === dia && x.libres.includes(hr))) { setDia(primero.dia); setHr(primero.libres[0]); }
     }); }, [ubic, dur]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { supabase.from("usuarios").select("id,nombre").eq("activo", true).order("nombre").then(({ data }) => setAsesores((data as Persona[]) || [])); }, []);
@@ -237,7 +237,7 @@ function Agendar({ f, sucursales, onOk, onError }: { f: Fila; sucursales: Sucurs
     if (!ubic) return onError("Elige la sucursal");
     if (asesor.trim() && !quien) return onError("Elige al asesor de la lista o deja el campo vacío");
     setOcupado(true);
-    const { data, error } = await supabase.rpc("crm_agendar", { p: { op: f.id, canal, ubicacion_id: ubic, fecha: dia, hora: hr, duracion: dur, facialista: quien?.id || "", nota } });
+    const { data, error } = await supabase.rpc("crm_agendar", { p: { op: f.id, canal, ubicacion_id: ubic, fecha: dia, hora: hr, duracion: dur, facialista: quien?.id || "", nota, vip } });
     setOcupado(false);
     if (error) return onError(errorTexto(error));
     const id = (data as { cita_id: number }).cita_id; if (id) avisar("cita_nueva", id);
@@ -252,8 +252,11 @@ function Agendar({ f, sucursales, onOk, onError }: { f: Fila; sucursales: Sucurs
           <button key={h.dia} type="button" onClick={() => { setDia(h.dia); if (h.libres[0]) setHr(h.libres[0]); }} disabled={!h.libres.length}
             className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-xs ${dia === h.dia ? "border-carbon bg-carbon text-oro-claro" : "border-linea bg-white disabled:opacity-40"}`}>
             {fechaCorta(h.dia)}<div className="text-[10px] opacity-75">{h.libres.length ? `${h.libres.length} libres` : "lleno"}</div></button>))}</div>
-        <div className="flex flex-wrap gap-1.5">{(huecos.find((h) => h.dia === dia)?.libres || []).map((t) => (
-          <button key={t} type="button" onClick={() => setHr(t)} className={`rounded-lg border px-2.5 py-1.5 text-sm tabular-nums ${hr === t ? "border-carbon bg-carbon text-oro-claro" : "border-linea bg-white hover:border-oro"}`}>{t}</button>))}</div>
+        <div className="flex flex-wrap gap-1.5">{(huecos.find((h) => h.dia === dia)?.libres || []).map((t) => {
+          const isla = huecos.find((h) => h.dia === dia)?.sin_facialista?.includes(t);
+          return <button key={t} type="button" onClick={() => setHr(t)} title={isla ? "Solo queda cabina sin facialista o la VIP" : undefined}
+            className={`rounded-lg border px-2.5 py-1.5 text-sm tabular-nums ${hr === t ? "border-carbon bg-carbon text-oro-claro" : isla ? "border-[#d2a85a] bg-[#fbefd6] hover:border-oro" : "border-linea bg-white hover:border-oro"}`}>{t}</button>; })}</div>
+        {(huecos.find((h) => h.dia === dia)?.sin_facialista?.length ?? 0) > 0 && <p className="text-xs text-stone-500">En amarillo: a esa hora no hay facialista libre; la atiende un asesor de isla o va a la VIP. Mejor ofrece primero los blancos.</p>}
         <button type="button" className="text-xs text-stone-500 underline" onClick={() => setManual(true)}>Otra fecha u hora</button>
       </div>}
       <div className="grid grid-cols-2 gap-2">
@@ -263,6 +266,7 @@ function Agendar({ f, sucursales, onOk, onError }: { f: Fila; sucursales: Sucurs
         <Campo label="Se agendó por"><select className={inputCls} value={canal} onChange={(e) => setCanal(e.target.value)}><option value="llamada">Llamada</option><option value="whatsapp">WhatsApp</option></select></Campo>
       </div>
       {s && (manual || !huecos.length) && <p className="text-sm text-stone-600">{ocupadas.length === 0 ? "Sin citas ese día." : `Ocupado: ${ocupadas.map((o) => hora(o.inicio)).join(", ")}.`} {s.cabinas > 1 ? `Caben ${s.cabinas} a la vez.` : "Cabe una a la vez."}</p>}
+      {s && s.cabinas > 2 && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={vip} onChange={(e) => setVip(e.target.checked)} /> Facial doble o con intención de venta fuerte (cabina VIP)</label>}
       <Campo label="Asesor (opcional)"><input list="crm-asesores" className={inputCls} placeholder="Escribe el nombre" value={asesor} onChange={(e) => setAsesor(e.target.value)} /></Campo>
       <datalist id="crm-asesores">{asesores.map((a) => <option key={a.id} value={a.nombre} />)}</datalist>
       <input className={inputCls} placeholder="Nota para la sucursal (opcional)" value={nota} onChange={(e) => setNota(e.target.value)} />

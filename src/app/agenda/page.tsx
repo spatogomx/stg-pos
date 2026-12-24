@@ -12,14 +12,35 @@ type Ubic = { id: number; nombre: string; cabinas: number; tipo: string };
 type Cita = { id: number; ubicacion_id: number; cabina: number; inicio: string; duracion_min: number; cliente_id: number | null; cliente_nombre: string;
   telefono: string | null; servicio: string | null; facialista_id: string | null; estatus: string; notas: string | null };
 
+type Bloqueo = { id: number; desde: string; hasta: string; modo: "cerrada" | "solo_isla"; motivo: string };
+type CabDia = { numero: number; nombre: string | null; tipo: "facialista" | "vip" | "libre"; facialista_id: string | null; facialista: string | null;
+  dias_descanso: number[]; descansa: boolean; bloqueos: Bloqueo[] };
+const DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+const diaMX = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
+// Tramo del bloqueo dentro del día que se está viendo, en minutos
+const tramo = (b: Bloqueo, dia: string): [number, number] => [
+  diaMX(b.desde) < dia ? 0 : minutosMX(b.desde),
+  diaMX(b.hasta) > dia ? 24 * 60 : minutosMX(b.hasta)];
+// Cómo está una cabina en un horario: cerrada · solo_isla · vip · normal
+const estadoEn = (c: CabDia | undefined, dia: string, ini: number, fin: number) => {
+  if (!c) return "normal";
+  const choca = (m: string) => c.bloqueos.some((b) => b.modo === m && tramo(b, dia)[0] < fin && tramo(b, dia)[1] > ini);
+  if (choca("cerrada")) return "cerrada";
+  if (choca("solo_isla") || c.descansa) return "solo_isla";
+  return c.tipo === "vip" ? "vip" : "normal";
+};
+const FONDO: Record<string, string> = { solo_isla: "bg-[#fbefd6]", vip: "bg-[#f3ece0]", cerrada: "bg-stone-200", normal: "" };
+
 const HORA_INI = 10, HORA_FIN = 21, PASO = 30;
 const SLOTS = Array.from({ length: ((HORA_FIN - HORA_INI) * 60) / PASO }, (_, i) => HORA_INI * 60 + i * PASO);
-const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 const minutosMX = (iso: string) => {
   const [h, m] = new Date(iso).toLocaleTimeString("en-GB", { timeZone: "America/Mexico_City", hour: "2-digit", minute: "2-digit" }).split(":").map(Number);
   return h * 60 + m;
 };
-const espacio = (u: Ubic | undefined, n: number) => (u?.tipo === "isla" ? (u.cabinas > 1 ? `Facial ${n}` : "Facial") : `Cabina ${n}`);
+const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+const espacioBase = (u: Ubic | undefined, n: number) => (u?.tipo === "isla" ? (u.cabinas > 1 ? `Facial ${n}` : "Facial") : `Cabina ${n}`);
+let NOMBRES: Record<number, string> = {};
+const espacio = (u: Ubic | undefined, n: number) => NOMBRES[n] || espacioBase(u, n);
 const sumarDias = (d: string, n: number) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const ESTATUS: Record<string, { txt: string; cls: string }> = {
   agendada: { txt: "Agendada", cls: "bg-crema border-oro-claro text-carbon" },
@@ -41,6 +62,8 @@ export default function Agenda() {
   const [sel, setSel] = useState<Cita | null>(null);
   const [msg, setMsg] = useState<{ t: "error" | "ok"; m: string } | null>(null);
   const [verCanceladas, setVerCanceladas] = useState(false);
+  const [cabs, setCabs] = useState<CabDia[]>([]);
+  const [config, setConfig] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -58,7 +81,12 @@ export default function Agenda() {
   const cargar = useCallback(async () => {
     if (!ubicId) return;
     const ini = new Date(`${dia}T00:00:00-06:00`).toISOString(), fin = new Date(`${dia}T23:59:59-06:00`).toISOString();
-    const { data } = await supabase.from("citas").select("*").eq("ubicacion_id", ubicId).gte("inicio", ini).lte("inicio", fin).order("inicio");
+    const [{ data }, { data: cd }] = await Promise.all([
+      supabase.from("citas").select("*").eq("ubicacion_id", ubicId).gte("inicio", ini).lte("inicio", fin).order("inicio"),
+      supabase.rpc("agenda_cabinas", { p_ubic: ubicId, p_dia: dia })]);
+    const cc = (cd as CabDia[]) || [];
+    NOMBRES = Object.fromEntries(cc.filter((c) => c.nombre).map((c) => [c.numero, c.nombre as string]));
+    setCabs(cc);
     setCitas((data as Cita[]) || []);
   }, [ubicId, dia]);
   useEffect(() => { cargar(); setSel(null); setNueva(null); }, [cargar]);
@@ -91,6 +119,7 @@ export default function Agenda() {
           <Btn tipo="secundario" onClick={() => setDia(hoyMX())}>Hoy</Btn>
           <Btn tipo="secundario" onClick={() => setDia(sumarDias(dia, 1))}>›</Btn>
           <input type="date" className={inputBase + " w-44"} value={dia} onChange={(e) => e.target.value && setDia(e.target.value)} />
+          {esGerenteRol(usuario?.rol || "") && ubic?.tipo !== "isla" && <Btn tipo="secundario" onClick={() => { setConfig(!config); setSel(null); setNueva(null); }}>Cabinas y bloqueos</Btn>}
         </div>
       </div>
 
@@ -107,20 +136,40 @@ export default function Agenda() {
       <div className="grid gap-4 xl:grid-cols-[1fr_360px]">
         <Tarjeta titulo={ubic?.nombre} accion={<label className="text-sm text-stone-500"><input type="checkbox" checked={verCanceladas} onChange={(e) => setVerCanceladas(e.target.checked)} /> Ver canceladas</label>}>
           <div className="overflow-x-auto">
-            <div className="grid min-w-[480px]" style={{ gridTemplateColumns: `64px repeat(${ubic?.cabinas || 1}, minmax(160px,1fr))`, gridTemplateRows: `36px repeat(${SLOTS.length}, 34px)` }}>
+            <div className="grid min-w-[480px]" style={{ gridTemplateColumns: `64px repeat(${ubic?.cabinas || 1}, minmax(160px,1fr))`, gridTemplateRows: `52px repeat(${SLOTS.length}, 34px)` }}>
               <div />
-              {Array.from({ length: ubic?.cabinas || 0 }, (_, i) => (
-                <div key={i} className="border-b border-linea pb-2 text-center font-serif text-lg font-semibold" style={{ gridColumn: i + 2, gridRow: 1 }}>{espacio(ubic, i + 1)}</div>
-              ))}
+              {Array.from({ length: ubic?.cabinas || 0 }, (_, i) => {
+                const c = cabs.find((x) => x.numero === i + 1);
+                const sub = !c ? "" : c.descansa ? `Descansa ${c.facialista} · la atiende isla` : c.tipo === "facialista" ? (c.facialista || "Sin facialista asignada") : c.tipo === "vip" ? "VIP · dobles y venta fuerte" : "";
+                return (
+                  <div key={i} className={`border-b border-linea pb-1 text-center ${c?.descansa ? FONDO.solo_isla : c?.tipo === "vip" ? FONDO.vip : ""} rounded-t-lg`} style={{ gridColumn: i + 2, gridRow: 1 }}>
+                    <div className="font-serif text-lg font-semibold leading-tight">{espacio(ubic, i + 1)}</div>
+                    {sub && <div className="truncate px-1 text-[11px] text-stone-500">{sub}</div>}
+                  </div>);
+              })}
               {SLOTS.map((m, r) => (
                 <div key={m} className={`pr-2 text-right text-xs text-stone-400 ${m % 60 === 0 ? "" : "opacity-0"}`} style={{ gridColumn: 1, gridRow: r + 2 }}>{hhmm(m)}</div>
               ))}
-              {Array.from({ length: ubic?.cabinas || 0 }, (_, c) => SLOTS.map((m, r) => (
-                <button key={`${c}-${m}`} title={`Agendar ${hhmm(m)} · ${espacio(ubic, c + 1)}`}
-                  onClick={() => { setSel(null); setMsg(null); setNueva({ cabina: c + 1, min: m }); }}
-                  className={`border-l border-linea transition hover:bg-oro/10 ${m % 60 === 0 ? "border-t border-t-linea" : "border-t border-t-crema border-dashed"}`}
-                  style={{ gridColumn: c + 2, gridRow: r + 2 }} />
-              )))}
+              {Array.from({ length: ubic?.cabinas || 0 }, (_, c) => SLOTS.map((m, r) => {
+                const est = estadoEn(cabs.find((x) => x.numero === c + 1), dia, m, m + PASO);
+                return (
+                  <button key={`${c}-${m}`} title={est === "cerrada" ? "Cabina bloqueada" : `Agendar ${hhmm(m)} · ${espacio(ubic, c + 1)}`}
+                    onClick={() => { setSel(null); setConfig(false);
+                      if (est === "cerrada") return setMsg({ t: "error", m: `${espacio(ubic, c + 1)} está bloqueada a esa hora.` });
+                      setMsg(null); setNueva({ cabina: c + 1, min: m }); }}
+                    className={`border-l border-linea transition hover:bg-oro/10 ${FONDO[est]} ${est === "cerrada" ? "cursor-not-allowed" : ""} ${m % 60 === 0 ? "border-t border-t-linea" : "border-t border-t-crema border-dashed"}`}
+                    style={{ gridColumn: c + 2, gridRow: r + 2 }} />);
+              }))}
+              {cabs.flatMap((c) => c.bloqueos.map((b) => {
+                const [a, z] = tramo(b, dia);
+                const f0 = Math.max(0, Math.floor((a - HORA_INI * 60) / PASO)), f1 = Math.min(SLOTS.length, Math.ceil((z - HORA_INI * 60) / PASO));
+                if (f1 <= f0) return null;
+                return (
+                  <div key={`b${b.id}`} className={`pointer-events-none z-0 m-0.5 flex items-start justify-center rounded-lg border border-dashed px-2 py-1 text-center text-[11px] ${b.modo === "cerrada" ? "border-stone-400 text-stone-600" : "border-[#d2a85a] text-[#7a5a1e]"}`}
+                    style={{ gridColumn: c.numero + 1, gridRow: `${f0 + 2} / ${f1 + 2}` }}>
+                    {b.modo === "cerrada" ? "Bloqueada" : "Sin facialista · isla"} · {b.motivo}
+                  </div>);
+              }))}
               {visibles.map((ct) => {
                 const ini = minutosMX(ct.inicio);
                 const fila = Math.floor((ini - HORA_INI * 60) / PASO);
@@ -139,15 +188,23 @@ export default function Agenda() {
               })}
             </div>
           </div>
-          <p className="mt-3 text-xs text-stone-500">Toca un espacio vacío para agendar. Toca una cita para confirmarla, marcar asistencia o cancelarla.</p>
+          {ubic?.tipo !== "isla" && <div className="mt-3 flex flex-wrap gap-3 text-xs text-stone-600">
+            <span className="flex items-center gap-1.5"><i className="inline-block h-3 w-3 rounded border border-linea bg-white" /> Con facialista</span>
+            <span className="flex items-center gap-1.5"><i className={`inline-block h-3 w-3 rounded ${FONDO.solo_isla}`} /> Sin facialista: la atienden asesores de isla</span>
+            <span className="flex items-center gap-1.5"><i className={`inline-block h-3 w-3 rounded ${FONDO.vip}`} /> VIP: dobles, venta fuerte o cuando las otras están llenas</span>
+            <span className="flex items-center gap-1.5"><i className={`inline-block h-3 w-3 rounded ${FONDO.cerrada}`} /> Bloqueada</span>
+          </div>}
+          <p className="mt-2 text-xs text-stone-500">Toca un espacio vacío para agendar. Toca una cita para confirmarla, marcar asistencia o cancelarla.</p>
         </Tarjeta>
 
         <div className="space-y-4">
-          {nueva && ubic && <NuevaCita ubic={ubic} dia={dia} slot={nueva} servicios={servicios} facialistas={facialistas}
+          {config && ubic && <ConfigCabinas ubic={ubic} dia={dia} cabs={cabs} facialistas={facialistas} onCerrar={() => setConfig(false)}
+            onCambio={async (m) => { if (m) setMsg({ t: "ok", m }); await cargar(); }} onError={(m) => setMsg({ t: "error", m })} />}
+          {nueva && ubic && <NuevaCita ubic={ubic} dia={dia} slot={nueva} servicios={servicios} facialistas={facialistas} cabs={cabs}
             onCancel={() => setNueva(null)} onOk={async (m) => { setNueva(null); setMsg({ t: "ok", m }); await cargar(); }} onError={(m) => setMsg({ t: "error", m })} />}
           {sel && <DetalleCita cita={sel} ubic={ubic} facialistas={facialistas} esGerente={esGerenteRol(usuario?.rol || "")}
             onCambio={async (c) => { setSel(c); await cargar(); }} onError={(m) => setMsg({ t: "error", m })} onCerrar={() => setSel(null)} />}
-          {!nueva && !sel && (
+          {!nueva && !sel && !config && (
             <Tarjeta titulo="Citas del día">
               <ul className="divide-y divide-crema">
                 {visibles.map((c) => (
@@ -166,8 +223,8 @@ export default function Agenda() {
   );
 }
 
-function NuevaCita({ ubic, dia, slot, servicios, facialistas, onCancel, onOk, onError }: {
-  ubic: Ubic; dia: string; slot: { cabina: number; min: number }; servicios: string[]; facialistas: { id: string; nombre: string }[];
+function NuevaCita({ ubic, dia, slot, servicios, facialistas, cabs, onCancel, onOk, onError }: {
+  ubic: Ubic; dia: string; slot: { cabina: number; min: number }; servicios: string[]; facialistas: { id: string; nombre: string }[]; cabs: CabDia[];
   onCancel: () => void; onOk: (m: string) => void; onError: (m: string) => void }) {
   const [cliente, setCliente] = useState<Cliente | null>(null);
   const [cabina, setCabina] = useState(slot.cabina);
@@ -177,7 +234,14 @@ function NuevaCita({ ubic, dia, slot, servicios, facialistas, onCancel, onOk, on
   const [facialista, setFacialista] = useState("");
   const [notas, setNotas] = useState("");
   const [guardando, setGuardando] = useState(false);
-  useEffect(() => { setCabina(slot.cabina); setHora(hhmm(slot.min)); }, [slot]);
+  const [vip, setVip] = useState(false);
+  useEffect(() => { setCabina(slot.cabina); setHora(hhmm(slot.min)); setVip(false); }, [slot]);
+  const [hh, mm] = hora.split(":").map(Number); const ini = hh * 60 + mm;
+  const cab = cabs.find((c) => c.numero === cabina);
+  const est = estadoEn(cab, dia, ini, ini + dur);
+  const cabVip = cabs.find((c) => c.tipo === "vip");
+  // La facialista de la cabina queda sugerida cuando trabaja ese día
+  useEffect(() => { setFacialista(cab && cab.tipo === "facialista" && !cab.descansa && est !== "solo_isla" ? cab.facialista_id || "" : ""); }, [cabina, est]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const guardar = async () => {
     if (!cliente) return onError("Elige o da de alta al cliente");
@@ -205,6 +269,12 @@ function NuevaCita({ ubic, dia, slot, servicios, facialistas, onCancel, onOk, on
             <select className={inputCls} value={cabina} onChange={(e) => setCabina(Number(e.target.value))}>{Array.from({ length: ubic.cabinas }, (_, i) => <option key={i} value={i + 1}>{espacio(ubic, i + 1)}</option>)}</select>
           </Campo>
         </div>
+        {cabVip && <label className="flex items-start gap-2 rounded-xl border border-linea bg-[#f3ece0] p-2 text-sm">
+          <input type="checkbox" className="mt-1" checked={vip} onChange={(e) => { setVip(e.target.checked); if (e.target.checked) setCabina(cabVip.numero); }} />
+          <span>Facial doble o con intención de venta fuerte<span className="block text-xs text-stone-500">Se agenda en {espacio(ubic, cabVip.numero)} y la facialista se mueve a esa cabina.</span></span>
+        </label>}
+        {est === "cerrada" && <Aviso tipo="error">Esa cabina está bloqueada a esa hora. Elige otra.</Aviso>}
+        {est === "solo_isla" && <Aviso tipo="info">{cab?.descansa ? `${cab.facialista} descansa ese día: ` : "Cabina sin facialista a esa hora: "}esta cita la atiende un asesor de isla.</Aviso>}
         <Campo label="Servicio">
           <select className={inputCls} value={servicio} onChange={(e) => setServicio(e.target.value)}>
             <option value="">Facial</option>{servicios.map((s) => <option key={s}>{s}</option>)}
@@ -216,7 +286,7 @@ function NuevaCita({ ubic, dia, slot, servicios, facialistas, onCancel, onOk, on
           </select>
         </Campo>
         <Campo label="Notas"><input className={inputCls} value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Ej. piel sensible, viene con su mamá…" /></Campo>
-        <Btn className="w-full py-3" onClick={guardar} disabled={guardando}>{guardando ? "Guardando…" : "Agendar"}</Btn>
+        <Btn className="w-full py-3" onClick={guardar} disabled={guardando || est === "cerrada"}>{guardando ? "Guardando…" : "Agendar"}</Btn>
       </div>
     </Tarjeta>
   );
@@ -267,5 +337,111 @@ function DetalleCita({ cita, ubic, facialistas, esGerente, onCambio, onError, on
         <Btn tipo="secundario" onClick={() => actualizar({ notas: notas || null })}>Guardar</Btn>
       </div>
     </Tarjeta>
+  );
+}
+
+function ConfigCabinas({ ubic, dia, cabs, facialistas, onCerrar, onCambio, onError }: {
+  ubic: Ubic; dia: string; cabs: CabDia[]; facialistas: { id: string; nombre: string }[];
+  onCerrar: () => void; onCambio: (m?: string) => void; onError: (m: string) => void }) {
+  const [bloqueos, setBloqueos] = useState<(Bloqueo & { numero: number })[]>([]);
+  const cargarB = useCallback(async () => {
+    const { data } = await supabase.from("cabina_bloqueos").select("id,numero,desde,hasta,modo,motivo").eq("ubicacion_id", ubic.id).gte("hasta", new Date().toISOString()).order("desde");
+    setBloqueos((data as (Bloqueo & { numero: number })[]) || []);
+  }, [ubic.id]);
+  useEffect(() => { cargarB(); }, [cargarB, cabs]);
+  const [b, setB] = useState({ numero: 1, desde: dia, hIni: "", hasta: dia, hFin: "", modo: "solo_isla", motivo: "" });
+  useEffect(() => setB((x) => ({ ...x, desde: dia, hasta: dia })), [dia]);
+  const [ocupado, setOcupado] = useState(false);
+
+  const bloquear = async () => {
+    if (!b.motivo.trim()) return onError("Escribe el motivo del bloqueo");
+    const desde = new Date(`${b.desde}T${b.hIni || "00:00"}:00-06:00`).toISOString();
+    const hasta = b.hFin ? new Date(`${b.hasta}T${b.hFin}:00-06:00`).toISOString() : new Date(new Date(`${b.hasta}T00:00:00-06:00`).getTime() + 864e5).toISOString();
+    setOcupado(true);
+    const { data, error } = await supabase.rpc("bloquear_cabina", { p_ubic: ubic.id, p_num: b.numero, p_desde: desde, p_hasta: hasta, p_modo: b.modo, p_motivo: b.motivo });
+    setOcupado(false);
+    if (error) return onError(errorTexto(error));
+    const citas = (data as { citas: { cliente: string; inicio: string }[] }).citas || [];
+    setB({ ...b, motivo: "" });
+    await cargarB();
+    onCambio(citas.length ? `Cabina bloqueada. Ojo: ya había ${citas.length} cita(s) en ese horario (${citas.map((c) => `${c.cliente} ${hhmm(minutosMX(c.inicio))}`).join(", ")}). Muévelas a otra cabina.` : "Cabina bloqueada");
+  };
+  const quitar = async (id: number) => {
+    const { error } = await supabase.rpc("quitar_bloqueo", { p_id: id });
+    if (error) return onError(errorTexto(error));
+    await cargarB(); onCambio("Bloqueo quitado");
+  };
+  const fmt = (iso: string) => new Date(iso).toLocaleString("es-MX", { timeZone: "America/Mexico_City", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+  return (
+    <Tarjeta titulo="Cabinas y bloqueos" accion={<button className="text-sm text-stone-500" onClick={onCerrar}>Cerrar</button>}>
+      <div className="space-y-4">
+        <p className="text-sm text-stone-600">Las citas se acomodan solas en este orden: primero las cabinas con facialista, luego la que atiende isla y al final la VIP.</p>
+        {Array.from({ length: ubic.cabinas }, (_, i) => <CabinaFila key={i} ubic={ubic} numero={i + 1} cab={cabs.find((c) => c.numero === i + 1)} facialistas={facialistas} onCambio={onCambio} onError={onError} />)}
+
+        <div className="rounded-xl border border-linea p-3">
+          <div className="mb-2 font-medium">Bloquear una cabina</div>
+          <div className="grid grid-cols-2 gap-2">
+            <Campo label="Cabina"><select className={inputCls} value={b.numero} onChange={(e) => setB({ ...b, numero: Number(e.target.value) })}>
+              {Array.from({ length: ubic.cabinas }, (_, i) => <option key={i} value={i + 1}>{espacio(ubic, i + 1)}</option>)}</select></Campo>
+            <Campo label="Tipo"><select className={inputCls} value={b.modo} onChange={(e) => setB({ ...b, modo: e.target.value })}>
+              <option value="solo_isla">La atiende isla</option><option value="cerrada">Cerrada</option></select></Campo>
+            <Campo label="Desde"><input type="date" className={inputCls} value={b.desde} onChange={(e) => setB({ ...b, desde: e.target.value, hasta: e.target.value > b.hasta ? e.target.value : b.hasta })} /></Campo>
+            <Campo label="Hora (opcional)"><input type="time" step={900} className={inputCls} value={b.hIni} onChange={(e) => setB({ ...b, hIni: e.target.value })} /></Campo>
+            <Campo label="Hasta"><input type="date" className={inputCls} value={b.hasta} min={b.desde} onChange={(e) => setB({ ...b, hasta: e.target.value })} /></Campo>
+            <Campo label="Hora (opcional)"><input type="time" step={900} className={inputCls} value={b.hFin} onChange={(e) => setB({ ...b, hFin: e.target.value })} /></Campo>
+          </div>
+          <input className={inputCls + " mt-2"} placeholder="Motivo: vacaciones, incapacidad, mantenimiento…" value={b.motivo} onChange={(e) => setB({ ...b, motivo: e.target.value })} />
+          <p className="mt-1 text-xs text-stone-500">Sin horas se bloquea el día completo.</p>
+          <Btn className="mt-2 w-full" disabled={ocupado} onClick={bloquear}>{ocupado ? "Guardando…" : "Bloquear"}</Btn>
+        </div>
+
+        <div>
+          <div className="mb-1 text-xs font-medium uppercase tracking-wider text-stone-500">Bloqueos vigentes</div>
+          <ul className="divide-y divide-crema text-sm">
+            {bloqueos.map((x) => (
+              <li key={x.id} className="flex items-start justify-between gap-2 py-2">
+                <span><b>{espacio(ubic, x.numero)}</b> · {x.modo === "cerrada" ? "Cerrada" : "Sin facialista"} · {x.motivo}
+                  <span className="block text-xs text-stone-500">{fmt(x.desde)} → {fmt(x.hasta)}</span></span>
+                <button className="shrink-0 text-xs text-[#7a2e22] underline" onClick={() => quitar(x.id)}>Quitar</button>
+              </li>))}
+            {bloqueos.length === 0 && <li className="py-3 text-stone-500">Sin bloqueos</li>}
+          </ul>
+        </div>
+      </div>
+    </Tarjeta>
+  );
+}
+
+function CabinaFila({ ubic, numero, cab, facialistas, onCambio, onError }: {
+  ubic: Ubic; numero: number; cab: CabDia | undefined; facialistas: { id: string; nombre: string }[]; onCambio: (m?: string) => void; onError: (m: string) => void }) {
+  const [nombre, setNombre] = useState(cab?.nombre || "");
+  const [tipo, setTipo] = useState<string>(cab?.tipo || "libre");
+  const [fac, setFac] = useState(cab?.facialista_id || "");
+  const [descanso, setDescanso] = useState<string>(cab?.dias_descanso?.[0] != null ? String(cab.dias_descanso[0]) : "");
+  useEffect(() => { setNombre(cab?.nombre || ""); setTipo(cab?.tipo || "libre"); setFac(cab?.facialista_id || ""); setDescanso(cab?.dias_descanso?.[0] != null ? String(cab.dias_descanso[0]) : ""); }, [cab]);
+  const guardar = async () => {
+    if (tipo === "facialista" && !fac) return onError(`Elige la facialista de ${espacioBase(ubic, numero)}`);
+    const { error } = await supabase.rpc("guardar_cabina", { p_ubic: ubic.id, p_num: numero, p_nombre: nombre, p_tipo: tipo, p_facialista: tipo === "facialista" ? fac : null,
+      p_descanso: descanso === "" ? [] : [Number(descanso)] });
+    if (error) return onError(errorTexto(error));
+    onCambio(`${nombre || espacioBase(ubic, numero)} guardada`);
+  };
+  return (
+    <div className="rounded-xl border border-linea p-3">
+      <div className="grid grid-cols-2 gap-2">
+        <Campo label={`Cabina ${numero}`}><input className={inputCls} value={nombre} placeholder={espacioBase(ubic, numero)} onChange={(e) => setNombre(e.target.value)} /></Campo>
+        <Campo label="Uso"><select className={inputCls} value={tipo} onChange={(e) => setTipo(e.target.value)}>
+          <option value="facialista">Facialista fija</option><option value="vip">VIP</option><option value="libre">Libre</option></select></Campo>
+        {tipo === "facialista" && <>
+          <Campo label="Facialista"><select className={inputCls} value={fac} onChange={(e) => setFac(e.target.value)}>
+            <option value="">Elige…</option>{facialistas.map((f) => <option key={f.id} value={f.id}>{f.nombre}</option>)}</select></Campo>
+          <Campo label="Descansa"><select className={inputCls} value={descanso} onChange={(e) => setDescanso(e.target.value)}>
+            <option value="">No descansa</option>{[1, 2, 3, 4, 5, 6, 0].map((d) => <option key={d} value={d}>{DIAS[d]}</option>)}</select></Campo>
+        </>}
+      </div>
+      {tipo === "facialista" && <p className="mt-1 text-xs text-stone-500">El día que descansa, la cabina se pinta y la atienden asesores de isla; las citas se mandan primero a la otra cabina.</p>}
+      <Btn tipo="secundario" className="mt-2 w-full" onClick={guardar}>Guardar</Btn>
+    </div>
   );
 }

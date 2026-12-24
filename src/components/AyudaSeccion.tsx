@@ -33,6 +33,8 @@ const AYUDAS: Record<string, Ayuda> = {
   "/agenda": { titulo: "Agenda de faciales", puntos: [
     "Aquí se agendan y consultan las citas de faciales de la sucursal.",
     "Registra cada cita con el teléfono del cliente para que quede en su historial.",
+    "Colores: amarillo = sin facialista (la atiende un asesor de isla), beige = VIP, gris = bloqueada.",
+    "El gerente configura facialista y día de descanso de cada cabina, y bloquea cabinas, en \"Cabinas y bloqueos\".",
   ] },
   "/recibos": { titulo: "Recibos", puntos: [
     "Aquí están los tickets de la sucursal. Ábrelos para reimprimir o mandar la liga al cliente.",
