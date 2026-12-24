@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { leer, num, dinero } from '../../../lib/inventario/db';
 import { verCostos } from '../../../lib/inventario/acceso';
 import { Kpi, Etiqueta } from '../componentes';
+import Editable from './Editable';
 
 // Revisión de mercancía por sucursal: lo que cada sucursal debe contar, con su mínimo y máximo
 // proyectados (de la venta real) y su valor. Costos solo para administración (Tom y Yuval).
@@ -27,7 +28,7 @@ export default async function MercanciaSucursal({ searchParams }: { searchParams
   const ub = (ubics || []).find((u: any) => String(u.id) === sp.u) || (ubics || []).find((u: any) => u.tipo !== 'bodega');
   if (!ub) return <p className="nota">No hay sucursales.</p>;
 
-  const inv = await todo((d) => sb.from('inventario').select('producto_id,cantidad').eq('ubicacion_id', ub.id).range(d, d + 999));
+  const inv = await todo((d) => sb.from('inventario').select('producto_id,cantidad,minimo,maximo').eq('ubicacion_id', ub.id).range(d, d + 999));
   const ids = inv.map((i) => i.producto_id);
   const prods = ids.length ? await todo((d) => sb.from('productos').select('id,sku,nombre,proveedor,costo,precio_minimo,precio_lista,activo,es_paquete,es_servicio').in('id', ids).range(d, d + 999)) : [];
   const { data: excl } = await sb.from('producto_excluido').select('producto_id').eq('ubicacion_id', ub.id);
@@ -53,9 +54,12 @@ export default async function MercanciaSucursal({ searchParams }: { searchParams
       const d = porSku.get(p.sku);
       const sem = d ? Number(d.demanda_semanal) : 0;
       const piezas = Number(i.cantidad);
-      const min = sem > 0 ? Math.ceil(sem * semMin) : 0;
-      const max = sem > 0 ? Math.ceil(sem * semMax) : 0;
+      const minProy = sem > 0 ? Math.ceil(sem * semMin) : 0;
+      const maxProy = sem > 0 ? Math.ceil(sem * semMax) : 0;
+      const minMan = Number(i.minimo) || 0, maxMan = Number(i.maximo) || 0;
+      const min = minMan || minProy, max = maxMan || maxProy;
       return {
+        id: p.id, minProy, maxProy, minMan, maxMan,
         sku: p.sku, nombre: p.nombre, marca: p.proveedor || 'Sin marca', piezas, sem, min, max,
         faltan: Math.max(0, min - piezas), sobran: max > 0 ? Math.max(0, piezas - max) : 0,
         cobertura: sem > 0 ? piezas / sem : null, estatus: quitados.has(p.id) ? 'Por regresar a bodega' : d?.estatus ?? 'Sin venta',
@@ -80,6 +84,7 @@ export default async function MercanciaSucursal({ searchParams }: { searchParams
       <p className="nota">
         Lo que cada sucursal debe contar, con lo que tiene hoy y lo que debería tener según su venta real.
         Mínimo = {semMin} semanas de venta; máximo = {semMax} semanas (se cambian en Parámetros).
+        El mínimo y el máximo se pueden fijar a mano por producto: escribe el número y se guarda solo. En gris = proyectado; en negritas = fijado a mano. Bórralo para volver al proyectado.
         {costos ? '' : ' Los costos solo los ve administración.'}
       </p>
       <form className="filtros">
@@ -125,7 +130,8 @@ export default async function MercanciaSucursal({ searchParams }: { searchParams
                 <td>{f.nombre}</td><td>{f.sku}</td><td>{f.marca}</td>
                 <td className="n" style={f.piezas < 0 ? { color: 'var(--rojo)' } : undefined}>{num(f.piezas)}</td>
                 <td className="n">{f.sem ? num(f.sem, 2) : '—'}</td>
-                <td className="n">{f.min || '—'}</td><td className="n">{f.max || '—'}</td>
+                <td className="n"><Editable key={`n${ub.id}-${f.id}`} ubicacion={ub.id} producto={f.id} campo="minimo" manual={f.minMan} proyectado={f.minProy} /></td>
+                <td className="n"><Editable key={`x${ub.id}-${f.id}`} ubicacion={ub.id} producto={f.id} campo="maximo" manual={f.maxMan} proyectado={f.maxProy} /></td>
                 <td className="n" style={f.faltan ? { color: 'var(--rojo)', fontWeight: 600 } : undefined}>{f.faltan || '—'}</td>
                 <td className="n">{f.cobertura === null ? '—' : num(f.cobertura, 1)}</td>
                 <td><Etiqueta texto={f.estatus} /></td>
