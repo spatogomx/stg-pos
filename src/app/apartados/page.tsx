@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSesion } from "@/lib/sesion";
 import Identidad, { BarraQuien, type Quien } from "@/components/Identidad";
-import { $, METODOS, errorTexto } from "@/lib/fmt";
+import { $, METODOS, errorTexto, terminalGuardada } from "@/lib/fmt";
+import TarjetaCobro from "@/components/TarjetaCobro";
 import { Btn, Tarjeta, Aviso, inputCls } from "@/components/ui";
 import DetalleVenta, { VentaRow } from "@/components/DetalleVenta";
 import { avisar } from "@/lib/avisar";
@@ -32,6 +33,8 @@ function Apartados({ q: quien, salir }: { q: Quien; salir: () => void }) {
   const [metodo, setMetodo] = useState("tarjeta_credito");
   const [monto, setMonto] = useState("");
   const [u4, setU4] = useState("");
+  const [term, setTerm] = useState(terminalGuardada());
+  const [msi, setMsi] = useState(0);
   const [msg, setMsg] = useState<{ t: "error" | "ok"; m: string } | null>(null);
   const [err, setErr] = useState("");
 
@@ -54,7 +57,9 @@ function Apartados({ q: quien, salir }: { q: Quien; salir: () => void }) {
     if (!sel || !ubicacion) return;
     setMsg(null);
     if (metodo.startsWith("tarjeta") && u4.length !== 4) return setMsg({ t: "error", m: "Captura los últimos 4 dígitos" });
-    const { data, error } = await cli.rpc("registrar_abono", { p_venta: sel.id, p_ubic: ubicacion.id, p_metodo: metodo, p_monto: Number(monto), p_ultimos4: u4 || null });
+    if (metodo.startsWith("tarjeta") && !term) return setMsg({ t: "error", m: "Elige con qué terminal se cobró" });
+    const { data, error } = await cli.rpc("registrar_abono", { p_venta: sel.id, p_ubic: ubicacion.id, p_metodo: metodo, p_monto: Number(monto), p_ultimos4: u4 || null,
+      p_terminal: metodo.startsWith("tarjeta") ? term : null, p_msi: metodo === "tarjeta_credito" ? msi : 0 });
     if (error) return setMsg({ t: "error", m: errorTexto(error) });
     const d = data as { pagado: number; pendiente: number; estatus: string };
     if (d.estatus === "liquidada") avisar("apartado_liquidado", sel.id);
@@ -107,6 +112,7 @@ function Apartados({ q: quien, salir }: { q: Quien; salir: () => void }) {
                 </select>
                 <input className="w-32 rounded border px-2 py-2 text-right" placeholder="Monto" inputMode="decimal" value={monto} onChange={(e) => setMonto(e.target.value)} />
               </div>
+              <TarjetaCobro metodo={metodo} terminal={term} msi={msi} onCambio={(t, m) => { setTerm(t); setMsi(m); }} />
               {metodo.startsWith("tarjeta") && <input className={inputCls} placeholder="Últimos 4 dígitos" maxLength={4} value={u4} onChange={(e) => setU4(e.target.value.replace(/\D/g, ""))} />}
               <div className="flex gap-2">
                 <Btn onClick={abonar} disabled={!(Number(monto) > 0)}>Abonar</Btn>

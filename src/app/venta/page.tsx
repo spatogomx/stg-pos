@@ -5,7 +5,8 @@ import { EnviarReciboDeVenta } from "@/components/EnviarRecibo";
 import Link from "next/link";
 import { useSesion } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
-import { $, METODOS, errorTexto } from "@/lib/fmt";
+import { $, METODOS, errorTexto, terminalGuardada } from "@/lib/fmt";
+import TarjetaCobro from "@/components/TarjetaCobro";
 import { Btn, Tarjeta, Aviso, inputCls } from "@/components/ui";
 import BuscarCliente, { Cliente } from "@/components/BuscarCliente";
 import { avisar } from "@/lib/avisar";
@@ -17,7 +18,7 @@ import { mensajeIndicaciones } from "@/lib/indicaciones";
 type Producto = { id: number; sku: string; nombre: string; proveedor: string | null; precio_minimo: number; precio_lista: number; existencia: number; imagen_url: string | null; es_paquete: boolean; lleva_tester?: boolean };
 type Linea = { p: Producto; cantidad: number; precio: string };
 type Asesor = { id: string; nombre: string };
-type Pago = { metodo: string; monto: string; ultimos4: string };
+type Pago = { metodo: string; monto: string; ultimos4: string; terminal: string; msi: number };
 
 export default function Venta() {
   const { usuario, ubicacion, turno } = useSesion();
@@ -28,7 +29,7 @@ export default function Venta() {
   const [cliente, setCliente] = useState<Cliente | null>(null);
   const [reparto, setReparto] = useState<{ id: string; pct: string }[]>([]);
   const [tipo, setTipo] = useState<"venta" | "apartado">("venta");
-  const [pagos, setPagos] = useState<Pago[]>([{ metodo: "tarjeta_credito", monto: "", ultimos4: "" }]);
+  const [pagos, setPagos] = useState<Pago[]>([{ metodo: "tarjeta_credito", monto: "", ultimos4: "", terminal: terminalGuardada(), msi: 0 }]);
   const [comentarios, setComentarios] = useState("");
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -100,7 +101,7 @@ export default function Venta() {
 
   const nuevaVenta = () => {
     setHecho(null); setWaUrl(null); setLineas([]); setCliente(null); setTipo("venta"); setComentarios("");
-    setPagos([{ metodo: "tarjeta_credito", monto: "", ultimos4: "" }]); setReparto(repartoInicial());
+    setPagos([{ metodo: "tarjeta_credito", monto: "", ultimos4: "", terminal: terminalGuardada(), msi: 0 }]); setReparto(repartoInicial());
   };
 
   if (hecho) return (
@@ -154,13 +155,15 @@ export default function Venta() {
     if (comentarios.trim().length < 3) return setError("Escribe los comentarios de la venta");
     if (tipo === "apartado" && !cliente) return setError("Los apartados necesitan cliente (para poder localizarlo después)");
     if (pagos.some((p) => p.metodo.startsWith("tarjeta") && Number(p.monto) > 0 && p.ultimos4.length !== 4)) return setError("Captura los últimos 4 dígitos de la tarjeta");
+    if (pagos.some((p) => p.metodo.startsWith("tarjeta") && Number(p.monto) > 0 && !p.terminal)) return setError("Elige con qué terminal se cobró la tarjeta");
     setEnviando(true);
     const { data, error } = await supabase.rpc("registrar_venta", { p: {
       ubicacion_id: ubicacion.id, tipo, comentarios: comentarios.trim(),
       cliente_id: cliente?.id ?? null, cliente_nombre: cliente?.nombre ?? null,
       items: lineas.map((l) => ({ producto_id: l.p.id, cantidad: l.cantidad, precio_unitario: Number(l.precio) })),
       asesores: reparto.map((r) => ({ usuario_id: r.id, porcentaje: Number(r.pct) })),
-      pagos: pagos.filter((p) => Number(p.monto) > 0).map((p) => ({ metodo: p.metodo, monto: Number(p.monto), ultimos4: p.ultimos4 })),
+      pagos: pagos.filter((p) => Number(p.monto) > 0).map((p) => ({ metodo: p.metodo, monto: Number(p.monto), ultimos4: p.ultimos4,
+        terminal: p.metodo.startsWith("tarjeta") ? p.terminal : null, msi: p.metodo === "tarjeta_credito" ? p.msi : 0 })),
       autorizacion_id: extra < 0 && autValida ? aut!.id : null,
     } });
     setEnviando(false);
@@ -265,6 +268,7 @@ export default function Venta() {
                     onChange={(e) => setPagos(pagos.map((x, j) => j === i ? { ...x, monto: e.target.value } : x))} />
                   {pagos.length > 1 && <button className="text-red-600" onClick={() => setPagos(pagos.filter((_, j) => j !== i))}>✕</button>}
                 </div>
+                <TarjetaCobro metodo={p.metodo} terminal={p.terminal} msi={p.msi} onCambio={(t, m) => setPagos(pagos.map((x, j) => j === i ? { ...x, terminal: t, msi: m } : x))} />
                 {p.metodo.startsWith("tarjeta") && (
                   <input className="mt-2 w-full rounded border px-2 py-1" placeholder="Últimos 4 dígitos" maxLength={4} inputMode="numeric" value={p.ultimos4}
                     onChange={(e) => setPagos(pagos.map((x, j) => j === i ? { ...x, ultimos4: e.target.value.replace(/\D/g, "") } : x))} />
@@ -272,7 +276,7 @@ export default function Venta() {
               </div>
             ))}
             <div className="flex justify-between text-sm">
-              <button className="underline" onClick={() => setPagos([...pagos, { metodo: "efectivo", monto: "", ultimos4: "" }])}>+ Otro método de pago</button>
+              <button className="underline" onClick={() => setPagos([...pagos, { metodo: "efectivo", monto: "", ultimos4: "", terminal: terminalGuardada(), msi: 0 }])}>+ Otro método de pago</button>
               {tipo === "venta" && total > cobrado && <button className="underline" onClick={() => setPagos(pagos.map((x, j) => j === pagos.length - 1 ? { ...x, monto: String(Math.round((Number(x.monto) + total - cobrado) * 100) / 100) } : x))}>Completar total</button>}
             </div>
           </div>

@@ -6,7 +6,7 @@ import { useSesion } from "@/lib/sesion";
 import Logo from "./Logo";
 
 // Quién ve cada opción: todos, gerentes y Gustavo (quien asigna mercancía), gerentes, o solo administración
-type Quien = "todos" | "solo_no_admin" | "gerente_gus" | "gerente" | "admin" | "comisiones" | "crm";
+type Quien = "todos" | "solo_no_admin" | "gerente_gus" | "gerente" | "admin" | "comisiones" | "crm" | "pl";
 type Item = { href: string; txt: string; ver: Quien };
 // Menú agrupado: cada grupo se abre como lista. Los asesores lo ven plano. Caja va como botón fijo.
 const GRUPOS: { nombre: string; items: Item[] }[] = [
@@ -33,6 +33,7 @@ const GRUPOS: { nombre: string; items: Item[] }[] = [
   ] },
   { nombre: "Reportes", items: [
     { href: "/dashboard", txt: "Dashboard", ver: "admin" },
+    { href: "/pl", txt: "Estado de resultados", ver: "pl" },
     { href: "/ventas", txt: "Ventas", ver: "admin" },
     { href: "/metricas", txt: "Métricas", ver: "admin" },
     { href: "/piso/equipo", txt: "Piso del equipo", ver: "admin" },
@@ -81,7 +82,7 @@ export default function Marco({ children }: { children: ReactNode }) {
   const permitidaEnCelular = EN_CELULAR.includes(path);
 
   const esGerente = usuario.rol !== "asesor";
-  const puedeVer = (q: Quien) => q === "todos" || (q === "solo_no_admin" ? usuario.rol !== "admin" : usuario.rol === "admin") || (q === "gerente" && esGerente) || (q === "gerente_gus" && (esGerente || !!usuario.asigna_mercancia)) || (q === "comisiones" && !!usuario.ve_comisiones) || (q === "crm" && !!usuario.crm_rol);
+  const puedeVer = (q: Quien) => q === "todos" || (q === "solo_no_admin" ? usuario.rol !== "admin" : usuario.rol === "admin") || (q === "gerente" && esGerente) || (q === "gerente_gus" && (esGerente || !!usuario.asigna_mercancia)) || (q === "comisiones" && !!usuario.ve_comisiones) || (q === "crm" && !!usuario.crm_rol) || (q === "pl" && !!usuario.ve_pl);
   return (
     <div className="min-h-screen">
       <header className="bg-carbon text-stone-200">
