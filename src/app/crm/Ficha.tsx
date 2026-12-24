@@ -17,7 +17,7 @@ const PREGUNTAS: { k: "completo" | "instrucciones" | "explicacion" | "molestia";
   { k: "explicacion", t: "¿Le explicaron bien?", mal: "no" }, { k: "molestia", t: "¿Alguna molestia?", mal: "si" }];
 
 export default function Ficha({ f, plantillas, sucursales, equipo, jefe, modoInicial = "", onCambio, onCerrar }: {
-  f: Fila; modoInicial?: "" | "agendar"; plantillas: Plantilla[]; sucursales: Sucursal[]; equipo: Persona[]; jefe: boolean; onCambio: (m: string, cerrado: boolean) => void; onCerrar: () => void }) {
+  f: Fila; modoInicial?: "" | "agendar" | "llamada"; plantillas: Plantilla[]; sucursales: Sucursal[]; equipo: Persona[]; jefe: boolean; onCambio: (m: string, cerrado: boolean) => void; onCerrar: () => void }) {
   const [det, setDet] = useState<Det | null>(null);
   const [err, setErr] = useState("");
   const [modo, setModo] = useState<"" | "llamada" | "whatsapp" | "agendar" | "nota">("");

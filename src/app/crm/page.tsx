@@ -7,8 +7,9 @@ import { Aviso, Btn, Tarjeta, inputBase } from "@/components/ui";
 import BuscarCliente from "@/components/BuscarCliente";
 import Ficha from "./Ficha";
 import Tablero from "./Tablero";
-import { Carteras, Mensajes, Numeros, Quejas } from "./Paneles";
-import { EMBUDOS, ETAPAS, Fila, Persona, Plantilla, Sucursal, diaCorto, fechaCorta, hora, toca } from "./comun";
+import { Carteras, Guiones, Mensajes, Numeros, Quejas, ReporteDiario, Resultados } from "./Paneles";
+import Cola from "./Cola";
+import { EMBUDOS, ETAPAS, Fila, Guion, Persona, Plantilla, Sucursal, diaCorto, fechaCorta, hora, toca } from "./comun";
 
 type Filtros = { q: string; embudo: string; etapa: string; ubic: string; asignado: string; vence: boolean; vista: "tablero" | "lista" };
 const VACIO: Filtros = { q: "", embudo: "", etapa: "", ubic: "", asignado: "", vence: true, vista: "tablero" };
@@ -16,8 +17,11 @@ const PAG = 50;
 
 export default function CRM() {
   const { usuario } = useSesion();
-  const [tab, setTab] = useState("embudo");
+  const [tab, setTab] = useState("llamar");
+  useEffect(() => { const t = new URLSearchParams(window.location.search).get("tab"); if (t) setTab(t); }, []);
   const [plantillas, setPlantillas] = useState<Plantilla[]>([]);
+  const [guiones, setGuiones] = useState<Guion[]>([]);
+  const cargarGuiones = useCallback(async () => { const { data } = await supabase.from("crm_guiones").select("*").order("orden"); setGuiones((data as Guion[]) || []); }, []);
   const [equipo, setEquipo] = useState<Persona[]>([]);
   const [sucursales, setSucursales] = useState<Sucursal[]>([]);
   const cargarPlantillas = useCallback(async () => {
@@ -26,24 +30,27 @@ export default function CRM() {
   const puede = usuario?.rol === "admin" || !!usuario?.crm_rol;
   const jefe = usuario?.rol === "admin" || usuario?.crm_rol === "jefe";
   useEffect(() => { if (!puede) return; (async () => {
-    cargarPlantillas();
+    cargarPlantillas(); cargarGuiones();
     const { data: e } = await supabase.rpc("crm_equipo"); setEquipo((e as Persona[]) || []);
     const { data: s } = await supabase.from("ubicaciones").select("id,nombre,cabinas").eq("activa", true).neq("tipo", "bodega").order("nombre"); setSucursales((s as Sucursal[]) || []);
-  })(); }, [puede, cargarPlantillas]);
+  })(); }, [puede, cargarPlantillas, cargarGuiones]);
 
   if (!puede) return <Aviso tipo="info">El CRM lo usan call center y administración. Un administrador da el acceso en Administración → Configuración → Usuarios. Tus demos se registran en la pestaña <b>Piso</b>.</Aviso>;
-  const tabs = [["embudo", "Embudo de clientes"], ...(jefe ? [["carteras", "Carteras"], ["quejas", "Quejas"]] : []), ["numeros", "Números"], ...(jefe ? [["mensajes", "Mensajes"]] : [])];
+  const tabs = [["llamar", "Llamar"], ["embudo", "Embudo de clientes"], ...(jefe ? [["resultados", "Resultados"], ["reporte", "Reporte diario"], ["carteras", "Carteras"], ["quejas", "Quejas"]] : []), ["numeros", jefe ? "Actividad" : "Mis números"], ...(jefe ? [["mensajes", "Mensajes y guiones"]] : [])];
   return (
     <div className="space-y-4">
       <h1 className="font-serif text-4xl">CRM</h1>
       <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-linea">{tabs.map(([k, t]) => (
         <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-sm ${tab === k ? "border-oro font-semibold" : "border-transparent text-stone-500 hover:text-carbon"}`}>{t}</button>))}</div>
+      {tab === "llamar" && <Cola activo plantillas={plantillas} guiones={guiones} sucursales={sucursales} equipo={equipo} jefe={jefe} />}
       {/* El embudo no se desmonta: al volver conserva filtros, página y cliente */}
       <div className={tab === "embudo" ? "" : "hidden"}><Seguimiento activo={tab === "embudo"} plantillas={plantillas} equipo={equipo} sucursales={sucursales} jefe={jefe} yo={usuario!.id} /></div>
       {tab === "carteras" && <Carteras sucursales={sucursales} equipo={equipo} />}
       {tab === "quejas" && <Quejas />}
       {tab === "numeros" && <Numeros jefe={jefe} />}
-      {tab === "mensajes" && <Mensajes plantillas={plantillas} onCambio={cargarPlantillas} />}
+      {tab === "resultados" && <Resultados />}
+      {tab === "reporte" && <ReporteDiario />}
+      {tab === "mensajes" && <div className="space-y-4"><Guiones guiones={guiones} onCambio={cargarGuiones} /><Mensajes plantillas={plantillas} onCambio={cargarPlantillas} /></div>}
     </div>
   );
 }

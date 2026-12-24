@@ -80,6 +80,8 @@ export default function Dashboard() {
       {error && <Aviso tipo="error">{error}</Aviso>}
       {vista === "historico" ? <Historico zona={zona} /> : <>
 
+      <CallCenterAyer />
+
       <div className="grid gap-3 md:grid-cols-3">
         <Par t={desde === hasta ? "Venta del día" : "Venta del periodo"} v={d?.periodo} />
         <Par t="Venta del mes" v={d?.mes} />
@@ -150,4 +152,26 @@ export default function Dashboard() {
       </>}
     </div>
   );
+}
+
+// Reporte diario del call center (se guarda solo cada noche)
+function CallCenterAyer() {
+  const ayer = (() => { const x = new Date(hoyMX() + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10); })();
+  const [r, setR] = useState<{ resumen: Record<string, number>; alertas: string[] } | null>(null);
+  useEffect(() => { supabase.rpc("crm_reporte", { p_dia: ayer }).then(({ data }) => setR((data as typeof r) || null)); }, [ayer]);
+  if (!r) return null;
+  const s = r.resumen; const n = (x: number) => Number(x || 0).toLocaleString("es-MX");
+  return (
+    <a href="/crm?tab=reporte" className="block rounded-2xl border border-linea bg-white px-4 py-3 hover:border-oro">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div className="text-xs uppercase tracking-wider text-stone-500">Call center · ayer</div>
+        <span className="text-sm text-oro-oscuro underline">Ver reporte completo</span>
+      </div>
+      <div className="mt-1 flex flex-wrap gap-x-6 gap-y-1 text-sm">
+        <span><b>{n(s.llamadas)}</b> llamadas</span><span><b>{n(s.agendadas)}</b> citas agendadas</span>
+        <span><b>{n(s.asistieron)}</b> de {n(s.citas)} faciales asistieron</span>
+        <span><b>{n(Number(s.compraron) + Number(s.sin_cita))}</b> compraron · <b>{$(Number(s.monto) + Number(s.monto_sin_cita))}</b></span>
+      </div>
+      {r.alertas.length > 0 && <ul className="mt-2 list-disc pl-5 text-sm text-[#7a2e22]">{r.alertas.slice(0, 4).map((x) => <li key={x}>{x}</li>)}</ul>}
+    </a>);
 }

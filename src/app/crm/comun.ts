@@ -56,3 +56,12 @@ export function llenar(texto: string, f: Fila, instrucciones: string) {
     fecha: f.cita_inicio ? diaLargo(f.cita_inicio) : "", hora: f.cita_inicio ? hora(f.cita_inicio) : "", instrucciones };
   return texto.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m));
 }
+
+export type Guion = { clave: string; nombre: string; texto: string; orden: number };
+// Qué guion usar con este cliente: por etapa si ya tiene cita, si no por cartera
+export function guionDe(f: Fila): string {
+  if (f.etapa === "cita") return "cita";
+  if (f.etapa === "reagendar") return "reagendar";
+  if (f.etapa === "asistio") return "asistio";
+  return f.embudo;
+}

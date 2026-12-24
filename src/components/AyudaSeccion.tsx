@@ -85,7 +85,11 @@ const AYUDAS: Record<string, Ayuda> = {
   "/facturacion": { titulo: "Facturación", puntos: ["Solicitudes de factura de los clientes y su estatus."] },
   "/comisiones": { titulo: "Comisiones", puntos: ["Cálculo de comisiones por asesor y periodo, según su esquema."] },
   "/aperturas": { titulo: "Aperturas y cierres", puntos: ["Quién abrió y cerró cada sucursal, el efectivo y las diferencias de conteo."] },
-  "/crm": { titulo: "CRM", puntos: ["Seguimiento de clientes y prospectos del call center."] },
+  "/crm": { titulo: "el CRM", puntos: [
+    "Llamar: dale a “Empezar a llamar” y te sale un cliente a la vez, lo más urgente primero, con su guion y su última compra. Registra cómo terminó la llamada y pasa solo al siguiente.",
+    "Arriba ves tus llamadas del día contra la meta de 100.",
+    "Resultados y Reporte diario (gerencia): de la llamada a la venta en caja, por persona, cartera y sucursal.",
+  ] },
   "/usuarios": { titulo: "Usuarios", puntos: [
     "Aquí se dan de alta los usuarios y se elige su puesto. Cada persona debe tener el suyo.",
     "Los nuevos entran por primera vez a Mi STG para crear su contraseña.",
