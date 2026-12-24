@@ -47,11 +47,44 @@ function Productos() {
   const [uso, setUso] = useState<number | null>(null);
   const [soloSinFoto, setSoloSinFoto] = useState(false);
   const [exist, setExist] = useState<Record<number, number>>({});
+  const [marca, setMarca] = useState("");
+  const [sucFiltro, setSucFiltro] = useState(0);
+  const [abiertoSuc, setAbiertoSuc] = useState<number | null>(null);
+  const [ubics, setUbics] = useState<{ id: number; nombre: string; tipo: string }[]>([]);
+  // pza[producto][ubicacion] = piezas (existe el renglón = va en esa sucursal), excl = quitados con piezas
+  const [pza, setPza] = useState<Record<number, Record<number, number>>>({});
+  const [excl, setExcl] = useState<Set<string>>(new Set());
+  const cargarAsignacion = async () => {
+    const todo: { producto_id: number; ubicacion_id: number; cantidad: number }[] = [];
+    for (let desde = 0; ; desde += 1000) {
+      const { data } = await supabase.from("inventario").select("producto_id,ubicacion_id,cantidad").range(desde, desde + 999);
+      todo.push(...(data || [])); if (!data || data.length < 1000) break;
+    }
+    const m: Record<number, number> = {}; const a: Record<number, Record<number, number>> = {};
+    for (const r of todo) { m[r.producto_id] = (m[r.producto_id] || 0) + Number(r.cantidad); (a[r.producto_id] ||= {})[r.ubicacion_id] = Number(r.cantidad); }
+    setExist(m); setPza(a);
+    const { data: ex } = await supabase.from("producto_excluido").select("producto_id,ubicacion_id");
+    setExcl(new Set((ex || []).map((x) => `${x.producto_id}-${x.ubicacion_id}`)));
+  };
   useEffect(() => { (async () => {
     const { data } = await supabase.from("productos").select("*").eq("es_paquete", false).order("nombre"); setPs((data as P[]) || []);
-    const { data: inv } = await supabase.from("inventario").select("producto_id,cantidad");
-    const m: Record<number, number> = {}; for (const r of inv || []) m[r.producto_id] = (m[r.producto_id] || 0) + Number(r.cantidad); setExist(m);
+    const { data: u } = await supabase.from("ubicaciones").select("id,nombre,tipo").eq("activa", true).order("nombre"); setUbics(u || []);
+    await cargarAsignacion();
   })(); }, []);
+  const sucursales = ubics.filter((u) => u.tipo !== "bodega");
+  const va = (pid: number, uid: number) => pza[pid]?.[uid] !== undefined && !excl.has(`${pid}-${uid}`);
+  const cuantas = (pid: number) => sucursales.filter((u) => va(pid, u.id)).length;
+  const asignar = async (p: P, uids: number[], si: boolean) => {
+    const msgs: string[] = [];
+    for (const uid of uids) {
+      if (va(p.id, uid) === si) continue;
+      const { data, error } = await supabase.rpc("asignar_producto_sucursal", { p_producto: p.id, p_ubic: uid, p_va: si });
+      msgs.push(error ? error.message : String(data));
+    }
+    setMsg(msgs.length ? msgs.join(" · ") : "Sin cambios");
+    await cargarAsignacion();
+  };
+  const marcas = Array.from(new Set(ps.map((p) => p.proveedor || "Sin marca"))).sort((a, b) => a.localeCompare(b));
   const sinFoto = ps.filter((p) => p.activo && !p.imagen_url && !p.sku.startsWith("HIST-")).sort((a, b) => (exist[b.id] || 0) - (exist[a.id] || 0));
   const copiarSinFoto = () => navigator.clipboard.writeText(sinFoto.map((p) => `${p.sku}\t${p.nombre}\t${p.proveedor || ""}\t${exist[p.id] || 0} pzas`).join("\n")).then(() => setMsg(`Lista de ${sinFoto.length} productos sin foto copiada`));
   const subirFoto = async (p: P, f: File) => {
@@ -108,7 +141,12 @@ function Productos() {
     if (!error) setPs(ps.map((x) => (x.id === p.id ? { ...x, [campo]: v } : x)));
   };
   return (
-    <Tarjeta titulo="Productos y precios" accion={<input className={inputBase + " w-56"} placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />}>
+    <Tarjeta titulo="Productos y precios" accion={<div className="flex flex-wrap gap-2">
+      <select className={inputBase + " w-44"} value={marca} onChange={(e) => setMarca(e.target.value)}>
+        <option value="">Todas las marcas</option>{marcas.map((m) => <option key={m} value={m}>{m} ({ps.filter((p) => (p.proveedor || "Sin marca") === m).length})</option>)}</select>
+      <select className={inputBase + " w-44"} value={sucFiltro} onChange={(e) => setSucFiltro(Number(e.target.value))}>
+        <option value={0}>Todas las sucursales</option>{sucursales.map((u) => <option key={u.id} value={u.id}>Van en {u.nombre}</option>)}</select>
+      <input className={inputBase + " w-56"} placeholder="Buscar por nombre o SKU" value={q} onChange={(e) => setQ(e.target.value)} /></div>}>
       <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl bg-crema px-3 py-2 text-sm">
         <button type="button" onClick={cargarPreparadas} className="rounded-xl bg-[#1c1a17] px-3 py-1.5 text-sm text-[#f3e3b5]">Cargar fotos preparadas por Claude</button>
         <span>Subir varias fotos a la vez (el nombre del archivo debe ser el SKU, ej. <code>00000119.jpg</code>):</span>
@@ -118,8 +156,8 @@ function Productos() {
       </div>
       {msg && <p className="mb-2 text-sm text-oro-oscuro">{msg}</p>}
       <table className="w-full text-sm">
-        <thead><tr className="text-left text-stone-500"><th>Foto</th><th>Producto</th><th>SKU</th><th>Marca</th><th className="text-right">Existencia</th><th className="text-right">Costo</th><th className="text-right">Mínimo</th><th className="text-right">Lista</th><th>Tester</th><th>Activo</th><th>Modo de uso</th></tr></thead>
-        <tbody>{(soloSinFoto ? sinFoto : ps).filter((p) => !q || p.nombre.toLowerCase().includes(q.toLowerCase()) || p.sku.includes(q)).map((p) => [
+        <thead><tr className="text-left text-stone-500"><th>Foto</th><th>Producto</th><th>SKU</th><th>Marca</th><th className="text-right">Existencia</th><th className="text-right">Costo</th><th className="text-right">Mínimo</th><th className="text-right">Lista</th><th>Tester</th><th>Activo</th><th>Sucursales</th><th>Modo de uso</th></tr></thead>
+        <tbody>{(soloSinFoto ? sinFoto : ps).filter((p) => (!q || p.nombre.toLowerCase().includes(q.toLowerCase()) || p.sku.includes(q)) && (!marca || (p.proveedor || "Sin marca") === marca) && (!sucFiltro || va(p.id, sucFiltro))).map((p) => [
           <tr key={p.id} className="border-t">
             <td className="py-1">
               <label className="block h-11 w-11 cursor-pointer overflow-hidden rounded-lg border border-linea bg-marfil" title="Cambiar foto">
@@ -133,10 +171,31 @@ function Productos() {
             ))}
             <td><input type="checkbox" checked={p.lleva_tester} onChange={(e) => guardar(p, "lleva_tester", e.target.checked)} /></td>
             <td><input type="checkbox" checked={p.activo} onChange={(e) => guardar(p, "activo", e.target.checked)} /></td>
+            <td><button className="text-xs text-oro-oscuro underline" onClick={() => setAbiertoSuc(abiertoSuc === p.id ? null : p.id)}>{cuantas(p.id)} de {sucursales.length}</button></td>
             <td><button className={`text-xs underline ${p.modo_uso ? "text-oro-oscuro" : "text-stone-400"}`} onClick={() => setUso(uso === p.id ? null : p.id)}>{p.modo_uso ? "Editar" : "Agregar"}</button></td>
           </tr>,
+          abiertoSuc === p.id && (
+            <tr key={`s${p.id}`} className="bg-crema/40"><td colSpan={12} className="px-3 py-3">
+              <div className="mb-2 flex flex-wrap items-center gap-3 text-sm">
+                <span className="font-medium">¿En qué sucursales va {p.nombre}?</span>
+                <button className="rounded-lg border border-linea bg-white px-2.5 py-1 text-xs" onClick={() => asignar(p, sucursales.map((u) => u.id), true)}>En todas</button>
+                <button className="rounded-lg border border-linea bg-white px-2.5 py-1 text-xs" onClick={() => confirm(`¿Quitar ${p.nombre} de todas las sucursales?`) && asignar(p, sucursales.map((u) => u.id), false)}>En ninguna</button>
+              </div>
+              <div className="grid gap-1.5 sm:grid-cols-3 lg:grid-cols-4">
+                {sucursales.map((u) => {
+                  const piezas = pza[p.id]?.[u.id]; const quitado = excl.has(`${p.id}-${u.id}`);
+                  return (
+                    <label key={u.id} className="flex items-center justify-between gap-2 rounded-lg border border-linea bg-white px-2.5 py-1.5 text-sm">
+                      <span className="flex items-center gap-2"><input type="checkbox" checked={va(p.id, u.id)} onChange={(e) => asignar(p, [u.id], e.target.checked)} />{u.nombre}</span>
+                      <span className={`text-xs ${quitado ? "text-red-700" : "text-stone-400"}`}>{piezas === undefined ? "" : quitado ? `${piezas} pzas por regresar` : `${piezas} pzas`}</span>
+                    </label>);
+                })}
+              </div>
+              <p className="mt-2 text-xs text-stone-500">Si quitas un producto que todavía tiene piezas, deja de venderse ahí pero sigue en el conteo hasta que lo regresen a bodega con un traspaso.</p>
+            </td></tr>
+          ),
           uso === p.id && (
-            <tr key={`u${p.id}`} className="bg-crema/40"><td colSpan={11} className="px-3 py-2">
+            <tr key={`u${p.id}`} className="bg-crema/40"><td colSpan={12} className="px-3 py-2">
               <textarea className={inputCls} rows={4} defaultValue={p.modo_uso || ""} autoFocus
                 placeholder="Cómo se usa: cuándo, cuánto, frecuencia, recomendaciones. Esto se le manda al cliente por WhatsApp después de su compra."
                 onBlur={(e) => e.target.value.trim() !== (p.modo_uso || "") && guardarUso(p, e.target.value)} />

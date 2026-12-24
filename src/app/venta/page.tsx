@@ -47,6 +47,9 @@ export default function Venta() {
       const { data: inv } = await supabase.from("inventario").select("producto_id,cantidad").eq("ubicacion_id", ubicacion.id);
       // Solo la mercancía asignada a esta sucursal; los paquetes aparecen si la sucursal tiene todos sus productos
       const ex = new Map((inv || []).map((i) => [i.producto_id, i.cantidad]));
+      // Productos que administración quitó de esta sucursal: no se venden aquí
+      const { data: excl } = await supabase.from("producto_excluido").select("producto_id").eq("ubicacion_id", ubicacion.id);
+      (excl || []).forEach((x) => ex.delete(x.producto_id));
       const { data: comps } = await supabase.from("paquete_componentes").select("paquete_id,producto_id,cantidad");
       const porPaquete = new Map<number, { producto_id: number; cantidad: number }[]>();
       (comps || []).forEach((c) => porPaquete.set(c.paquete_id, [...(porPaquete.get(c.paquete_id) || []), c]));
