@@ -7,6 +7,7 @@ export const dynamic = 'force-dynamic';
 
 const secciones = [
   ['/proyecciones', 'Resumen'],
+  ['/proyecciones/sucursal', 'Mercancía por sucursal'],
   ['/proyecciones/detalle', 'SKU por sucursal'],
   ['/proyecciones/pedidos', 'Pedidos'],
   ['/proyecciones/rotacion', 'Rotación y traspasos'],

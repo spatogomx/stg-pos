@@ -14,8 +14,8 @@ import Usuarios from "@/components/Usuarios";
 
 type P = { id: number; sku: string; nombre: string; proveedor: string | null; costo: number; precio_minimo: number; precio_lista: number; activo: boolean; imagen_url: string | null; lleva_tester: boolean; modo_uso?: string | null };
 
-type Tab = "usuarios" | "productos" | "sucursales" | "metas" | "base";
-const TABS: [Tab, string][] = [["usuarios", "Usuarios"], ["productos", "Productos y precios"], ["sucursales", "Sucursales y recibo"], ["metas", "Metas"], ["base", "Base de datos"]];
+type Tab = "usuarios" | "productos" | "mercancia" | "sucursales" | "metas" | "base";
+const TABS: [Tab, string][] = [["usuarios", "Usuarios"], ["productos", "Productos y precios"], ["mercancia", "Mercancía por sucursal"], ["sucursales", "Sucursales y recibo"], ["metas", "Metas"], ["base", "Base de datos"]];
 
 export default function Admin() {
   const { usuario } = useSesion();
@@ -33,6 +33,9 @@ export default function Admin() {
       </div>
       {tab === "usuarios" && <Usuarios />}
       {tab === "productos" && <div className="space-y-4"><Productos /><Paquetes /></div>}
+      {tab === "mercancia" && <Tarjeta titulo="Mercancía por sucursal">
+        <p className="mb-3 text-sm text-stone-600">Revisión de cada sucursal: los productos que debe contar, sus piezas, el mínimo y máximo proyectados con su venta real, y el valor de la mercancía a costo, a precio mínimo y a precio de lista. Tú y Yuval ven los costos; Logística ve lo mismo sin costos.</p>
+        <a href="/proyecciones/sucursal" className="inline-block rounded-xl bg-carbon px-5 py-2.5 font-medium text-oro-claro">Abrir revisión por sucursal</a></Tarjeta>}
       {tab === "sucursales" && <div className="space-y-4"><Config /><Tarjeta titulo="Datos del recibo"><DatosRecibo /></Tarjeta></div>}
       {tab === "metas" && <div className="space-y-4"><MetasSucursal /><Metas /></div>}
       {tab === "base" && <div className="space-y-4"><Tarjeta titulo="Actualizaciones de la base de datos"><InstalarProyecciones /></Tarjeta><Tarjeta titulo="Importar datos de MasterPOS"><Importar /></Tarjeta></div>}
