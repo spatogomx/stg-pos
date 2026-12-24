@@ -2,6 +2,7 @@
 /* eslint-disable @next/next/no-img-element */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSesion } from "@/lib/sesion";
+import { costosProductos } from "@/lib/costos";
 import { supabase } from "@/lib/supabase";
 import { $, fecha, errorTexto, hoyMX } from "@/lib/fmt";
 import { Btn, Tarjeta, Aviso, Campo, inputCls, inputBase } from "@/components/ui";
@@ -55,19 +56,22 @@ export default function Traspasos() {
 function Enviar({ origenInicial, ubicaciones, puedeElegirOrigen, onListo }: { origenInicial: number; ubicaciones: { id: number; nombre: string; tipo?: string }[]; puedeElegirOrigen: boolean; onListo: (m: { t: "ok" | "error"; m: string }) => void }) {
   const [origen, setOrigen] = useState(origenInicial);
   const [destino, setDestino] = useState("");
-  const [inv, setInv] = useState<{ producto_id: number; cantidad: number; productos: { nombre: string; sku: string; costo: number } }[]>([]);
+  const [inv, setInv] = useState<{ producto_id: number; cantidad: number; productos: { nombre: string; sku: string } }[]>([]);
+  const { usuario: yo } = useSesion();
+  const [costos, setCostos] = useState<Map<number, number>>(new Map());
+  useEffect(() => { if (yo?.rol === "admin") costosProductos().then(setCostos); }, [yo?.rol]);
   const [q, setQ] = useState("");
   const [carrito, setCarrito] = useState<{ producto_id: number; nombre: string; cantidad: number; motivo?: string }[]>([]);
   const [notas, setNotas] = useState("");
   const [error, setError] = useState(""); const [cargando, setCargando] = useState(false);
   const [hecho, setHecho] = useState<number | null>(null);
   useEffect(() => {
-    supabase.from("inventario").select("producto_id,cantidad,productos(nombre,sku,costo)").eq("ubicacion_id", origen).gt("cantidad", 0)
+    supabase.from("inventario").select("producto_id,cantidad,productos(nombre,sku)").eq("ubicacion_id", origen).gt("cantidad", 0)
       .then(({ data }) => setInv(((data as unknown as typeof inv) || []).sort((a, b) => a.productos.nombre.localeCompare(b.productos.nombre))));
     setCarrito([]);
   }, [origen]);
   const disp = (id: number) => inv.find((i) => i.producto_id === id)?.cantidad ?? 0;
-  const costo = carrito.reduce((s, c) => s + c.cantidad * Number(inv.find((i) => i.producto_id === c.producto_id)?.productos.costo || 0), 0);
+  const costo = carrito.reduce((s, c) => s + c.cantidad * (costos.get(c.producto_id) || 0), 0);
   const filtrados = useMemo(() => inv.filter((i) => q && (i.productos.nombre.toLowerCase().includes(q.toLowerCase()) || i.productos.sku.includes(q))).slice(0, 8), [inv, q]);
   const poner = (id: number, nombre: string, n: number, motivo?: string) => setCarrito((c) => {
     const resto = c.filter((x) => x.producto_id !== id); return n > 0 ? [...resto, { producto_id: id, nombre, cantidad: Math.min(n, disp(id)), motivo }] : resto;
@@ -123,7 +127,7 @@ function Enviar({ origenInicial, ubicaciones, puedeElegirOrigen, onListo }: { or
           </div>))}
           {carrito.length === 0 && <p className="py-4 text-center text-sm text-stone-500">Agrega productos o carga el sugerido.</p>}
         </div>
-        <div className="mt-3 border-t border-crema pt-3 text-sm">Valor a costo: <b>{$(costo)}</b></div>
+        {yo?.rol === "admin" && <div className="mt-3 border-t border-crema pt-3 text-sm">Valor a costo: <b>{$(costo)}</b></div>}
         <input className={inputCls + " mt-3"} placeholder="Notas (opcional)" value={notas} onChange={(e) => setNotas(e.target.value)} />
         {error && <div className="mt-3"><Aviso tipo="error">{error}</Aviso></div>}
         <Btn className="mt-3 w-full" disabled={!destino || carrito.length === 0} onClick={enviar}>Enviar traspaso</Btn>
@@ -153,13 +157,13 @@ function Historial({ asigna }: { asigna: boolean }) {
         <input type="date" className={inputBase + " w-40"} value={hasta} onChange={(e) => setHasta(e.target.value)} />
         <select className={inputBase + " w-44"} value={estatus} onChange={(e) => setEstatus(e.target.value)}><option value="">Todos</option>{Object.entries(ESTATUS).map(([k, [t]]) => <option key={k} value={k}>{t}</option>)}</select></div>}>
         {valor > 0 && <p className="mb-2 text-sm text-stone-500">Mercancía en camino: <b>{$(valor)}</b> a costo.</p>}
-        <table className="w-full text-sm"><thead><tr className="text-left text-xs text-stone-500"><th className="py-1">Folio</th><th>De → a</th><th>Envió / recibió</th><th className="text-right">Piezas</th><th className="text-right">Costo</th></tr></thead>
+        <table className="w-full text-sm"><thead><tr className="text-left text-xs text-stone-500"><th className="py-1">Folio</th><th>De → a</th><th>Envió / recibió</th><th className="text-right">Piezas</th>{lista.some((t) => t.costo_total !== null) && <th className="text-right">Costo</th>}</tr></thead>
           <tbody>{lista.map((t) => (
             <tr key={t.id} onClick={() => setSel(t)} className={`cursor-pointer border-t border-crema hover:bg-marfil ${sel?.id === t.id ? "bg-crema" : ""}`}>
               <td className="py-1.5"><div className="font-mono text-xs">TR-{t.id}</div><div className="text-xs text-stone-500">{fecha(t.enviado)} <Chip e={t.estatus} />{t.estatus === "en_transito" && t.dias >= 2 && <span className="ml-1 text-[11px] text-red-700">{t.dias} días</span>}</div></td>
               <td>{t.origen} → {t.destino}</td>
               <td className="text-xs">{t.envio}<br />{t.recibio || "—"}{t.recibio && t.recibio === t.envio && <span className="text-red-700"> (misma persona)</span>}</td>
-              <td className="text-right">{t.piezas}</td><td className="text-right">{$(t.costo_total)}</td>
+              <td className="text-right">{t.piezas}</td>{t.costo_total !== null && <td className="text-right">{$(t.costo_total)}</td>}
             </tr>))}
             {lista.length === 0 && <tr><td colSpan={5} className="py-6 text-center text-stone-500">Sin traspasos</td></tr>}</tbody></table>
       </Tarjeta>

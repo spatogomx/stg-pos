@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useSesion } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
 import { $ } from "@/lib/fmt";
+import { costosProductos, COLS_PRODUCTO } from "@/lib/costos";
 import { Btn, Tarjeta, Aviso, inputCls, inputBase } from "@/components/ui";
 import Importar from "./Importar";
 import InstalarProyecciones from "./InstalarProyecciones";
@@ -82,7 +83,9 @@ function Productos() {
     setExcl(new Set((ex || []).map((x) => `${x.producto_id}-${x.ubicacion_id}`)));
   };
   useEffect(() => { (async () => {
-    const { data } = await supabase.from("productos").select("*").eq("es_paquete", false).order("nombre"); setPs((data as P[]) || []);
+    const { data } = await supabase.from("productos").select(COLS_PRODUCTO).eq("es_paquete", false).order("nombre");
+    const costos = await costosProductos();
+    setPs(((data as unknown as P[]) || []).map((p) => ({ ...p, costo: costos.get(p.id) ?? 0 })));
     const { data: u } = await supabase.from("ubicaciones").select("id,nombre,tipo").eq("activa", true).order("nombre"); setUbics(u || []);
     await cargarAsignacion();
   })(); }, []);

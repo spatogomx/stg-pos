@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { costosProductos } from "@/lib/costos";
 import { supabase } from "@/lib/supabase";
 import { $ } from "@/lib/fmt";
 import { Btn, Tarjeta, Aviso, inputCls, inputBase, Campo } from "@/components/ui";
@@ -16,8 +17,9 @@ export default function Paquetes() {
   const [msg, setMsg] = useState<{ t: "ok" | "error"; m: string } | null>(null);
 
   const cargar = useCallback(async () => {
-    const { data } = await supabase.from("productos").select("id,sku,nombre,costo,precio_minimo,precio_lista,es_paquete,activo").order("nombre");
-    setPs((data as Prod[]) || []);
+    const { data } = await supabase.from("productos").select("id,sku,nombre,precio_minimo,precio_lista,es_paquete,activo").order("nombre");
+    const costos = await costosProductos();
+    setPs(((data as unknown as Prod[]) || []).map((p) => ({ ...p, costo: costos.get(p.id) ?? 0 })));
     const { data: c } = await supabase.from("paquete_componentes").select("*");
     setComps((c as Comp[]) || []);
   }, []);
