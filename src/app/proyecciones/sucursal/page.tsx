@@ -4,6 +4,7 @@ import { leer, num, dinero } from '../../../lib/inventario/db';
 import { verCostos } from '../../../lib/inventario/acceso';
 import { Kpi, Etiqueta } from '../componentes';
 import Editable from './Editable';
+import Piezas from './Piezas';
 
 // Revisión de mercancía por sucursal: lo que cada sucursal debe contar, con su mínimo y máximo
 // proyectados (de la venta real) y su valor. Costos solo para administración (Tom y Yuval).
@@ -85,6 +86,7 @@ export default async function MercanciaSucursal({ searchParams }: { searchParams
         Lo que cada sucursal debe contar, con lo que tiene hoy y lo que debería tener según su venta real.
         Mínimo = {semMin} semanas de venta; máximo = {semMax} semanas (se cambian en Parámetros).
         El mínimo y el máximo se pueden fijar a mano por producto: escribe el número y se guarda solo. En gris = proyectado; en negritas = fijado a mano. Bórralo para volver al proyectado.
+        {costos ? ' Las piezas también se pueden corregir: cambia el número, escribe el motivo y Guardar. Queda como ajuste manual con tu nombre en la bitácora.' : ''}
         {costos ? '' : ' Los costos solo los ve administración.'}
       </p>
       <form className="filtros">
@@ -128,7 +130,7 @@ export default async function MercanciaSucursal({ searchParams }: { searchParams
             <tbody>{filas.map((f) => (
               <tr key={f.sku + f.nombre}>
                 <td>{f.nombre}</td><td>{f.sku}</td><td>{f.marca}</td>
-                <td className="n" style={f.piezas < 0 ? { color: 'var(--rojo)' } : undefined}>{num(f.piezas)}</td>
+                <td className="n" style={f.piezas < 0 ? { color: 'var(--rojo)' } : undefined}>{costos ? <Piezas key={`p${ub.id}-${f.id}`} ubicacion={ub.id} producto={f.id} piezas={f.piezas} /> : num(f.piezas)}</td>
                 <td className="n">{f.sem ? num(f.sem, 2) : '—'}</td>
                 <td className="n"><Editable key={`n${ub.id}-${f.id}`} ubicacion={ub.id} producto={f.id} campo="minimo" manual={f.minMan} proyectado={f.minProy} /></td>
                 <td className="n"><Editable key={`x${ub.id}-${f.id}`} ubicacion={ub.id} producto={f.id} campo="maximo" manual={f.maxMan} proyectado={f.maxProy} /></td>
