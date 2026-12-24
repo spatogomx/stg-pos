@@ -7,9 +7,10 @@ export const fecha = (s: string) =>
 export const hoyMX = () =>
   new Date().toLocaleDateString("en-CA", { timeZone: "America/Mexico_City" });
 
-export const TERMINALES: Record<string, string> = { netpay: "Terminal banco (Netpay)", zettle: "Zettle", mercadopago: "Mercado Pago" };
+// Netpay (terminal del banco) desactivada por ahora: para volverla a usar, agrégala aquí
+export const TERMINALES: Record<string, string> = { mercadopago: "Mercado Pago", zettle: "Zettle" };
 export const plazosDe = (t: string) => (t === "zettle" ? [0, 3, 6, 9, 12] : [0, 3, 6, 9, 12, 18]);
-export const terminalGuardada = () => { try { return localStorage.getItem("stg_terminal") || ""; } catch { return ""; } };
+export const terminalGuardada = () => { try { const t = localStorage.getItem("stg_terminal") || ""; return t in TERMINALES ? t : ""; } catch { return ""; } };
 export const guardarTerminal = (t: string) => { try { localStorage.setItem("stg_terminal", t); } catch { /* */ } };
 export const masDias = (n: number) => { const d = new Date(hoyMX() + "T12:00:00"); d.setDate(d.getDate() + n); return d.toLocaleDateString("en-CA"); };
 export const diaLargo = (s: string) => new Date(s.slice(0, 10) + "T12:00:00").toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" });
