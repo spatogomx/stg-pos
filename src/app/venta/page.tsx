@@ -89,7 +89,7 @@ export default function Venta() {
   const autValida = aut?.estatus === "aprobada" && autTotal !== null && total >= autTotal - 0.01;
   const pedirAutorizacion = async () => {
     setError("");
-    if (comentarios.trim().length < 3) return setError("Escribe en comentarios por qué se vende abajo del mínimo");
+    if (comentarios.trim().length < 3) return setError("Escribe en comentarios el motivo para pedir la autorización");
     try {
       setAutTotal(total);
       await pedirAut("bajo_minimo", ubicacion!.id, { total, minimo: minimoGlobal, diferencia: -extra, comentarios: comentarios.trim(),
@@ -126,7 +126,6 @@ export default function Venta() {
       </Tarjeta>
       {!hecho.conAsesor && (
         <Tarjeta titulo="Asesor(es) de esta venta">
-          <p className="mb-2 text-sm text-stone-600">Asígnalos ahora o después en Recibos. Sin asesor, la venta no cuenta en comisiones.</p>
           <AsignarAsesores ventaId={hecho.id} compacto onListo={() => setHecho({ ...hecho, conAsesor: true })} />
         </Tarjeta>
       )}
@@ -152,8 +151,9 @@ export default function Venta() {
   const cobrar = async () => {
     setError("");
     if (lineas.some((l) => !(Number(l.precio) >= 0) || l.precio.trim() === "")) return setError("Revisa los precios: cada artículo necesita precio (0 si es regalo)");
-    if (extra < 0 && !autValida) return setError(`La venta está ${$(-extra)} debajo del mínimo. Pide autorización al gerente.`);
-    if (reparto.length > 0 && Math.round(sumaPct * 100) !== 10000) return setError("El reparto entre asesores debe sumar 100%");
+    if (extra < 0 && !autValida) return setError("Este precio necesita autorización del gerente.");
+    if (reparto.length === 0) return setError("Elige al asesor de la venta");
+    if (Math.round(sumaPct * 100) !== 10000) return setError("El reparto entre asesores debe sumar 100%");
     if (comentarios.trim().length < 3) return setError("Escribe los comentarios de la venta");
     if (tipo === "apartado" && !cliente) return setError("Los apartados necesitan cliente (para poder localizarlo después)");
     if (tipo === "apartado" && (!limite || limite < hoyMX())) return setError("Pon la fecha límite para liquidar el apartado");
@@ -246,7 +246,6 @@ export default function Venta() {
               </li>
             ))}
           </ul>
-          {reparto.length === 0 && <p className="text-sm text-stone-500">Sin asesor por ahora. Lo puedes asignar al terminar la venta o después en Recibos.</p>}
           {reparto.length > 0 && Math.round(sumaPct * 100) !== 10000 && <p className="mt-2 text-sm text-red-700">El reparto suma {sumaPct}%; debe sumar 100%.</p>}
         </Tarjeta>
       </div>
@@ -295,15 +294,15 @@ export default function Venta() {
           {error && <div className="mt-3"><Aviso tipo="error">{error}</Aviso></div>}
           {lineas.length > 0 && extra < 0 && (
             <div className="mt-3 space-y-2">
-              {!aut ? <Btn tipo="secundario" className="w-full" onClick={pedirAutorizacion}>Pedir autorización al gerente (abajo del mínimo)</Btn>
+              {!aut ? <Btn tipo="secundario" className="w-full" onClick={pedirAutorizacion}>Pedir autorización al gerente</Btn>
                 : <EstadoAutorizacion aut={aut} onOtra={() => { limpiarAut(); setAutTotal(null); }} />}
-              {aut?.estatus === "aprobada" && !autValida && <p className="text-xs text-[#7a2e22]">El total bajó de lo que se autorizó ({$(autTotal || 0)}). Pide otra autorización.</p>}
+              {aut?.estatus === "aprobada" && !autValida && <p className="text-xs text-[#7a2e22]">El total cambió después de la autorización. Pide otra.</p>}
             </div>)}
           <Btn className="mt-3 w-full py-3 text-lg" onClick={cobrar} disabled={enviando || lineas.length === 0}>
             {enviando ? "Guardando…" : tipo === "apartado" ? "Registrar apartado" : "Cobrar"}
           </Btn>
           {/* Número discreto: cuánto queda arriba del mínimo global de la venta */}
-          {lineas.length > 0 && <div className={`mt-1 text-right font-mono text-[11px] ${extra < 0 ? "text-[#7a2e22]" : "text-stone-300"}`} title="Extra">{extra.toLocaleString("es-MX", { maximumFractionDigits: 2 })}</div>}
+          {lineas.length > 0 && <div className={`mt-1 text-right font-mono text-[11px] text-stone-300`} title="Extra">{extra.toLocaleString("es-MX", { maximumFractionDigits: 2 })}</div>}
         </Tarjeta>
       </div>
     </div>
