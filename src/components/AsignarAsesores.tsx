@@ -54,7 +54,8 @@ export default function AsignarAsesores({ ventaId, onListo, compacto = false }: 
     const { data, error } = await c.auth.signInWithPassword({ email: emailDe(gu), password: gp });
     setGp("");
     if (error || !data.user) { setGuardando(false); return setMsg({ t: "error", m: "Usuario o contraseña incorrectos" }); }
-    const { data: yo } = await c.from("usuarios").select("rol").eq("auth_id", data.user.id).maybeSingle();
+    const { data: yo } = await c.from("usuarios").select("rol,cambiar_contrasena").eq("auth_id", data.user.id).maybeSingle();
+    if (yo?.cambiar_contrasena) { c.auth.signOut().catch(() => {}); setGuardando(false); return setMsg({ t: "error", m: "Esa contraseña es temporal: primero cámbiala en Mi STG." }); }
     if (!yo || !["admin", "gerente", "operaciones"].includes(yo.rol)) {
       c.auth.signOut().catch(() => {}); setGuardando(false);
       return setMsg({ t: "error", m: "Se necesita la contraseña de un gerente o de administración" });

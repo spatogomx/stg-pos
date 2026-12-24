@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { clienteTemporal } from "@/lib/clienteTemporal";
 import { emailDe } from "@/lib/supabase";
+import { useSesion } from "@/lib/sesion";
 import { $, fecha, hoyMX } from "@/lib/fmt";
 import { Btn, Campo, Tarjeta, Aviso, inputCls, inputBase } from "@/components/ui";
 import DetalleVenta from "@/components/DetalleVenta";
@@ -83,6 +84,7 @@ function PrimerCambio({ sb, yo, listo, salir }: { sb: SupabaseClient; yo: Yo; li
   const [otra, setOtra] = useState("");
   const [msg, setMsg] = useState("");
   const [ocupado, setOcupado] = useState(false);
+  const sesion = useSesion();
   const guardar = async (e: React.FormEvent) => {
     e.preventDefault(); setMsg("");
     if (nueva.length < 6) return setMsg("Tu nueva contraseña debe tener al menos 6 caracteres.");
@@ -94,6 +96,8 @@ function PrimerCambio({ sb, yo, listo, salir }: { sb: SupabaseClient; yo: Yo; li
     const { data: ok } = await sb.rpc("contrasena_ya_cambiada");
     setOcupado(false); setNueva(""); setOtra("");
     if (!ok) return setMsg("No se pudo confirmar el cambio. Intenta otra vez.");
+    // Si es la misma persona con la sesión abierta en esta computadora, recargar para quitar el candado
+    if (sesion.usuario?.usuario?.toLowerCase() === yo.usuario.toLowerCase()) { window.location.reload(); return; }
     listo();
   };
   return (
