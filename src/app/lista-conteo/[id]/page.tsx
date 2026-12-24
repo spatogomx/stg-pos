@@ -40,6 +40,7 @@ export default function ListaConteo() {
         .lc td { padding: 4px 0; border-bottom: 1px dotted #888; vertical-align: top; }
         .lc .n { width: 6mm; font-weight: 700; }
         .lc .q { width: 9mm; text-align: center; font-weight: 700; font-size: 13px; }
+        .lc th.q { font-size: 10px; }
         .lc .b { width: 11mm; text-align: center; }
         .lc .box { display: inline-block; width: 9mm; height: 5mm; border: 1px solid #000; }
         .lc .firma { margin-top: 14mm; border-top: 1px solid #000; text-align: center; padding-top: 2px; }
