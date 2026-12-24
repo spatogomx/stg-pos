@@ -195,17 +195,17 @@ function Tasas({ onCambio }: { onCambio: () => void }) {
   const [t, setT] = useState<Tasa[]>([]);
   const cargar = useCallback(async () => { const { data } = await supabase.from("pl_tasas").select("*"); setT((data as Tasa[]) || []); }, []);
   useEffect(() => { cargar(); }, [cargar]);
-  const plazos = [0, 3, 6, 9, 12, 18];
+  const plazos = [-1, 0, 3, 6, 9, 12, 18, 24];
   const guardar = async (terminal: string, msi: number, v: number) => {
     await supabase.from("pl_tasas").upsert({ terminal, msi, tasa: v / 100 }); cargar(); onCambio();
   };
   return (
     <Tarjeta titulo="Comisiones de las terminales (%)">
-      <table className="text-sm"><thead><tr className="text-xs text-stone-500"><th className="pr-4 text-left">Terminal</th>{plazos.map((p) => <th key={p} className="px-2">{p === 0 ? "Contado" : `${p} MSI`}</th>)}</tr></thead>
+      <table className="text-sm"><thead><tr className="text-xs text-stone-500"><th className="pr-4 text-left">Terminal</th>{plazos.map((p) => <th key={p} className="px-2">{p === -1 ? "Débito" : p === 0 ? "Crédito contado" : `${p} MSI`}</th>)}</tr></thead>
         <tbody>{Object.entries(TERMINALES).map(([k, v]) => <tr key={k}><td className="pr-4">{v}</td>{plazos.map((p) => { const x = t.find((r) => r.terminal === k && r.msi === p); return (
           <td key={p} className="px-1 py-0.5"><input className="w-16 rounded border border-linea px-1 text-right" key={x?.tasa ?? "n"} defaultValue={x ? Math.round(Number(x.tasa) * 10000) / 100 : ""} placeholder="—"
             onBlur={(e) => { const n = Number(e.target.value); if (e.target.value !== "" && n >= 0 && (!x || n / 100 !== Number(x.tasa))) guardar(k, p, n); }} /></td>); })}</tr>)}</tbody></table>
-      <p className="mt-2 text-xs text-stone-500">Débito cuenta como contado. Tomadas del machote de noviembre; cámbialas si la terminal te cobra distinto.</p>
+      <p className="mt-2 text-xs text-stone-500">Con IVA incluido. Mercado Pago: tasas Point de diciembre 2026 (cobro al instante + costo de ofrecer MSI). Zettle: del machote de noviembre. Si una terminal no tiene tasa de débito se usa la de contado.</p>
     </Tarjeta>
   );
 }

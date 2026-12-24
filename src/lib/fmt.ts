@@ -9,7 +9,7 @@ export const hoyMX = () =>
 
 // Netpay (terminal del banco) desactivada por ahora: para volverla a usar, agrégala aquí
 export const TERMINALES: Record<string, string> = { mercadopago: "Mercado Pago", zettle: "Zettle" };
-export const plazosDe = (t: string) => (t === "zettle" ? [0, 3, 6, 9, 12] : [0, 3, 6, 9, 12, 18]);
+export const plazosDe = (t: string) => (t === "zettle" ? [0, 3, 6, 9, 12] : t === "mercadopago" ? [0, 3, 6, 9, 12, 18, 24] : [0, 3, 6, 9, 12, 18]);
 export const terminalGuardada = () => { try { const t = localStorage.getItem("stg_terminal") || ""; return t in TERMINALES ? t : ""; } catch { return ""; } };
 export const guardarTerminal = (t: string) => { try { localStorage.setItem("stg_terminal", t); } catch { /* */ } };
 export const masDias = (n: number) => { const d = new Date(hoyMX() + "T12:00:00"); d.setDate(d.getDate() + n); return d.toLocaleDateString("en-CA"); };
