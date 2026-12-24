@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { num, dinero, pct, fecha } from '../../lib/inventario/db';
+import { verCostos } from '../../lib/inventario/acceso';
 
 type Formato = 'texto' | 'num' | 'dec1' | 'dec2' | 'dinero' | 'pct' | 'fecha' | 'etiqueta';
 export type Columna = { campo: string; titulo: string; formato?: Formato };
@@ -17,12 +18,12 @@ export function Etiqueta({ texto }: { texto: string | null }) {
   return <span className={`et ${colorEtiqueta(texto)}`}>{texto}</span>;
 }
 
-function celda(v: any, f: Formato = 'texto') {
+function celda(v: any, f: Formato = 'texto', costos = true) {
   switch (f) {
     case 'num': return num(v);
     case 'dec1': return num(v, 1);
     case 'dec2': return num(v, 2);
-    case 'dinero': return dinero(v);
+    case 'dinero': return costos ? dinero(v) : '—';
     case 'pct': return pct(v);
     case 'fecha': return fecha(v);
     case 'etiqueta': return <Etiqueta texto={v} />;
@@ -32,8 +33,9 @@ function celda(v: any, f: Formato = 'texto') {
 
 const esNumero = (f?: Formato) => f && ['num', 'dec1', 'dec2', 'dinero', 'pct'].includes(f);
 
-export function Tabla({ filas, columnas, vacio = 'Sin datos' }: { filas: any[]; columnas: Columna[]; vacio?: string }) {
+export async function Tabla({ filas, columnas, vacio = 'Sin datos' }: { filas: any[]; columnas: Columna[]; vacio?: string }) {
   if (!filas.length) return <p className="nota">{vacio}</p>;
+  const costos = await verCostos();
   return (
     <div className="tabla">
       <table>
@@ -44,7 +46,7 @@ export function Tabla({ filas, columnas, vacio = 'Sin datos' }: { filas: any[]; 
           {filas.map((f, i) => (
             <tr key={i}>
               {columnas.map((c) => (
-                <td key={c.campo} className={esNumero(c.formato) ? 'n' : ''}>{celda(f[c.campo], c.formato)}</td>
+                <td key={c.campo} className={esNumero(c.formato) ? 'n' : ''}>{celda(f[c.campo], c.formato, costos)}</td>
               ))}
             </tr>
           ))}

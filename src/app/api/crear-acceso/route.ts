@@ -5,17 +5,16 @@ const URL_SB = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const ANON = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-// Crea (o cambia) el acceso de un usuario. Solo lo puede llamar un administrador.
+// Crea (o cambia) el acceso de un usuario. Administración a cualquiera; RRHH y Operaciones a los roles que les tocan.
 export async function POST(req: Request) {
   if (!SERVICE) return NextResponse.json({ error: "Falta configurar SUPABASE_SERVICE_ROLE_KEY en Vercel" }, { status: 500 });
   const token = req.headers.get("authorization")?.replace("Bearer ", "");
   if (!token) return NextResponse.json({ error: "Sin sesión" }, { status: 401 });
 
   const comoUsuario = createClient(URL_SB, ANON, { global: { headers: { Authorization: `Bearer ${token}` } } });
-  const { data: esAdmin } = await comoUsuario.rpc("es_admin");
-  if (!esAdmin) return NextResponse.json({ error: "Solo administradores" }, { status: 403 });
-
   const { usuario_id, password } = await req.json();
+  const { data: puede } = await comoUsuario.rpc("puede_gestionar_usuario", { p_id: usuario_id });
+  if (!puede) return NextResponse.json({ error: "No puedes dar acceso a este usuario" }, { status: 403 });
   if (!password || String(password).length < 6) return NextResponse.json({ error: "La contraseña debe tener al menos 6 caracteres" }, { status: 400 });
 
   const admin = createClient(URL_SB, SERVICE, { auth: { persistSession: false } });

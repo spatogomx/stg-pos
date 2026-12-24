@@ -2,7 +2,7 @@
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from "react";
 import { supabase } from "./supabase";
 
-export type Usuario = { id: string; usuario: string; nombre: string; rol: "asesor" | "gerente" | "admin"; nivel: string; esquema: string; asigna_mercancia?: boolean; ve_comisiones?: boolean; ve_pl?: boolean; crm_rol?: "agente" | "jefe" | null };
+export type Usuario = { id: string; usuario: string; nombre: string; rol: "asesor" | "gerente" | "admin" | "rrhh" | "logistica" | "cc_asesor" | "cc_gerente" | "operaciones"; nivel: string; esquema: string; asigna_mercancia?: boolean; ve_comisiones?: boolean; ve_pl?: boolean; crm_rol?: "agente" | "jefe" | null };
 export type Ubicacion = { id: number; nombre: string; tipo: string };
 export type Turno = { id: number; efectivo_inicial: number; abierto: string } | null;
 

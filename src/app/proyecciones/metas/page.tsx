@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { dineroSegun } from '@/lib/inventario/acceso';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { leer, db, dinero, pct } from '../../../lib/inventario/db';
+import { leer, db, pct } from '../../../lib/inventario/db';
 import { tieneAcceso } from '../../../lib/inventario/acceso';
 import { colorEtiqueta } from '../componentes';
 
@@ -17,6 +18,7 @@ async function generar(formData: FormData) {
 }
 
 export default async function Metas({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const dinero = await dineroSegun();
   const sp = await searchParams;
   const anio = Number(sp.anio ?? new Date().getFullYear());
   const filas = await leer('v_cumplimiento_metas', (q) => q.eq('anio', anio).order('sucursal').order('mes'));

@@ -1,11 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { leer, num, dinero, fecha } from '../../../lib/inventario/db';
+import { dineroSegun } from '@/lib/inventario/acceso';
+import { leer, num, fecha } from '../../../lib/inventario/db';
 import { Tabla, Etiqueta } from '../componentes';
 import {
   crearPedidoSugerido, crearPedidoManual, agregarLinea, cambiarCantidad, cambiarEstatus, recibirLinea,
 } from './acciones';
 
 export default async function Pedidos({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const dinero = await dineroSegun();
   const sp = await searchParams;
   const sugerido = await leer('v_bodega_colchon', (q) => q.gt('pedido_sugerido', 0).order('marca').order('valor_pedido', { ascending: false }));
   const marcas = [...new Set(sugerido.map((s: any) => s.marca).filter(Boolean))].sort() as string[];

@@ -60,7 +60,7 @@ export default function Metricas() {
 
   useEffect(() => { supabase.from("ubicaciones").select("id,nombre").eq("activa", true).order("nombre").then(({ data }) => setUbics(data || [])); }, []);
   useEffect(() => {
-    if (usuario?.rol !== "admin") return;
+    if (usuario?.rol !== "admin" && usuario?.rol !== "operaciones") return;
     setCargando(true);
     supabase.rpc("metricas_asesores", { p_desde: desde, p_hasta: hasta, p_desde_cmp: dCmp, p_hasta_cmp: hCmp, p_ubic: ubic ? Number(ubic) : null })
       .then(({ data, error }) => { setCargando(false); if (error) setErr(error.message); else { setErr(""); setRows((data as M[]) || []); } });
@@ -82,7 +82,7 @@ export default function Metricas() {
   };
 
   if (!usuario) return null;
-  if (usuario.rol !== "admin") return <Aviso tipo="info">Las métricas del equipo solo las ve administración. Tus números están en <b>Mi STG</b>.</Aviso>;
+  if (usuario.rol !== "admin" && usuario.rol !== "operaciones") return <Aviso tipo="info">Las métricas del equipo solo las ve administración. Tus números están en <b>Mi STG</b>.</Aviso>;
   const boton = (k: string, t: string) => <button key={k} onClick={() => { setPreset(k); const [a, b] = rango(k); setDesde(a); setHasta(b); }}
     className={`rounded-full px-3 py-1.5 ${preset === k ? "bg-carbon text-oro-claro" : "text-stone-600"}`}>{t}</button>;
 

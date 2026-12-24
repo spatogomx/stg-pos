@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
 import { useSesion } from "@/lib/sesion";
 import Logo from "./Logo";
+import { puedeEntrar, inicioDe, sinAbrirDia, esGerenteRol } from "@/lib/permisos";
 
 // Quién ve cada opción: todos, gerentes y Gustavo (quien asigna mercancía), gerentes, o solo administración
 type Quien = "todos" | "solo_no_admin" | "gerente_gus" | "gerente" | "admin" | "comisiones" | "crm" | "pl";
@@ -26,7 +27,7 @@ const GRUPOS: { nombre: string; items: Item[] }[] = [
   { nombre: "Mercancía", items: [
     { href: "/inventario", txt: "Inventario", ver: "todos" },
     { href: "/traspasos", txt: "Traspasos", ver: "gerente_gus" },
-    { href: "/proyecciones", txt: "Proyecciones y pedidos", ver: "admin" },
+    { href: "/proyecciones", txt: "Proyecciones y pedidos", ver: "todos" },
   ] },
   { nombre: "Operación", items: [
     { href: "/autorizaciones", txt: "Autorizaciones", ver: "gerente" },
@@ -43,6 +44,7 @@ const GRUPOS: { nombre: string; items: Item[] }[] = [
     { href: "/comisiones", txt: "Comisiones", ver: "comisiones" },
     { href: "/aperturas", txt: "Aperturas y cierres", ver: "admin" },
     { href: "/crm", txt: "CRM", ver: "crm" },
+    { href: "/usuarios", txt: "Usuarios", ver: "todos" },
     { href: "/admin", txt: "Configuración", ver: "admin" },
   ] },
 ];
@@ -74,6 +76,12 @@ export default function Marco({ children }: { children: ReactNode }) {
     if (!cargando && !usuario && path !== "/login" && !publica) router.replace("/login");
   }, [cargando, usuario, path, router, publica]);
 
+  useEffect(() => {
+    if (!usuario || path !== "/") return;
+    const ini = inicioDe(usuario.rol, !!ubicacion);
+    if (ini !== "/") router.replace(ini);
+  }, [usuario, path, ubicacion, router]);
+
   if (path === "/login" || publica) return <>{children}</>;
   if (cargando || !usuario) return <div className="p-10 text-center text-stone-500">Cargando…</div>;
   if (path.startsWith("/recibo/") || path.startsWith("/traspasos/hoja/") || path.startsWith("/lista-conteo/")) return <>{children}</>;
@@ -81,18 +89,21 @@ export default function Marco({ children }: { children: ReactNode }) {
   const enCelular = esCelular;
   const permitidaEnCelular = EN_CELULAR.includes(path);
 
-  const esGerente = usuario.rol !== "asesor";
-  const puedeVer = (q: Quien) => q === "todos" || (q === "solo_no_admin" ? usuario.rol !== "admin" : usuario.rol === "admin") || (q === "gerente" && esGerente) || (q === "gerente_gus" && (esGerente || !!usuario.asigna_mercancia)) || (q === "comisiones" && !!usuario.ve_comisiones) || (q === "crm" && !!usuario.crm_rol) || (q === "pl" && !!usuario.ve_pl);
+  const esGerente = esGerenteRol(usuario.rol) || usuario.rol === "rrhh" || usuario.rol === "logistica";
+  const extra = { crm: !!usuario.crm_rol, comisiones: !!usuario.ve_comisiones, pl: !!usuario.ve_pl, asignaMercancia: !!usuario.asigna_mercancia, enSucursal: !!ubicacion };
+  const entra = puedeEntrar(usuario.rol, path, extra);
+  // "Mis ventas" (asesores y gerentes) y "Ventas" (administración) comparten página
+  const puedeVer = (q: Quien, m?: Item) => !m || (puedeEntrar(usuario.rol, m.href, extra) && (q !== "solo_no_admin" || usuario.rol !== "admin") && !(m.href === "/ventas" && q === "admin" && usuario.rol !== "admin"));
   return (
     <div className="min-h-screen">
       <header className="bg-carbon text-stone-200">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3">
           <Link href="/"><Logo claro /></Link>
-          {!enCelular && <Link href="/venta" className={`rounded-full px-4 py-1.5 text-sm font-semibold ring-1 transition ${path === "/venta" ? "bg-oro text-carbon ring-oro" : "bg-oro/15 text-oro-claro ring-oro/50 hover:bg-oro hover:text-carbon"}`}>Caja</Link>}
+          {!enCelular && ["asesor", "gerente", "admin"].includes(usuario.rol) && <Link href="/venta" className={`rounded-full px-4 py-1.5 text-sm font-semibold ring-1 transition ${path === "/venta" ? "bg-oro text-carbon ring-oro" : "bg-oro/15 text-oro-claro ring-oro/50 hover:bg-oro hover:text-carbon"}`}>Caja</Link>}
           <nav className="flex flex-wrap items-center gap-1 text-sm">
             {(() => {
               const activo = (h: string) => path === h || (h !== "/" && path.startsWith(h + "/"));
-              const grupos = GRUPOS.map((g) => ({ ...g, items: g.items.filter((m) => puedeVer(m.ver) && (!enCelular || EN_CELULAR.includes(m.href)) && (m.href !== "/videos" || enCelular)) })).filter((g) => g.items.length);
+              const grupos = GRUPOS.map((g) => ({ ...g, items: g.items.filter((m) => puedeVer(m.ver, m) && (!enCelular || EN_CELULAR.includes(m.href)) && (m.href !== "/videos" || enCelular)) })).filter((g) => g.items.length);
               const liga = (m: Item, enLista = false) => (
                 <Link key={m.href + m.txt} href={m.href}
                   className={enLista
@@ -122,7 +133,7 @@ export default function Marco({ children }: { children: ReactNode }) {
             <span className={`rounded-full px-2.5 py-0.5 text-xs ${turno ? "bg-oro/20 text-oro-claro ring-1 ring-oro/40" : "bg-white/10 text-stone-400"}`}>
               {turno ? "● Día abierto" : "Día cerrado"}
             </span>
-            {esGerente && <Link href="/notificaciones" title="Notificaciones" className={`rounded-full px-2 py-1 ${path === "/notificaciones" ? "bg-oro" : "hover:bg-white/10"}`}>🔔</Link>}
+            {puedeEntrar(usuario.rol, "/notificaciones") && <Link href="/notificaciones" title="Notificaciones" className={`rounded-full px-2 py-1 ${path === "/notificaciones" ? "bg-oro" : "hover:bg-white/10"}`}>🔔</Link>}
             <span className="text-stone-400">{usuario.nombre}</span>
             <button onClick={salir} className="text-stone-500 underline-offset-2 hover:text-oro-claro hover:underline">Salir</button>
           </div>
@@ -144,7 +155,13 @@ export default function Marco({ children }: { children: ReactNode }) {
             <div className="font-serif text-2xl">La Academia se ve en tu teléfono</div>
             <p className="mt-2 text-sm text-stone-600">Entra a la app desde tu celular para ver los videos.</p>
           </div>
-        ) : REQUIERE_DIA.includes(path) && !turno && !enCelular && !(usuario.rol === "admin" && path !== "/venta") ? (
+        ) : !entra ? (
+          <div className="mx-auto max-w-md rounded-2xl border border-linea bg-white p-6 text-center">
+            <div className="font-serif text-2xl">Esta sección no es para tu puesto</div>
+            <p className="mt-2 text-sm text-stone-600">{usuario.rol === "logistica" && !ubicacion ? "La parte de sucursal se usa desde la computadora de cada sucursal." : "Si la necesitas, pídele acceso a dirección."}</p>
+            <Link href={inicioDe(usuario.rol, !!ubicacion)} className="mt-4 inline-block rounded-xl bg-carbon px-6 py-3 font-medium text-oro-claro">Ir a mi inicio</Link>
+          </div>
+        ) : REQUIERE_DIA.includes(path) && !turno && !enCelular && !(sinAbrirDia(usuario.rol) && path !== "/venta") ? (
           <div className="mx-auto max-w-md rounded-2xl border border-linea bg-white p-6 text-center">
             <div className="font-serif text-2xl">{ubicacion ? `Abre el día en ${ubicacion.nombre}` : "Elige la sucursal de esta computadora"}</div>
             <p className="mt-2 text-sm text-stone-600">{ubicacion ? "Para usar la sucursal primero hay que abrir el día: contar el inventario y el efectivo inicial." : "Se elige una sola vez en Inicio."}</p>

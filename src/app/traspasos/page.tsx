@@ -18,7 +18,7 @@ const haceDias = (n: number) => { const d = new Date(hoyMX() + "T12:00:00"); d.s
 
 export default function Traspasos() {
   const { ubicacion, ubicaciones, usuario } = useSesion();
-  const verTodo = usuario?.rol === "admin" || usuario?.rol === "gerente" || !!usuario?.asigna_mercancia;
+  const verTodo = ["admin", "gerente", "operaciones", "logistica"].includes(usuario?.rol || "") || !!usuario?.asigna_mercancia;
   const asigna = usuario?.rol === "admin" || !!usuario?.asigna_mercancia;
   const [tab, setTab] = useState<"recibir" | "enviar" | "historial">("recibir");
   const [porRecibir, setPorRecibir] = useState<T[]>([]);

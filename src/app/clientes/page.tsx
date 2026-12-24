@@ -1,4 +1,5 @@
 "use client";
+import { veTodosLosClientes, esGerenteRol, sinIdentificarse } from "@/lib/permisos";
 import { useEffect, useState } from "react";
 import { useSesion } from "@/lib/sesion";
 import Identidad, { BarraQuien, type Quien } from "@/components/Identidad";
@@ -30,20 +31,20 @@ function Clientes({ q: quien, salir }: { q: Quien; salir: () => void }) {
   useEffect(() => {
     const t = setTimeout(async () => {
       setCargando(true); setErr("");
-      const { data, error } = await cli.rpc("clientes_resumen", { p_q: q.trim() || null, p_orden: orden, p_limite: POR_PAGINA, p_offset: pag * POR_PAGINA, p_ubic: quien.rol === "admin" ? null : ubicacion?.id ?? null });
+      const { data, error } = await cli.rpc("clientes_resumen", { p_q: q.trim() || null, p_orden: orden, p_limite: POR_PAGINA, p_offset: pag * POR_PAGINA, p_ubic: veTodosLosClientes(quien.rol) ? null : ubicacion?.id ?? null });
       if (error) setErr(error.message); else setLista((data as C[]) || []);
       setCargando(false);
     }, 300);
     return () => clearTimeout(t);
   }, [q, orden, pag, cli, quien.rol, ubicacion]);
 
-  const ger = quien.rol !== "asesor";
+  const ger = esGerenteRol(quien.rol);
   const total = lista[0]?.total_filas ?? 0;
 
   return (
     <div className="space-y-4">
       <h1 className="font-serif text-4xl">Clientes</h1>
-      {quien.rol !== "admin" && <BarraQuien q={quien} salir={salir} />}
+      {!sinIdentificarse(quien.rol) && <BarraQuien q={quien} salir={salir} />}
       <Tarjeta>
         <div className="mb-3 grid gap-2 sm:grid-cols-[1fr_auto]">
           <input className={inputCls} placeholder="Busca por nombre o teléfono" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />

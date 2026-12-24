@@ -1,4 +1,5 @@
 "use client";
+import { esGerenteRol } from "@/lib/permisos";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSesion } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
@@ -144,7 +145,7 @@ export default function Agenda() {
         <div className="space-y-4">
           {nueva && ubic && <NuevaCita ubic={ubic} dia={dia} slot={nueva} servicios={servicios} facialistas={facialistas}
             onCancel={() => setNueva(null)} onOk={async (m) => { setNueva(null); setMsg({ t: "ok", m }); await cargar(); }} onError={(m) => setMsg({ t: "error", m })} />}
-          {sel && <DetalleCita cita={sel} ubic={ubic} facialistas={facialistas} esGerente={usuario?.rol !== "asesor"}
+          {sel && <DetalleCita cita={sel} ubic={ubic} facialistas={facialistas} esGerente={esGerenteRol(usuario?.rol || "")}
             onCambio={async (c) => { setSel(c); await cargar(); }} onError={(m) => setMsg({ t: "error", m })} onCerrar={() => setSel(null)} />}
           {!nueva && !sel && (
             <Tarjeta titulo="Citas del día">

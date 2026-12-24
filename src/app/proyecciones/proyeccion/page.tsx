@@ -1,10 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { leer, num, dinero, fecha } from '../../../lib/inventario/db';
+import { dineroSegun } from '@/lib/inventario/acceso';
+import { leer, num, fecha } from '../../../lib/inventario/db';
 import { Tabla } from '../componentes';
 
 const MESES = ['', 'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
 export default async function Proyeccion({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const dinero = await dineroSegun();
   const sp = await searchParams;
   const temporadas = await leer('v_temporadas', (q) => q.order('mes'));
   const quiebres = await leer('v_proyeccion_quiebre', (q) => q.not('mes_quiebre', 'is', null).order('mes_quiebre').limit(80));

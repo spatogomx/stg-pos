@@ -1,7 +1,9 @@
-import { leer, num, dinero, fecha } from '../../lib/inventario/db';
+import { leer, num, fecha } from '../../lib/inventario/db';
+import { dineroSegun } from '@/lib/inventario/acceso';
 import { Tabla, Kpi } from './componentes';
 
 export default async function Resumen() {
+  const dinero = await dineroSegun();
   const [r] = await leer('v_resumen');
   const urgentes = await leer('v_detalle_sku_sucursal', (q) =>
     q.in('estatus', ['SIN STOCK', 'Riesgo']).order('prioridad').order('semanas_cobertura', { nullsFirst: true }).limit(40),

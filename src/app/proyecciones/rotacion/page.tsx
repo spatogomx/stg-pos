@@ -1,8 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { leer, dinero } from '../../../lib/inventario/db';
+import { dineroSegun } from '@/lib/inventario/acceso';
+import { leer } from '../../../lib/inventario/db';
 import { Tabla } from '../componentes';
 
 export default async function Rotacion() {
+  const dinero = await dineroSegun();
   const top = await leer('v_top_skus', (q) => q.order('posicion').limit(60));
   const traspasos = await leer('v_traspasos_sugeridos', (q) => q.order('valor_movido', { ascending: false }));
   const excedentes = await leer('v_bodega_colchon', (q) => q.gt('excedente', 0).order('valor_excedente', { ascending: false }).limit(25));

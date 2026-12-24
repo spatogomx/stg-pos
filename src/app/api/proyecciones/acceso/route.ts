@@ -13,7 +13,7 @@ export async function POST(req: Request) {
   const { data: u, error: eu } = await sb.from('usuarios').select('id,rol,activo,asigna_mercancia').eq('auth_id', a.user.id).maybeSingle();
   if (eu) return NextResponse.json({ error: `Error leyendo usuarios: ${eu.message}` }, { status: 500 });
   if (!u || !u.activo) return NextResponse.json({ error: 'Tu usuario no está activo en la app.' }, { status: 401 });
-  if (u.rol !== 'admin') return NextResponse.json({ error: 'Solo administración' }, { status: 403 });
-  await darAcceso(u.id);
+  if (u.rol !== 'admin' && u.rol !== 'logistica') return NextResponse.json({ error: 'Solo administración y logística' }, { status: 403 });
+  await darAcceso(u.id, u.rol);
   return NextResponse.json({ ok: true });
 }

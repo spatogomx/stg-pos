@@ -1,4 +1,5 @@
 "use client";
+import { sinIdentificarse } from "@/lib/permisos";
 import { useCallback, useEffect, useState } from "react";
 import { useSesion } from "@/lib/sesion";
 import Identidad, { BarraQuien, type Quien } from "@/components/Identidad";
@@ -70,7 +71,7 @@ function Apartados({ q: quien, salir }: { q: Quien; salir: () => void }) {
   return (
     <div className="space-y-4">
       <h1 className="font-serif text-4xl">Apartados</h1>
-      {quien.rol !== "admin" && <BarraQuien q={quien} salir={salir} />}
+      {!sinIdentificarse(quien.rol) && <BarraQuien q={quien} salir={salir} />}
       {res && !q && <div className="grid gap-3 sm:grid-cols-4">
         {([["Por cobrar", $(res.saldo), `${res.numero} apartados abiertos`, "todos"], ["Sin abono hace más de 30 días", $(res.saldo_atrasado), `${res.atrasados} clientes por recuperar`, "atrasados"],
           ["Casi liquidados", String(res.casi), "llevan 70% o más: a un abono de entregar", "casi"], ["Nuevos esta semana", String(lista.filter((a) => a.dias_abierto <= 7).length), "dales seguimiento desde ya", "recientes"]] as const).map(([t, v, n, f]) =>

@@ -1,0 +1,100 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { useSesion } from "@/lib/sesion";
+import { supabase } from "@/lib/supabase";
+import { errorTexto } from "@/lib/fmt";
+import { ROLES, type Rol } from "@/lib/permisos";
+import { Btn, Tarjeta, Aviso, inputCls } from "@/components/ui";
+
+type U = { id: string; usuario: string; nombre: string; rol: string; nivel: string; esquema: string; fecha_ingreso: string | null; activo: boolean; asigna_mercancia?: boolean; ve_comisiones?: boolean; crm_rol?: string | null; auth_id: string | null };
+
+// Qué roles puede dar cada quien (igual que puede_dar_rol en la base)
+const DA: Record<string, Rol[]> = {
+  admin: Object.keys(ROLES) as Rol[],
+  rrhh: ["asesor"],
+  operaciones: ["asesor", "gerente", "logistica", "cc_asesor", "cc_gerente"],
+};
+
+// Administración edita todo directo; RRHH y Operaciones solo los roles que les tocan y sin permisos especiales
+export default function Usuarios() {
+  const { usuario: yo } = useSesion();
+  const esAdmin = yo?.rol === "admin";
+  const puedo = DA[yo?.rol || ""] || [];
+  const [us, setUs] = useState<U[]>([]);
+  const [msg, setMsg] = useState<{ t: "error" | "ok"; m: string } | null>(null);
+  const [nuevo, setNuevo] = useState({ usuario: "", nombre: "", rol: puedo[0] || "asesor" });
+  const [pass, setPass] = useState<Record<string, string>>({});
+  const [verInactivos, setVerInactivos] = useState(false);
+  const cargar = useCallback(async () => {
+    const { data } = await supabase.from("usuarios").select("*").order("nombre");
+    setUs((data as U[]) || []);
+  }, []);
+  useEffect(() => { cargar(); }, [cargar]);
+
+  const cambiar = async (u: U, campo: keyof U, valor: string | boolean | null) => {
+    const { error } = esAdmin
+      ? await supabase.from("usuarios").update({ [campo]: valor }).eq("id", u.id)
+      : await supabase.rpc("actualizar_usuario", { p_id: u.id, p_campo: campo, p_valor: valor === null ? "" : String(valor) });
+    if (error) setMsg({ t: "error", m: errorTexto(error) }); else { setMsg(null); setUs(us.map((x) => (x.id === u.id ? { ...x, [campo]: valor } : x))); if (campo === "rol") cargar(); }
+  };
+  const agregar = async () => {
+    const { error } = await supabase.rpc("crear_usuario", { p_usuario: nuevo.usuario, p_nombre: nuevo.nombre, p_rol: nuevo.rol, p_nivel: "N1" });
+    if (error) return setMsg({ t: "error", m: errorTexto(error) });
+    setMsg({ t: "ok", m: `${nuevo.nombre} agregado. Ponle contraseña en la columna Acceso.` });
+    setNuevo({ ...nuevo, usuario: "", nombre: "" }); cargar();
+  };
+  const acceso = async (u: U) => {
+    setMsg(null);
+    const { data: s } = await supabase.auth.getSession();
+    const r = await fetch("/api/crear-acceso", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${s.session?.access_token}` },
+      body: JSON.stringify({ usuario_id: u.id, password: pass[u.id] }) });
+    const j = await r.json();
+    if (!r.ok) return setMsg({ t: "error", m: j.error });
+    setMsg({ t: "ok", m: `${u.nombre}: ${j.accion}. Entra con usuario "${u.usuario}".` }); setPass({ ...pass, [u.id]: "" }); cargar();
+  };
+  const sel = "rounded border px-1 py-1 text-sm";
+  const visibles = us.filter((u) => (verInactivos || u.activo) && (esAdmin || puedo.includes(u.rol as Rol)));
+  return (
+    <Tarjeta titulo="Usuarios" accion={<label className="text-sm"><input type="checkbox" checked={verInactivos} onChange={(e) => setVerInactivos(e.target.checked)} /> Ver inactivos</label>}>
+      {msg && <div className="mb-3"><Aviso tipo={msg.t}>{msg.m}</Aviso></div>}
+      {!esAdmin && <p className="mb-3 text-sm text-stone-500">Puedes dar de alta y editar: {puedo.map((r) => ROLES[r]).join(", ")}.</p>}
+      <div className="mb-3 flex gap-2">
+        <input className={inputCls} placeholder="usuario (sin espacios)" value={nuevo.usuario} onChange={(e) => setNuevo({ ...nuevo, usuario: e.target.value })} />
+        <input className={inputCls} placeholder="Nombre" value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} />
+        {puedo.length > 1 && <select className="rounded-xl border border-linea bg-white px-2" value={nuevo.rol} onChange={(e) => setNuevo({ ...nuevo, rol: e.target.value as Rol })}>
+          {puedo.map((r) => <option key={r} value={r}>{ROLES[r]}</option>)}</select>}
+        <Btn onClick={agregar} disabled={!nuevo.usuario || !nuevo.nombre}>Agregar</Btn>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead><tr className="text-left text-stone-500"><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Nivel</th>
+            {esAdmin && <><th>Esquema</th></>}<th>Ingreso</th>
+            {esAdmin && <><th title="Puede asignar mercancía a sucursales">Asigna merc.</th><th title="Ve la pestaña Comisiones (RRHH, facturación)">Ve comisiones</th><th title="Call center: agente trabaja los seguimientos; jefe además carga clientes, ve quejas y los números de todos">CRM</th></>}
+            <th>Activo</th><th>Acceso</th></tr></thead>
+          <tbody>{visibles.map((u) => (
+            <tr key={u.id} className="border-t">
+              <td className="py-1">{u.nombre}</td><td className="text-stone-500">{u.usuario}</td>
+              <td><select className={sel} value={u.rol} onChange={(e) => cambiar(u, "rol", e.target.value)}>
+                {(esAdmin ? (Object.keys(ROLES) as Rol[]) : puedo).map((r) => <option key={r} value={r}>{ROLES[r]}</option>)}</select></td>
+              <td><select className={sel} value={u.nivel} onChange={(e) => cambiar(u, "nivel", e.target.value)}>{["N1", "N2", "N3", "N4", "N5", "ESP"].map((n) => <option key={n}>{n}</option>)}</select></td>
+              {esAdmin && <td><select className={sel} value={u.esquema} onChange={(e) => cambiar(u, "esquema", e.target.value)}>
+                <option value="islas_diario">Isla diario</option><option value="tienda_semanal">Tienda semanal</option>
+                <option value="especial_semanal">Especial semanal</option><option value="hibrido_medio_iva">Híbrido ÷1.08</option></select></td>}
+              <td><input type="date" className={sel} value={u.fecha_ingreso || ""} onChange={(e) => cambiar(u, "fecha_ingreso", e.target.value || null)} /></td>
+              {esAdmin && <>
+                <td className="text-center"><input type="checkbox" checked={!!u.asigna_mercancia} onChange={(e) => cambiar(u, "asigna_mercancia", e.target.checked)} /></td>
+                <td className="text-center"><input type="checkbox" checked={u.rol === "admin" || !!u.ve_comisiones} disabled={u.rol === "admin"} onChange={(e) => cambiar(u, "ve_comisiones", e.target.checked)} /></td>
+                <td><select className={sel} value={u.crm_rol || ""} onChange={(e) => cambiar(u, "crm_rol", e.target.value || null)}><option value="">No</option><option value="agente">Agente</option><option value="jefe">Jefe</option></select></td>
+              </>}
+              <td><input type="checkbox" checked={u.activo} onChange={(e) => cambiar(u, "activo", e.target.checked)} /></td>
+              <td className="whitespace-nowrap">
+                <input type="password" className={sel + " w-28"} placeholder={u.auth_id ? "nueva contraseña" : "contraseña"} value={pass[u.id] || ""} onChange={(e) => setPass({ ...pass, [u.id]: e.target.value })} />
+                <button className="ml-1 text-oro-oscuro underline disabled:opacity-40" disabled={(pass[u.id] || "").length < 6} onClick={() => acceso(u)}>{u.auth_id ? "Cambiar" : "Crear"}</button>
+              </td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+    </Tarjeta>
+  );
+}

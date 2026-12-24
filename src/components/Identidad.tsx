@@ -1,4 +1,5 @@
 "use client";
+import { sinIdentificarse } from "@/lib/permisos";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase, emailDe } from "@/lib/supabase";
@@ -14,7 +15,7 @@ export default function Identidad({ titulo, children, minutos = 3, directoSi = f
   titulo: string; children: (q: Quien, salir: () => void) => ReactNode; minutos?: number; directoSi?: boolean;
   sugeridos?: { usuario: string; nombre: string }[]; nota?: string }) {
   const { usuario } = useSesion();
-  const directo = usuario?.rol === "admin" || directoSi;
+  const directo = sinIdentificarse(usuario?.rol || "") || directoSi;
   const [q, setQ] = useState<Quien | null>(null);
   const [u, setU] = useState(""); const [p, setP] = useState(""); const [err, setErr] = useState(""); const [ocupado, setOcupado] = useState(false);
   const reloj = useRef<ReturnType<typeof setTimeout> | null>(null);
