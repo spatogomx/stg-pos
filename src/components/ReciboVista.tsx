@@ -102,7 +102,7 @@ export default function ReciboVista({ d, publico = false }: { d: Datos; publico?
         {d.pagos.map((p, k) => <div key={k} className="fila"><span>{METODO[p.metodo] || p.metodo}{p.ultimos4 ? ` ···· ${p.ultimos4}` : ""}</span><span>${m(p.monto)}</span></div>)}
         <div className="fila b"><span>Pagado</span><span>${m(v.pagado)}</span></div>
         {saldo > 0.009 && v.estatus !== "cancelada" && <div className="fila b"><span>Saldo pendiente</span><span>${m(saldo)}</span></div>}
-        {v.tipo === "apartado" && v.estatus === "abierta" && v.fecha_limite && <div className="c b" style={{ marginTop: 6, border: "1px solid #000", padding: "4px 2px" }}>Liquidar a más tardar el {new Date(v.fecha_limite + "T12:00:00").toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" })}</div>}
+        {v.tipo === "apartado" && v.estatus === "abierta" && v.fecha_limite && <div className="c b" style={{ marginTop: 6, border: "1px solid #000", padding: "4px 2px" }}>Liquidar a más tardar el {new Date(v.fecha_limite + "T12:00:00").toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" })}<div style={{ fontWeight: 400, fontSize: "0.9em", marginTop: 2 }}>Puedes regresar a abonar o liquidar tu apartado únicamente hasta esta fecha.</div></div>}
 
         <Titulo>Cliente</Titulo>
         <div className="c b" style={{ fontSize: 12 }}>{cliente || "Público en general"}</div>
