@@ -5,7 +5,7 @@ import { inputBase } from "./ui";
 import { imprimirListaConteo } from "@/lib/impresora";
 
 export type ConteoLinea = { producto_id: number; contado: string; comentario: string };
-type Prod = { producto_id: number; cantidad: number; productos: { nombre: string; imagen_url: string | null; es_paquete: boolean; activo?: boolean } };
+type Prod = { producto_id: number; cantidad: number; productos: { nombre: string; imagen_url: string | null; es_paquete: boolean; activo?: boolean; es_servicio?: boolean } };
 
 // Conteo a ciegas: el asesor no ve lo que dice el sistema. Si cuenta menos, la tarjeta se pinta de rojo y debe explicar.
 export default function ConteoInventario({ ubicacionId, onCambio }: { ubicacionId: number; onCambio: (lineas: ConteoLinea[], completo: boolean, faltantes: number) => void }) {
@@ -20,8 +20,8 @@ export default function ConteoInventario({ ubicacionId, onCambio }: { ubicacionI
 
   useEffect(() => {
     (async () => {
-      const { data } = await supabase.from("inventario").select("producto_id,cantidad,productos(nombre,imagen_url,es_paquete,activo)").eq("ubicacion_id", ubicacionId);
-      setProds(((data as unknown as Prod[]) || []).filter((p) => !p.productos.es_paquete && p.productos.activo !== false).sort((a, b) => a.productos.nombre.localeCompare(b.productos.nombre)));
+      const { data } = await supabase.from("inventario").select("producto_id,cantidad,productos(nombre,imagen_url,es_paquete,activo,es_servicio)").eq("ubicacion_id", ubicacionId);
+      setProds(((data as unknown as Prod[]) || []).filter((p) => !p.productos.es_paquete && !p.productos.es_servicio && p.productos.activo !== false).sort((a, b) => a.productos.nombre.localeCompare(b.productos.nombre)));
     })();
   }, [ubicacionId]);
 
