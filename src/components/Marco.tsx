@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
 import { useSesion } from "@/lib/sesion";
 import Logo from "./Logo";
+import AyudaSeccion from "./AyudaSeccion";
 import { puedeEntrar, inicioDe, sinAbrirDia, esGerenteRol } from "@/lib/permisos";
 
 // Quién ve cada opción: todos, gerentes y Gustavo (quien asigna mercancía), gerentes, o solo administración
@@ -167,7 +168,13 @@ export default function Marco({ children }: { children: ReactNode }) {
             <p className="mt-2 text-sm text-stone-600">{ubicacion ? "Para usar la sucursal primero hay que abrir el día: contar el inventario y el efectivo inicial." : "Se elige una sola vez en Inicio."}</p>
             <Link href={ubicacion ? "/turno" : "/"} className="mt-4 inline-block rounded-xl bg-carbon px-6 py-3 font-medium text-oro-claro">{ubicacion ? "Abrir el día" : "Ir a Inicio"}</Link>
           </div>
-        ) : children}
+        ) : usuario.cambiar_contrasena && path !== "/mi-stg" ? (
+          <div className="mx-auto max-w-md rounded-2xl border border-linea bg-white p-6 text-center">
+            <div className="font-serif text-2xl">Primero crea tu contraseña</div>
+            <p className="mt-2 text-sm text-stone-600">Entraste con la contraseña temporal. Entra a Mi STG con ella y crea la tuya; después ya puedes usar todo.</p>
+            <Link href="/mi-stg" className="mt-4 inline-block rounded-xl bg-carbon px-6 py-3 font-medium text-oro-claro">Ir a Mi STG</Link>
+          </div>
+        ) : <><AyudaSeccion path={path} />{children}</>}
       </main>
     </div>
   );

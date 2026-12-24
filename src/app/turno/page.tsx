@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSesion } from "@/lib/sesion";
 import { supabase, emailDe } from "@/lib/supabase";
+import { debeCambiar, AVISO_CAMBIO } from "@/lib/contrasenaTemporal";
 import { clienteTemporal } from "@/lib/clienteTemporal";
 import { $, METODOS, errorTexto } from "@/lib/fmt";
 import { Btn, Tarjeta, Aviso, Campo, inputCls } from "@/components/ui";
@@ -62,6 +63,7 @@ export default function TurnoPage() {
     const { error } = await c.auth.signInWithPassword({ email: emailDe(quien), password: clave });
     setClave("");
     if (error) { setMsg({ t: "error", m: "Usuario o contraseña incorrectos" }); return null; }
+    if (await debeCambiar(c)) { c.auth.signOut().catch(() => {}); setMsg({ t: "error", m: AVISO_CAMBIO }); return null; }
     return c;
   };
 

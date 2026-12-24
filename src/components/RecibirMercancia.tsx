@@ -2,6 +2,7 @@
 /* eslint-disable @next/next/no-img-element */
 import { useState } from "react";
 import { emailDe } from "@/lib/supabase";
+import { debeCambiar, AVISO_CAMBIO } from "@/lib/contrasenaTemporal";
 import { clienteTemporal } from "@/lib/clienteTemporal";
 import { fecha, errorTexto } from "@/lib/fmt";
 import { avisar } from "@/lib/avisar";
@@ -26,6 +27,7 @@ export default function Recibir({ lista, onListo }: { lista: T[]; onListo: (m: {
     const c = clienteTemporal();
     const { error: e1 } = await c.auth.signInWithPassword({ email: emailDe(quien), password: clave }); setClave("");
     if (e1) { setEnviando(false); return setError("Usuario o contraseña incorrectos"); }
+    if (await debeCambiar(c)) { c.auth.signOut().catch(() => {}); setEnviando(false); return setError(AVISO_CAMBIO); }
     const { data, error: e2 } = await c.rpc("recibir_traspaso", { p_id: t.id, p_items: t.items.map((i) => ({ producto_id: i.producto_id, cantidad: Number(conteo[`${t.id}-${i.producto_id}`]) })) });
     c.auth.signOut().catch(() => {}); setEnviando(false);
     if (e2) return setError(errorTexto(e2));

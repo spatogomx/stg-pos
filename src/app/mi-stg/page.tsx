@@ -26,6 +26,7 @@ export default function MiMundo() {
   const [usuario, setUsuario] = useState("");
   const [pass, setPass] = useState("");
   const [error, setError] = useState("");
+  const [temporal, setTemporal] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const salir = useCallback(() => {
@@ -53,9 +54,9 @@ export default function MiMundo() {
     const { data, error } = await c.auth.signInWithPassword({ email: emailDe(usuario), password: pass });
     setPass("");
     if (error) return setError("Usuario o contraseña incorrectos");
-    const { data: u } = await c.from("usuarios").select("nombre,nivel,esquema,fecha_ingreso,usuario").eq("auth_id", data.user.id).maybeSingle();
+    const { data: u } = await c.from("usuarios").select("nombre,nivel,esquema,fecha_ingreso,usuario,cambiar_contrasena").eq("auth_id", data.user.id).maybeSingle();
     if (!u) { await c.auth.signOut(); return setError("Tu acceso no está ligado a un usuario de la app"); }
-    setSb(c); setYo(u as Yo); setUsuario("");
+    setSb(c); setYo(u as Yo); setUsuario(""); setTemporal(!!(u as { cambiar_contrasena?: boolean }).cambiar_contrasena);
   };
 
   if (!sb || !yo) return (
@@ -72,7 +73,43 @@ export default function MiMundo() {
     </div>
   );
 
+  if (temporal) return <PrimerCambio sb={sb} yo={yo} listo={() => setTemporal(false)} salir={salir} />;
   return <Panel sb={sb} yo={yo} salir={salir} />;
+}
+
+// Primera vez con la contraseña temporal: no se entra hasta poner una propia
+function PrimerCambio({ sb, yo, listo, salir }: { sb: SupabaseClient; yo: Yo; listo: () => void; salir: () => void }) {
+  const [nueva, setNueva] = useState("");
+  const [otra, setOtra] = useState("");
+  const [msg, setMsg] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  const guardar = async (e: React.FormEvent) => {
+    e.preventDefault(); setMsg("");
+    if (nueva.length < 6) return setMsg("Tu nueva contraseña debe tener al menos 6 caracteres.");
+    if (nueva === "2027") return setMsg("Elige una contraseña distinta a la temporal.");
+    if (nueva !== otra) return setMsg("Las dos contraseñas no coinciden.");
+    setOcupado(true);
+    const { error } = await sb.auth.updateUser({ password: nueva });
+    if (error) { setOcupado(false); return setMsg("No se pudo cambiar: " + error.message); }
+    const { data: ok } = await sb.rpc("contrasena_ya_cambiada");
+    setOcupado(false); setNueva(""); setOtra("");
+    if (!ok) return setMsg("No se pudo confirmar el cambio. Intenta otra vez.");
+    listo();
+  };
+  return (
+    <div className="mx-auto max-w-sm pt-6">
+      <Tarjeta titulo={`Hola, ${yo.nombre.split(" ")[0]}`}>
+        <p className="mb-4 text-sm text-stone-600">Entraste con la contraseña temporal. Antes de seguir, crea tu propia contraseña. Es personal: con ella cobras, abres el día, checas y ves tus comisiones, así que no se la compartas a nadie.</p>
+        <form onSubmit={guardar} className="space-y-3" autoComplete="off">
+          <Campo label="Tu nueva contraseña (mínimo 6)"><input className={inputCls} type="password" value={nueva} onChange={(e) => setNueva(e.target.value)} autoComplete="new-password" autoFocus /></Campo>
+          <Campo label="Repítela"><input className={inputCls} type="password" value={otra} onChange={(e) => setOtra(e.target.value)} autoComplete="new-password" /></Campo>
+          {msg && <Aviso tipo="error">{msg}</Aviso>}
+          <Btn type="submit" className="w-full py-3" disabled={!nueva || !otra || ocupado}>{ocupado ? "Guardando…" : "Guardar mi contraseña"}</Btn>
+          <button type="button" onClick={salir} className="w-full text-sm text-stone-500 underline">Salir</button>
+        </form>
+      </Tarjeta>
+    </div>
+  );
 }
 
 function Panel({ sb, yo, salir }: { sb: SupabaseClient; yo: Yo; salir: () => void }) {

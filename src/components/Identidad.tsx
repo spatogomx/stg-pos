@@ -3,6 +3,7 @@ import { sinIdentificarse } from "@/lib/permisos";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase, emailDe } from "@/lib/supabase";
+import { debeCambiar, AVISO_CAMBIO } from "@/lib/contrasenaTemporal";
 import { clienteTemporal } from "@/lib/clienteTemporal";
 import { useSesion } from "@/lib/sesion";
 import { Btn, Campo, Tarjeta, Aviso, inputCls } from "@/components/ui";
@@ -38,6 +39,7 @@ export default function Identidad({ titulo, children, minutos = 3, directoSi = f
     const { data, error } = await c.auth.signInWithPassword({ email: emailDe(u), password: p });
     setP("");
     if (error || !data.user) { setOcupado(false); return setErr("Usuario o contraseña incorrectos"); }
+    if (await debeCambiar(c)) { c.auth.signOut().catch(() => {}); setOcupado(false); return setErr(AVISO_CAMBIO); }
     const { data: yo } = await c.from("usuarios").select("nombre,rol").eq("auth_id", data.user.id).maybeSingle();
     setOcupado(false);
     if (!yo) { c.auth.signOut().catch(() => {}); return setErr("Usuario no encontrado"); }

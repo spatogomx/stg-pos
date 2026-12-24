@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useSesion } from "@/lib/sesion";
 import { emailDe } from "@/lib/supabase";
+import { debeCambiar } from "@/lib/contrasenaTemporal";
 import { clienteTemporal } from "@/lib/clienteTemporal";
 import { errorTexto } from "@/lib/fmt";
 import { Tarjeta, Aviso, Btn, Campo, inputCls } from "@/components/ui";
@@ -54,13 +55,14 @@ export default function Checador() {
       const up = await c.storage.from("asistencia").upload(ruta, foto, { contentType: "image/jpeg" });
       if (up.error) ruta = null;
     }
+    const temporal = await debeCambiar(c);
     const { data, error: e2 } = await c.rpc("marcar_asistencia", { p_evento: evento, p_ubic: ubicacion.id, p_foto: ruta });
     c.auth.signOut().catch(() => {});
     setEnviando(false);
     if (e2) return setMsg({ t: "error", m: errorTexto(e2) });
     const r = data as { nombre: string; hora: string };
     const hora = new Date(r.hora).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
-    setMsg({ t: "ok", m: `${r.nombre}: ${EVENTOS.find((x) => x[0] === evento)![1].toLowerCase()} registrada a las ${hora}.` });
+    setMsg({ t: "ok", m: `${r.nombre}: ${EVENTOS.find((x) => x[0] === evento)![1].toLowerCase()} registrada a las ${hora}.${temporal ? " Recuerda cambiar tu contraseña temporal en Mi STG." : ""}` });
     setQuien(""); setFoto(null); setVista("");
   };
 
