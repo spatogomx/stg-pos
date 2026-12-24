@@ -5,7 +5,7 @@ import { useSesion } from "@/lib/sesion";
 import { $, errorTexto, hoyMX, TERMINALES } from "@/lib/fmt";
 import { Aviso, Btn, Tarjeta, inputBase } from "@/components/ui";
 
-type Fila = { id: number; nombre: string; venta: number; iva: number; efectivo: number; mercancia: number; banco: number; comisiones: number;
+type Fila = { id: number; nombre: string; venta: number; iva: number; efectivo: number; mercancia: number; reposicion?: number; banco: number; comisiones: number;
   renta: number; sueldos_suc: number; gastos_suc: number; sueldos_corp: number; gastos_corp: number; utilidad: number };
 type Res = { dias: number; sucursales_activas: number; tasa_sin_detalle: number; sin_detalle: number; filas: Fila[] };
 type Fijo = { id: number; ubicacion_id: number | null; categoria: string; concepto: string; monto: number; activo: boolean; hasta: string | null };
@@ -70,6 +70,7 @@ function Tabla({ res }: { res: Res }) {
     ["− IVA", (r) => -r.iva],
     ["Venta sin IVA", (r) => r.venta - r.iva, "b"],
     ["− Mercancía vendida (costo)", (r) => -r.mercancia],
+    ["− Reposiciones y garantías (costo)", (r) => -(r.reposicion || 0)],
     ["− Comisiones bancarias", (r) => -r.banco],
     ["− Comisiones de vendedores", (r) => -r.comisiones],
     ["− Renta", (r) => -r.renta],

@@ -23,8 +23,10 @@ export default function Autorizaciones() {
 
   if (!usuario || !["admin", "gerente"].includes(usuario.rol)) return <Aviso tipo="info">Las autorizaciones las dan gerentes y administración.</Aviso>;
 
-  const resolver = async (id: number, aprobar: boolean) => {
-    const { error } = await supabase.rpc("resolver_autorizacion", { p_id: id, p_aprobar: aprobar, p_nota: notas[id] || null });
+  const esAdmin = usuario.rol === "admin";
+  const resolver = async (id: number, aprobar: boolean, motivo = "descuento") => {
+    if (motivo === "reposicion" && !(notas[id] || "").trim()) return setMsg("Escribe en la nota el motivo de la reposición, garantía o cortesía.");
+    const { error } = await supabase.rpc("resolver_autorizacion", { p_id: id, p_aprobar: aprobar, p_nota: notas[id] || null, ...(motivo === "reposicion" ? { p_motivo: motivo } : {}) });
     setMsg(error ? errorTexto(error) : aprobar ? "Autorizado" : "Rechazado"); cargar();
   };
   const pend = lista.filter((a) => a.estatus === "pendiente"), resueltas = lista.filter((a) => a.estatus !== "pendiente");
@@ -50,7 +52,11 @@ export default function Autorizaciones() {
             <div className="mb-1 text-xs text-stone-500">{a.ubicaciones?.nombre} · {a.sol?.nombre} · {fecha(a.creada)}</div>
             <Detalle a={a} />
             <input className={inputCls + " mt-2"} placeholder="Nota (opcional)" value={notas[a.id] || ""} onChange={(e) => setNotas({ ...notas, [a.id]: e.target.value })} />
-            <div className="mt-2 flex gap-2"><Btn onClick={() => resolver(a.id, true)}>Autorizar</Btn><Btn tipo="peligro" onClick={() => resolver(a.id, false)}>Rechazar</Btn></div>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Btn onClick={() => resolver(a.id, true)}>{a.tipo === "bajo_minimo" ? "Autorizar descuento para cerrar la venta" : "Autorizar"}</Btn>
+              {a.tipo === "bajo_minimo" && esAdmin && <Btn tipo="secundario" onClick={() => resolver(a.id, true, "reposicion")}>Autorizar como reposición, garantía o cortesía</Btn>}
+              <Btn tipo="peligro" onClick={() => resolver(a.id, false)}>Rechazar</Btn></div>
+            {a.tipo === "bajo_minimo" && <p className="mt-1 text-xs text-stone-500">El descuento se resta de la comisión del asesor. {esAdmin ? "Reposición, garantía o cortesía no descuenta (escribe el motivo en la nota)." : "Si es una reposición o garantía, pide que la autorice Tom o Yuval."}</p>}
           </div>))}</div>
       </Tarjeta>
       <Tarjeta titulo="Recientes">
@@ -58,7 +64,8 @@ export default function Autorizaciones() {
           <div key={a.id} className="py-2">
             <div className="flex justify-between text-xs text-stone-500"><span>{a.ubicaciones?.nombre} · pidió {a.sol?.nombre} · {fecha(a.creada)}</span>
               <span className={a.estatus === "aprobada" ? "text-emerald-700" : "text-red-700"}>{a.estatus === "aprobada" ? "Autorizó" : "Rechazó"} {a.res?.nombre}</span></div>
-            <Detalle a={a} />{a.nota && <div className="text-xs text-stone-500">Nota: {a.nota}</div>}
+            <Detalle a={a} />{a.estatus === "aprobada" && a.tipo === "bajo_minimo" && <div className="text-xs text-stone-600">{(a.detalle as { motivo_tipo?: string }).motivo_tipo === "reposicion" ? "Reposición, garantía o cortesía (no descuenta comisión)" : "Descuento para cerrar la venta (descuenta comisión)"}</div>}
+            {a.nota && <div className="text-xs text-stone-500">Nota: {a.nota}</div>}
           </div>))}</div>
       </Tarjeta>
     </div>
