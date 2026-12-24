@@ -32,7 +32,7 @@ export default function Ficha({ f, plantillas, sucursales, equipo, jefe, modoIni
   }, [f.id]);
   useEffect(() => { setModo(modoInicial); setNota(""); setSig(""); setHr(""); setCtl({}); setQueja(""); setErr(""); setDet(null); cargar(); }, [f.id, cargar, modoInicial]);
 
-  const registrar = async (canal: string, resultado: string, extra: Record<string, unknown> = {}) => {
+  const registrar = async (canal: string, resultado: string, extra: Record<string, unknown> = {}, callar = false) => {
     if (ocupado) return false;
     setOcupado(true); setErr("");
     const hayControl = canal !== "nota" && Object.keys(ctl).length > 0;
@@ -40,12 +40,22 @@ export default function Ficha({ f, plantillas, sucursales, equipo, jefe, modoIni
     setOcupado(false);
     if (error) { setErr(errorTexto(error)); return false; }
     const r = data as { cierre?: string | null; siguiente?: string | null };
+    if (hayControl && (ctl.completo === "no" || ctl.instrucciones === "no" || ctl.explicacion === "no" || ctl.molestia === "si")) avisar("queja", f.id);
+    if (callar) return true;
     setNota(""); setSig(""); setHr(""); setCtl({}); setQueja(""); setModo("");
     cargar();
     onCambio(resultado === "nota" ? "Nota guardada" : `${f.nombre}: ${RESULTADOS[resultado].toLowerCase()}. ${r.cierre ? `Seguimiento cerrado (${CIERRES[r.cierre].toLowerCase()}).` : r.siguiente ? `Siguiente paso: ${fechaCorta(r.siguiente)}.` : ""}`, !!r.cierre);
     return true;
   };
 
+  // Un toque: abre WhatsApp con el mensaje sugerido y registra el mensaje y la llamada sin respuesta
+  const noContestoWhats = async () => {
+    const clave = conCita ? (diaDe(f.cita_inicio!) === hoyMX() ? "recordatorio" : "confirmacion") : "no_localizado";
+    const p = plantillas.find((x) => x.clave === clave && x.activa);
+    const texto = p ? llenar(p.texto, f, "") : `Hola ${f.nombre.split(" ")[0]}, te buscamos de Spa To Go. ¿Nos regalas un momento?`;
+    window.open(`https://wa.me/52${f.telefono}?text=${encodeURIComponent(texto)}`, "_blank");
+    if (await registrar("whatsapp", "enviado", { plantilla: p ? clave : "propio" }, true)) await registrar("llamada", "no_contesto");
+  };
   const ult = det?.compras[0];
   const hayMal = ctl.completo === "no" || ctl.instrucciones === "no" || ctl.explicacion === "no" || ctl.molestia === "si";
   const conCita = f.etapa === "cita" && !!f.cita_inicio;
@@ -107,6 +117,7 @@ export default function Ficha({ f, plantillas, sucursales, equipo, jefe, modoIni
             <div className="text-xs font-medium uppercase tracking-wider text-stone-500">¿Cómo terminó la llamada?</div>
             <div className="grid grid-cols-2 gap-2">
               <Btn tipo="secundario" disabled={ocupado} onClick={() => registrar("llamada", "no_contesto")}>No contestó</Btn>
+              {f.telefono && <Btn className="col-span-2" tipo="secundario" disabled={ocupado} onClick={noContestoWhats}>No contestó + mandar WhatsApp</Btn>}
               <Btn tipo="secundario" disabled={ocupado} onClick={() => registrar("llamada", "contesto")}>Contestó, sin cita</Btn>
               {conCita ? <><Btn disabled={ocupado} onClick={() => registrar("llamada", "confirmo")}>Confirmó la cita</Btn>
                 <Btn tipo="secundario" disabled={ocupado} onClick={() => registrar("llamada", "cancelo")}>Canceló la cita</Btn></>
@@ -210,6 +221,12 @@ function Agendar({ f, sucursales, onOk, onError }: { f: Fila; sucursales: Sucurs
   const [canal, setCanal] = useState("llamada"); const [nota, setNota] = useState(""); const [ocupado, setOcupado] = useState(false);
   const [asesor, setAsesor] = useState(""); const [asesores, setAsesores] = useState<Persona[]>([]);
   const [ocupadas, setOcupadas] = useState<{ inicio: string; cliente_nombre: string }[]>([]);
+  const [huecos, setHuecos] = useState<{ dia: string; libres: string[] }[]>([]); const [manual, setManual] = useState(false);
+  useEffect(() => { if (!ubic) return setHuecos([]);
+    supabase.rpc("crm_huecos", { p_ubic: ubic, p_desde: hoyMX(), p_dias: 7, p_dur: dur }).then(({ data }) => {
+      const h = (data as { dia: string; libres: string[] }[]) || []; setHuecos(h);
+      const primero = h.find((x) => x.libres.length); if (primero && !h.some((x) => x.dia === dia && x.libres.includes(hr))) { setDia(primero.dia); setHr(primero.libres[0]); }
+    }); }, [ubic, dur]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { supabase.from("usuarios").select("id,nombre").eq("activo", true).order("nombre").then(({ data }) => setAsesores((data as Persona[]) || [])); }, []);
   useEffect(() => { if (!ubic || !dia) return setOcupadas([]);
     supabase.from("citas").select("inicio,cliente_nombre").eq("ubicacion_id", ubic).neq("estatus", "cancelada").gte("inicio", new Date(`${dia}T00:00:00-06:00`).toISOString()).lte("inicio", new Date(`${dia}T23:59:59-06:00`).toISOString()).order("inicio")
@@ -230,17 +247,26 @@ function Agendar({ f, sucursales, onOk, onError }: { f: Fila; sucursales: Sucurs
   return (
     <div className="space-y-3 rounded-xl border border-linea p-3">
       <Campo label="Sucursal"><select className={inputCls} value={ubic} onChange={(e) => setUbic(Number(e.target.value))}><option value={0}>Elige…</option>{sucursales.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></Campo>
+      {ubic > 0 && huecos.length > 0 && !manual && <div className="space-y-2">
+        <div className="flex gap-1.5 overflow-x-auto pb-1">{huecos.map((h) => (
+          <button key={h.dia} type="button" onClick={() => { setDia(h.dia); if (h.libres[0]) setHr(h.libres[0]); }} disabled={!h.libres.length}
+            className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-xs ${dia === h.dia ? "border-carbon bg-carbon text-oro-claro" : "border-linea bg-white disabled:opacity-40"}`}>
+            {fechaCorta(h.dia)}<div className="text-[10px] opacity-75">{h.libres.length ? `${h.libres.length} libres` : "lleno"}</div></button>))}</div>
+        <div className="flex flex-wrap gap-1.5">{(huecos.find((h) => h.dia === dia)?.libres || []).map((t) => (
+          <button key={t} type="button" onClick={() => setHr(t)} className={`rounded-lg border px-2.5 py-1.5 text-sm tabular-nums ${hr === t ? "border-carbon bg-carbon text-oro-claro" : "border-linea bg-white hover:border-oro"}`}>{t}</button>))}</div>
+        <button type="button" className="text-xs text-stone-500 underline" onClick={() => setManual(true)}>Otra fecha u hora</button>
+      </div>}
       <div className="grid grid-cols-2 gap-2">
-        <Campo label="Día"><input type="date" min={hoyMX()} className={inputCls} value={dia} onChange={(e) => setDia(e.target.value)} /></Campo>
-        <Campo label="Hora"><input type="time" step={900} className={inputCls} value={hr} onChange={(e) => setHr(e.target.value)} /></Campo>
+        {(manual || !huecos.length) && <><Campo label="Día"><input type="date" min={hoyMX()} className={inputCls} value={dia} onChange={(e) => setDia(e.target.value)} /></Campo>
+        <Campo label="Hora"><input type="time" step={900} className={inputCls} value={hr} onChange={(e) => setHr(e.target.value)} /></Campo></>}
         <Campo label="Duración"><select className={inputCls} value={dur} onChange={(e) => setDur(Number(e.target.value))}>{[30, 45, 60, 90, 120].map((d) => <option key={d} value={d}>{d} min</option>)}</select></Campo>
         <Campo label="Se agendó por"><select className={inputCls} value={canal} onChange={(e) => setCanal(e.target.value)}><option value="llamada">Llamada</option><option value="whatsapp">WhatsApp</option></select></Campo>
       </div>
-      {s && <p className="text-sm text-stone-600">{ocupadas.length === 0 ? "Sin citas ese día." : `Ocupado: ${ocupadas.map((o) => hora(o.inicio)).join(", ")}.`} {s.cabinas > 1 ? `Caben ${s.cabinas} a la vez.` : "Cabe una a la vez."}</p>}
+      {s && (manual || !huecos.length) && <p className="text-sm text-stone-600">{ocupadas.length === 0 ? "Sin citas ese día." : `Ocupado: ${ocupadas.map((o) => hora(o.inicio)).join(", ")}.`} {s.cabinas > 1 ? `Caben ${s.cabinas} a la vez.` : "Cabe una a la vez."}</p>}
       <Campo label="Asesor (opcional)"><input list="crm-asesores" className={inputCls} placeholder="Escribe el nombre" value={asesor} onChange={(e) => setAsesor(e.target.value)} /></Campo>
       <datalist id="crm-asesores">{asesores.map((a) => <option key={a.id} value={a.nombre} />)}</datalist>
       <input className={inputCls} placeholder="Nota para la sucursal (opcional)" value={nota} onChange={(e) => setNota(e.target.value)} />
-      <Btn className="w-full" disabled={ocupado || !dia || !hr} onClick={guardar}>{ocupado ? "Guardando…" : "Guardar facial"}</Btn>
+      <Btn className="w-full" disabled={ocupado || !dia || !hr} onClick={guardar}>{ocupado ? "Guardando…" : `Guardar facial · ${fechaCorta(dia)} ${hr}`}</Btn>
     </div>
   );
 }

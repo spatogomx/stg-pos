@@ -4,7 +4,8 @@ import { supabase } from "@/lib/supabase";
 import { errorTexto } from "@/lib/fmt";
 import { Aviso, Btn, Tarjeta, inputBase } from "@/components/ui";
 import Ficha from "./Ficha";
-import { EMBUDOS, Fila, Guion, Persona, Plantilla, Sucursal, guionDe, llenar } from "./comun";
+import { EMBUDOS, Fila, Guion, Persona, Plantilla, Sucursal, diaDe, guionDe, hora, llenar, masDias } from "./comun";
+import { hoyMX } from "@/lib/fmt";
 
 type Dia = { meta: number; llamadas: number; contestaron: number; agendadas: number; whatsapps: number; pendientes: number };
 const n = (x: number) => Number(x || 0).toLocaleString("es-MX");
@@ -40,6 +41,7 @@ export default function Cola({ activo, plantillas, guiones, sucursales, equipo, 
   };
   const terminar = async () => { await supabase.rpc("crm_soltar"); setF(null); saltados.current = []; setVacia(false); };
 
+  const [vista, setVista] = useState<"cola" | "confirmar">("cola");
   const pct = dia ? Math.min(100, Math.round((dia.llamadas / Math.max(1, dia.meta)) * 100)) : 0;
   const g = f ? guiones.find((x) => x.clave === guionDe(f)) : null;
   return (
@@ -58,6 +60,11 @@ export default function Cola({ activo, plantillas, guiones, sucursales, equipo, 
         <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-crema"><div className={`h-full rounded-full ${pct >= 100 ? "bg-[#3d6b4f]" : "bg-oro"}`} style={{ width: `${pct}%` }} /></div>
       </div>
 
+      <div className="flex rounded-full border border-linea bg-white p-1 text-sm w-fit">
+        {([["cola", "Cola de llamadas"], ["confirmar", "Confirmar citas de mañana"]] as const).map(([k, t]) => (
+          <button key={k} onClick={() => { setVista(k); if (k === "confirmar") terminar(); }} className={`rounded-full px-4 py-1.5 ${vista === k ? "bg-carbon text-oro-claro" : "text-stone-600"}`}>{t}</button>))}
+      </div>
+      {vista === "confirmar" ? <ConfirmarManana plantillas={plantillas} onHecho={cargarDia} /> : <>
       <div className="flex flex-wrap items-center gap-2">
         <select aria-label="Cartera" className={inputBase} value={embudo} onChange={(e) => guardar(e.target.value, ubic)}><option value="">Todas las carteras</option>{Object.entries(EMBUDOS).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
         <select aria-label="Sucursal" className={inputBase} value={ubic} onChange={(e) => guardar(embudo, e.target.value)}><option value="">Todas las sucursales</option>{sucursales.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}</select>
@@ -84,6 +91,48 @@ export default function Cola({ activo, plantillas, guiones, sucursales, equipo, 
             }}
             onCerrar={terminar} />
         </div>)}
+      </>}
     </div>
+  );
+}
+
+// Confirmación rápida: todas las citas de mañana, una por una con su WhatsApp listo
+function ConfirmarManana({ plantillas, onHecho }: { plantillas: Plantilla[]; onHecho: () => void }) {
+  const manana = masDias(hoyMX(), 1);
+  const [filas, setFilas] = useState<Fila[]>([]); const [cargando, setCargando] = useState(true);
+  const [msg, setMsg] = useState<{ t: "ok" | "error"; m: string } | null>(null); const [enviado, setEnviado] = useState<Record<number, boolean>>({});
+  const cargar = useCallback(async () => {
+    const { data } = await supabase.rpc("crm_lista", { p: { etapa: "cita", vence: false, limite: 200 } });
+    setFilas((((data as { filas: Fila[] } | null)?.filas) || []).filter((f) => f.cita_inicio && diaDe(f.cita_inicio) === manana)
+      .sort((a, b) => (a.cita_estatus === "confirmada" ? 1 : 0) - (b.cita_estatus === "confirmada" ? 1 : 0) || a.cita_inicio!.localeCompare(b.cita_inicio!)));
+    setCargando(false);
+  }, [manana]);
+  useEffect(() => { cargar(); }, [cargar]);
+  const registrar = async (f: Fila, canal: string, resultado: string, plantilla?: string) => {
+    const { error } = await supabase.rpc("crm_registrar", { p: { op: f.id, canal, resultado, plantilla: plantilla || "" } });
+    if (error) return setMsg({ t: "error", m: errorTexto(error) });
+    setMsg({ t: "ok", m: `${f.nombre}: ${resultado === "confirmo" ? "confirmó" : resultado === "cancelo" ? "canceló" : "WhatsApp registrado"}` }); onHecho(); cargar();
+  };
+  const whats = (f: Fila) => {
+    const p = plantillas.find((x) => x.clave === "confirmacion" && x.activa);
+    const texto = p ? llenar(p.texto, f, "") : `Hola ${f.nombre.split(" ")[0]}, te escribimos de Spa To Go para confirmar tu facial de mañana a las ${hora(f.cita_inicio!)}. ¿Nos confirmas?`;
+    window.open(`https://wa.me/52${f.telefono}?text=${encodeURIComponent(texto)}`, "_blank");
+    setEnviado((e) => ({ ...e, [f.id]: true })); registrar(f, "whatsapp", "enviado", p ? "confirmacion" : "propio");
+  };
+  const pendientes = filas.filter((f) => f.cita_estatus !== "confirmada").length;
+  return (
+    <Tarjeta titulo={`Citas de mañana · ${filas.length}`} accion={<span className="text-sm text-stone-500">{pendientes} sin confirmar</span>}>
+      {msg && <div className="mb-3"><Aviso tipo={msg.t}>{msg.m}</Aviso></div>}
+      {cargando ? <p className="text-sm text-stone-500">Cargando…</p> : filas.length === 0 ? <p className="py-6 text-center text-sm text-stone-500">No hay faciales agendados para mañana desde el CRM.</p> : (
+        <ul className="divide-y divide-crema">{filas.map((f) => (
+          <li key={f.id} className="flex flex-wrap items-center gap-3 py-3">
+            <div className="min-w-0 flex-1"><div className="font-medium">{f.nombre} <span className="font-normal text-stone-500">· {hora(f.cita_inicio!)} · {f.cita_sucursal}</span></div>
+              <div className="text-sm">{f.cita_estatus === "confirmada" ? <span className="text-[#3d6b4f]">Confirmada</span> : <span className="text-[#7a2e22]">Sin confirmar</span>}{f.telefono && <> · <a className="underline" href={`tel:+52${f.telefono}`}>{f.telefono}</a></>}</div></div>
+            {f.cita_estatus !== "confirmada" && <>
+              {f.telefono && <Btn tipo={enviado[f.id] ? "secundario" : "primario"} onClick={() => whats(f)}>{enviado[f.id] ? "Reenviar" : "WhatsApp"}</Btn>}
+              <Btn tipo="secundario" onClick={() => registrar(f, "whatsapp", "confirmo")}>Confirmó</Btn>
+              <Btn tipo="secundario" onClick={() => window.confirm(`¿${f.nombre} canceló su facial?`) && registrar(f, "whatsapp", "cancelo")}>Canceló</Btn></>}
+          </li>))}</ul>)}
+    </Tarjeta>
   );
 }

@@ -240,3 +240,28 @@ export function Guiones({ guiones, onCambio }: { guiones: Guion[]; onCambio: () 
     </Tarjeta>
   );
 }
+
+// Carga automática: cada mañana (lun a sáb, 8:30) llena la cola de cada agente
+export function CargaDiaria() {
+  const [c, setC] = useState<{ activa: boolean; por_agente: number; jefes: boolean } | null>(null);
+  const [msg, setMsg] = useState<Msg>(null); const [ocupado, setOcupado] = useState(false);
+  useEffect(() => { supabase.rpc("crm_carga_config", { p: null }).then(({ data, error }) => { if (error) setMsg({ t: "error", m: errorTexto(error) }); else setC(data as typeof c); }); }, []);
+  const guardar = async (n: typeof c) => { if (!n) return; const { data, error } = await supabase.rpc("crm_carga_config", { p: n }); if (error) return setMsg({ t: "error", m: errorTexto(error) }); setC(data as typeof c); setMsg({ t: "ok", m: "Guardado" }); };
+  const ahora = async () => { setOcupado(true); setMsg(null); const { data, error } = await supabase.rpc("crm_cargar_ahora"); setOcupado(false);
+    if (error) return setMsg({ t: "error", m: errorTexto(error) });
+    const r = (data as { cargados?: Record<string, number> }).cargados || {};
+    setMsg({ t: "ok", m: Object.keys(r).length ? Object.entries(r).map(([k, v]) => `${k}: ${n(v)}`).join(" · ") + " clientes nuevos en su cola" : "No hay agentes con permiso CRM “Agente”." }); };
+  if (!c) return msg ? <Aviso tipo={msg.t}>{msg.m}</Aviso> : null;
+  return (
+    <Tarjeta titulo="Carga automática de la cola">
+      <p className="mb-3 max-w-prose text-sm text-stone-600">Cada mañana de lunes a sábado (8:30) el sistema completa la cola de cada agente hasta el número que pongas aquí. Entra primero la clientela reciente, luego activación y reactivación, y dentro de cada una quien más ha comprado. Cada cliente le toca a una sola persona.</p>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={c.activa} onChange={(e) => guardar({ ...c, activa: e.target.checked })} /> Activada</label>
+        <Campo label="Clientes por persona al día"><input type="number" min={1} max={500} className={inputBase + " w-28"} value={c.por_agente} onChange={(e) => setC({ ...c, por_agente: Number(e.target.value) })} onBlur={() => guardar(c)} /></Campo>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={c.jefes} onChange={(e) => guardar({ ...c, jefes: e.target.checked })} /> También a la gerente de call center</label>
+        <Btn tipo="secundario" disabled={ocupado} onClick={ahora}>{ocupado ? "Cargando…" : "Cargar ahora"}</Btn>
+      </div>
+      {msg && <div className="mt-3"><Aviso tipo={msg.t}>{msg.m}</Aviso></div>}
+    </Tarjeta>
+  );
+}

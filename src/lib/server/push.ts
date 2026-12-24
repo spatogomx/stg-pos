@@ -30,6 +30,10 @@ export const EVENTOS: Record<string, { txt: string; roles: string[]; personal?: 
   autorizacion: { txt: "Solicitud de autorización (abajo del mínimo o cancelación)", roles: ["admin", "gerente"] },
   aviso_piso: { txt: "Aviso al equipo de piso", roles: [], personal: true },
   apartado_liquidado: { txt: "Apartado liquidado (tuyo)", roles: [], personal: true },
+  crm_sin_confirmar: { txt: "Call center: cita de hoy sin confirmar a 2 horas", roles: [], personal: true },
+  crm_inactivo: { txt: "Call center: agente 30 min sin registrar actividad", roles: [], personal: true },
+  crm_queja: { txt: "Call center: queja nueva de un cliente", roles: [], personal: true },
+  citas_sin_marcar: { txt: "Faciales del día sin marcar si la clienta llegó", roles: ["gerente"] },
 };
 
 type Payload = { titulo: string; cuerpo: string; url?: string; imagen?: string };

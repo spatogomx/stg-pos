@@ -8,6 +8,7 @@ import { clienteTemporal } from "@/lib/clienteTemporal";
 import { $, METODOS, errorTexto } from "@/lib/fmt";
 import { Btn, Tarjeta, Aviso, Campo, inputCls } from "@/components/ui";
 import ContadorEfectivo from "@/components/ContadorEfectivo";
+import FacialesSinMarcar from "@/components/FacialesSinMarcar";
 import { avisar } from "@/lib/avisar";
 import ConteoInventario, { ConteoLinea } from "@/components/ConteoInventario";
 
@@ -104,6 +105,7 @@ export default function TurnoPage() {
         <p className="mt-1 text-sm opacity-90">{turno ? "Cuenta inventario y efectivo, separa el sobre y confirma. Al final sale el Reporte X para fotografiarlo." : "Cuenta el inventario y el efectivo inicial y confirma con tu usuario para empezar a vender."}</p>
       </div>
       {msg && <Aviso tipo={msg.t}>{msg.m}</Aviso>}
+      {turno && <FacialesSinMarcar ubicacionId={ubicacion.id} />}
       {turno && (
         <Tarjeta titulo="Lo cobrado hoy">
           <ul className="space-y-1">

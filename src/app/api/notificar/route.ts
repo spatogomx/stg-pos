@@ -96,6 +96,16 @@ export async function POST(req: Request) {
       : { titulo: `🚫 ${c.cliente_nombre} no asistió`, cuerpo: `${suc} · ${hora}. Hay que reagendar.`, url: "/agenda" }, personales));
   }
 
+  // Queja registrada en una llamada de post venta: a la gerente de call center
+  if (tipo === "queja") {
+    const { data: q } = await sb.from("crm_quejas").select("id,tipo,detalle,creada,clientes(nombre)").eq("oportunidad_id", id).order("creada", { ascending: false }).limit(1).maybeSingle();
+    if (!q || Date.now() - new Date(q.creada).getTime() > 5 * 60e3) return NextResponse.json({ ok: true, enviados: 0 });
+    const { data: jefes } = await sb.from("usuarios").select("id").eq("activo", true).eq("crm_rol", "jefe");
+    const TIPOS: Record<string, string> = { faltante: "Faltante de producto", piel: "Reacción en la piel", trato: "Queja de trato", instrucciones: "No tiene instrucciones", explicacion: "No le explicaron bien", otro: "Molestia" };
+    return NextResponse.json(await notificar("crm_queja", String(q.id), { titulo: `⚠️ Queja: ${TIPOS[q.tipo] || q.tipo}`,
+      cuerpo: `${(q.clientes as unknown as { nombre: string } | null)?.nombre || "Cliente"}${q.detalle ? ` · ${q.detalle}` : ""}`, url: "/crm?tab=quejas" }, (jefes || []).map((j) => j.id)));
+  }
+
   // Aviso escrito por administración: a todo el equipo o a quien trabaja hoy en una sucursal
   if (tipo === "aviso_piso") {
     if (yo.rol !== "admin") return NextResponse.json({ error: "Solo administración" }, { status: 403 });

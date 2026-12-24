@@ -7,7 +7,7 @@ import { Aviso, Btn, Tarjeta, inputBase } from "@/components/ui";
 import BuscarCliente from "@/components/BuscarCliente";
 import Ficha from "./Ficha";
 import Tablero from "./Tablero";
-import { Carteras, Guiones, Mensajes, Numeros, Quejas, ReporteDiario, Resultados } from "./Paneles";
+import { CargaDiaria, Carteras, Guiones, Mensajes, Numeros, Quejas, ReporteDiario, Resultados } from "./Paneles";
 import Cola from "./Cola";
 import { EMBUDOS, ETAPAS, Fila, Guion, Persona, Plantilla, Sucursal, diaCorto, fechaCorta, hora, toca } from "./comun";
 
@@ -45,7 +45,7 @@ export default function CRM() {
       {tab === "llamar" && <Cola activo plantillas={plantillas} guiones={guiones} sucursales={sucursales} equipo={equipo} jefe={jefe} />}
       {/* El embudo no se desmonta: al volver conserva filtros, página y cliente */}
       <div className={tab === "embudo" ? "" : "hidden"}><Seguimiento activo={tab === "embudo"} plantillas={plantillas} equipo={equipo} sucursales={sucursales} jefe={jefe} yo={usuario!.id} /></div>
-      {tab === "carteras" && <Carteras sucursales={sucursales} equipo={equipo} />}
+      {tab === "carteras" && <div className="space-y-4"><CargaDiaria /><Carteras sucursales={sucursales} equipo={equipo} /></div>}
       {tab === "quejas" && <Quejas />}
       {tab === "numeros" && <Numeros jefe={jefe} />}
       {tab === "resultados" && <Resultados />}
