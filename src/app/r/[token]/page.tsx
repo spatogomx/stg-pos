@@ -12,7 +12,7 @@ export default async function ReciboPublico({ params }: { params: Promise<{ toke
   if (!/^[0-9a-f-]{36}$/i.test(token)) return noHay;
   const sb = admin();
   const { data: venta } = await sb.from("ventas")
-    .select("id,codigo,fecha,tipo,estatus,total,pagado,cliente_nombre,comentarios,cliente_id,ubicaciones(nombre,direccion,redes,correo,telefono_sc)").eq("token", token).maybeSingle();
+    .select("id,codigo,fecha,tipo,estatus,total,pagado,cliente_nombre,comentarios,cliente_id,fecha_limite,ubicaciones(nombre,direccion,redes,correo,telefono_sc)").eq("token", token).maybeSingle();
   if (!venta) return noHay;
   const [it, pg, as, cl, cf, fa] = await Promise.all([
     sb.from("venta_items").select("cantidad,precio_unitario,productos(nombre)").eq("venta_id", venta.id).order("id"),

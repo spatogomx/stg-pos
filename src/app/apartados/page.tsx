@@ -3,17 +3,25 @@ import { sinIdentificarse } from "@/lib/permisos";
 import { useCallback, useEffect, useState } from "react";
 import { useSesion } from "@/lib/sesion";
 import Identidad, { BarraQuien, type Quien } from "@/components/Identidad";
-import { $, METODOS, errorTexto, terminalGuardada } from "@/lib/fmt";
+import { $, METODOS, errorTexto, terminalGuardada, diaLargo, hoyMX } from "@/lib/fmt";
 import TarjetaCobro from "@/components/TarjetaCobro";
 import { Btn, Tarjeta, Aviso, inputCls } from "@/components/ui";
 import DetalleVenta, { VentaRow } from "@/components/DetalleVenta";
 import { avisar } from "@/lib/avisar";
 
-const SEL = "id,codigo,fecha,tipo,estatus,total,pagado,cliente_nombre,comentarios,ubicaciones(nombre)";
+const SEL = "id,codigo,fecha,tipo,estatus,total,pagado,cliente_nombre,comentarios,fecha_limite,ubicaciones(nombre)";
 type Ap = { id: number; codigo: string; fecha: string; total: number; pagado: number; saldo: number; sucursal: string; cliente: string | null; telefono: string | null;
-  ultimo_abono: string | null; asesores: string | null; mio: boolean; dias_sin_abono: number; dias_abierto: number };
-type Res = { numero: number; saldo: number; atrasados: number; saldo_atrasado: number; casi: number };
-type Filtro = "todos" | "atrasados" | "casi" | "recientes";
+  ultimo_abono: string | null; asesores: string | null; mio: boolean; dias_sin_abono: number; dias_abierto: number; fecha_limite: string | null; dias_para_vencer: number | null };
+type Res = { numero: number; saldo: number; atrasados: number; saldo_atrasado: number; casi: number; vencidos?: number; saldo_vencido?: number; por_vencer?: number };
+type Filtro = "todos" | "atrasados" | "casi" | "recientes" | "vencidos";
+const vence = (a: { fecha_limite: string | null; dias_para_vencer: number | null }) => {
+  if (a.dias_para_vencer == null || !a.fecha_limite) return null;
+  const d = a.dias_para_vencer, f = diaLargo(a.fecha_limite).replace(/ de \d{4}$/, "");
+  if (d < 0) return { t: `Venció el ${f} (hace ${-d} ${-d === 1 ? "día" : "días"})`, c: "bg-[#a65d4e] text-white" };
+  if (d === 0) return { t: "Vence hoy", c: "bg-[#a65d4e] text-white" };
+  if (d <= 7) return { t: `Vence el ${f} (en ${d} ${d === 1 ? "día" : "días"})`, c: "bg-[#d9a066] text-carbon" };
+  return { t: `Vence el ${f}`, c: "bg-white border border-linea text-stone-600" };
+};
 const color = (d: number) => d > 60 ? "bg-[#a65d4e] text-white" : d > 30 ? "bg-[#d9a066] text-carbon" : "bg-crema text-stone-700";
 
 export default function ApartadosPagina() {
@@ -51,7 +59,7 @@ function Apartados({ q: quien, salir }: { q: Quien; salir: () => void }) {
     if (data) { setSel(data as unknown as VentaRow); setMsg(null); }
   };
   const vista = lista
-    .filter((a) => filtro === "todos" || (filtro === "atrasados" ? a.dias_sin_abono > 30 : filtro === "casi" ? a.pagado / a.total >= 0.7 : a.dias_abierto <= 7))
+    .filter((a) => filtro === "todos" || (filtro === "atrasados" ? a.dias_sin_abono > 30 : filtro === "vencidos" ? (a.dias_para_vencer ?? 0) < 0 : filtro === "casi" ? a.pagado / a.total >= 0.7 : a.dias_abierto <= 7))
     .sort((a, b) => orden === "saldo" ? b.saldo - a.saldo : orden === "avance" ? b.pagado / b.total - a.pagado / a.total : a.dias_sin_abono - b.dias_sin_abono);
 
   const abonar = async () => {
@@ -72,14 +80,14 @@ function Apartados({ q: quien, salir }: { q: Quien; salir: () => void }) {
     <div className="space-y-4">
       <h1 className="font-serif text-4xl">Apartados</h1>
       {!sinIdentificarse(quien.rol) && <BarraQuien q={quien} salir={salir} />}
-      {res && !q && <div className="grid gap-3 sm:grid-cols-4">
-        {([["Por cobrar", $(res.saldo), `${res.numero} apartados abiertos`, "todos"], ["Sin abono hace más de 30 días", $(res.saldo_atrasado), `${res.atrasados} clientes por recuperar`, "atrasados"],
+      {res && !q && <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-5">
+        {([["Por cobrar", $(res.saldo), `${res.numero} apartados abiertos`, "todos"], ["Fecha límite vencida", $(res.saldo_vencido ?? 0), `${res.vencidos ?? 0} clientes · ${res.por_vencer ?? 0} vencen esta semana`, "vencidos"], ["Sin abono hace más de 30 días", $(res.saldo_atrasado), `${res.atrasados} clientes por recuperar`, "atrasados"],
           ["Casi liquidados", String(res.casi), "llevan 70% o más: a un abono de entregar", "casi"], ["Nuevos esta semana", String(lista.filter((a) => a.dias_abierto <= 7).length), "dales seguimiento desde ya", "recientes"]] as const).map(([t, v, n, f]) =>
           <button key={t} onClick={() => setFiltro(filtro === f ? "todos" : f)} className={`rounded-2xl border bg-white p-4 text-left transition ${filtro === f && f !== "todos" ? "border-oro ring-2 ring-oro/40" : "border-linea hover:border-oro"}`}>
             <div className="text-xs text-stone-500">{t}</div><div className="font-serif text-2xl">{v}</div><div className="text-xs text-stone-500">{n}</div></button>)}
       </div>}
       <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-      <Tarjeta titulo={filtro === "atrasados" ? "Por recuperar (más de 30 días sin abonar)" : filtro === "casi" ? "Casi liquidados" : filtro === "recientes" ? "Nuevos esta semana" : "Apartados abiertos"}
+      <Tarjeta titulo={filtro === "vencidos" ? "Con fecha límite vencida" : filtro === "atrasados" ? "Por recuperar (más de 30 días sin abonar)" : filtro === "casi" ? "Casi liquidados" : filtro === "recientes" ? "Nuevos esta semana" : "Apartados abiertos"}
         accion={<select className="rounded-lg border border-linea px-2 py-1 text-sm" value={orden} onChange={(e) => setOrden(e.target.value as never)}>
           <option value="reciente">Abono más reciente primero</option><option value="saldo">Mayor saldo</option><option value="avance">Más cerca de liquidar</option></select>}>
         <input className={inputCls} placeholder="Buscar por teléfono, código o nombre del cliente" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
@@ -94,6 +102,7 @@ function Apartados({ q: quien, salir }: { q: Quien; salir: () => void }) {
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-crema"><div className={`h-full rounded-full ${pct >= 70 ? "bg-emerald-600" : "bg-oro"}`} style={{ width: `${pct}%` }} /></div>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px]"><span>{pct}% pagado</span>
                   <span className={`rounded-full px-2 py-0.5 ${color(a.dias_sin_abono)}`}>{a.dias_sin_abono === 0 ? "Abonó hoy" : `${a.dias_sin_abono} días sin abonar`}</span>
+                  {(() => { const v = vence(a); return v && <span className={`rounded-full px-2 py-0.5 ${v.c}`}>{v.t}</span>; })()}
                   <span className="text-stone-500">abierto hace {a.dias_abierto} días</span></div>
               </button>
             </li>); })}
@@ -103,6 +112,7 @@ function Apartados({ q: quien, salir }: { q: Quien; salir: () => void }) {
       {sel && (
         <Tarjeta titulo="Detalle del apartado">
           <DetalleVenta venta={sel} version={ver} />
+          {sel.estatus === "abierta" && <FechaLimite cli={cli} venta={sel as VentaRow & { fecha_limite?: string | null }} onCambio={(f) => { setSel({ ...sel, fecha_limite: f } as VentaRow); buscar(); }} />}
           {msg && <div className="mt-3"><Aviso tipo={msg.t}>{msg.m}</Aviso></div>}
           {sel.estatus === "abierta" && (turno ? (
             <div className="mt-4 space-y-2 border-t pt-3">
@@ -124,6 +134,28 @@ function Apartados({ q: quien, salir }: { q: Quien; salir: () => void }) {
         </Tarjeta>
       )}
       </div>
+    </div>
+  );
+}
+
+function FechaLimite({ cli, venta, onCambio }: { cli: Quien["cli"]; venta: VentaRow & { fecha_limite?: string | null }; onCambio: (f: string) => void }) {
+  const [f, setF] = useState(venta.fecha_limite || "");
+  const [msg, setMsg] = useState("");
+  useEffect(() => { setF(venta.fecha_limite || ""); setMsg(""); }, [venta.id, venta.fecha_limite]);
+  const guardar = async () => {
+    const { error } = await cli.rpc("fijar_fecha_limite", { p_venta: venta.id, p_fecha: f });
+    if (error) return setMsg(errorTexto(error));
+    setMsg("Fecha límite guardada"); onCambio(f);
+  };
+  const vencida = venta.fecha_limite && venta.fecha_limite < hoyMX();
+  return (
+    <div className={`mt-3 rounded-xl border px-3 py-2 text-sm ${vencida ? "border-[#a65d4e] bg-[#a65d4e]/10" : "border-linea bg-crema/50"}`}>
+      <div className="font-medium">{venta.fecha_limite ? `Liquidar a más tardar: ${diaLargo(venta.fecha_limite)}` : "Sin fecha límite"}{vencida ? " · vencida" : ""}</div>
+      <div className="mt-1.5 flex items-center gap-2">
+        <input type="date" min={hoyMX()} className="rounded border border-linea bg-white px-2 py-1" value={f} onChange={(e) => setF(e.target.value)} />
+        <Btn tipo="secundario" onClick={guardar} disabled={!f || f === venta.fecha_limite}>{venta.fecha_limite ? "Cambiar fecha" : "Poner fecha"}</Btn>
+      </div>
+      {msg && <div className="mt-1 text-xs text-stone-600">{msg}</div>}
     </div>
   );
 }

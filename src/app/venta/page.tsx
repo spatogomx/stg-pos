@@ -5,7 +5,7 @@ import { EnviarReciboDeVenta } from "@/components/EnviarRecibo";
 import Link from "next/link";
 import { useSesion } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
-import { $, METODOS, errorTexto, terminalGuardada } from "@/lib/fmt";
+import { $, METODOS, errorTexto, terminalGuardada, hoyMX, masDias, diaLargo } from "@/lib/fmt";
 import TarjetaCobro from "@/components/TarjetaCobro";
 import { Btn, Tarjeta, Aviso, inputCls } from "@/components/ui";
 import BuscarCliente, { Cliente } from "@/components/BuscarCliente";
@@ -29,11 +29,12 @@ export default function Venta() {
   const [cliente, setCliente] = useState<Cliente | null>(null);
   const [reparto, setReparto] = useState<{ id: string; pct: string }[]>([]);
   const [tipo, setTipo] = useState<"venta" | "apartado">("venta");
+  const [limite, setLimite] = useState(() => masDias(30));
   const [pagos, setPagos] = useState<Pago[]>([{ metodo: "tarjeta_credito", monto: "", ultimos4: "", terminal: terminalGuardada(), msi: 0 }]);
   const [comentarios, setComentarios] = useState("");
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
-  const [hecho, setHecho] = useState<{ id: number; codigo: string; total: number; pagado: number; tipo: string; conAsesor: boolean } | null>(null);
+  const [hecho, setHecho] = useState<{ id: number; codigo: string; total: number; pagado: number; tipo: string; conAsesor: boolean; limite?: string | null } | null>(null);
   const [waUrl, setWaUrl] = useState<string | null>(null);
   const [anticipoPct, setAnticipoPct] = useState(1);
   const [verTester, setVerTester] = useState(false);
@@ -100,7 +101,7 @@ export default function Venta() {
   if (!turno) return <Aviso tipo="info">El día no está abierto. <Link className="underline" href="/turno">Abrir el día</Link></Aviso>;
 
   const nuevaVenta = () => {
-    setHecho(null); setWaUrl(null); setLineas([]); setCliente(null); setTipo("venta"); setComentarios("");
+    setHecho(null); setWaUrl(null); setLineas([]); setCliente(null); setTipo("venta"); setLimite(masDias(30)); setComentarios("");
     setPagos([{ metodo: "tarjeta_credito", monto: "", ultimos4: "", terminal: terminalGuardada(), msi: 0 }]); setReparto(repartoInicial());
   };
 
@@ -112,6 +113,7 @@ export default function Venta() {
           <div>Total: <b>{$(hecho.total)}</b></div>
           <div>Pagado: <b>{$(hecho.pagado)}</b></div>
           {hecho.tipo === "apartado" && <div>Pendiente: <b className="text-red-700">{$(hecho.total - hecho.pagado)}</b></div>}
+          {hecho.tipo === "apartado" && hecho.limite && <div>Liquidar a más tardar: <b>{diaLargo(hecho.limite)}</b></div>}
         </div>
         <p className="mt-3 text-sm text-stone-500">Dale el código al cliente: con él (o con su teléfono) se busca para abonar.</p>
         <div className="mt-4 flex flex-wrap gap-2">
@@ -154,6 +156,7 @@ export default function Venta() {
     if (reparto.length > 0 && Math.round(sumaPct * 100) !== 10000) return setError("El reparto entre asesores debe sumar 100%");
     if (comentarios.trim().length < 3) return setError("Escribe los comentarios de la venta");
     if (tipo === "apartado" && !cliente) return setError("Los apartados necesitan cliente (para poder localizarlo después)");
+    if (tipo === "apartado" && (!limite || limite < hoyMX())) return setError("Pon la fecha límite para liquidar el apartado");
     if (pagos.some((p) => p.metodo.startsWith("tarjeta") && Number(p.monto) > 0 && p.ultimos4.length !== 4)) return setError("Captura los últimos 4 dígitos de la tarjeta");
     if (pagos.some((p) => p.metodo.startsWith("tarjeta") && Number(p.monto) > 0 && !p.terminal)) return setError("Elige con qué terminal se cobró la tarjeta");
     setEnviando(true);
@@ -170,7 +173,8 @@ export default function Venta() {
     if (error) return setError(errorTexto(error));
     const d = data as { id: number; codigo: string; total: number; pagado: number };
     avisar("venta", d.id);
-    setHecho({ ...d, tipo, conAsesor: reparto.length > 0 }); limpiarAut(); setAutTotal(null);
+    if (tipo === "apartado") { const r = await supabase.rpc("fijar_fecha_limite", { p_venta: d.id, p_fecha: limite }); if (r.error) setError("El apartado quedó registrado, pero no se guardó la fecha límite: " + errorTexto(r.error)); }
+    setHecho({ ...d, tipo, conAsesor: reparto.length > 0, limite: tipo === "apartado" ? limite : null }); limpiarAut(); setAutTotal(null);
     if (autoImprimir()) imprimirRecibo(d.id);
     if (cliente?.telefono) mensajeIndicaciones(cliente.nombre, lineas.map((l) => l.p.id)).then((m) => {
       if (m) setWaUrl(`https://wa.me/52${cliente.telefono!.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(m)}`);
@@ -257,6 +261,9 @@ export default function Venta() {
           </div>
           <div className="mb-3 font-serif text-5xl font-semibold text-carbon">{$(total)}</div>
           {tipo === "apartado" && total > 0 && <p className="mb-2 text-sm text-stone-600">Anticipo mínimo ({anticipoPct}%): <b>{$(anticipoMin)}</b></p>}
+          {tipo === "apartado" && <label className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-oro/50 bg-crema/60 px-3 py-2 text-sm">
+            <span><b>Liquidar a más tardar</b><span className="block text-xs text-stone-500">Acuérdala con el cliente; sale en su ticket</span></span>
+            <input type="date" className="rounded border border-linea bg-white px-2 py-1" min={hoyMX()} value={limite} onChange={(e) => setLimite(e.target.value)} /></label>}
           <div className="space-y-2">
             {pagos.map((p, i) => (
               <div key={i} className="rounded-lg border border-stone-200 p-2">
