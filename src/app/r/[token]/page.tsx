@@ -12,7 +12,7 @@ export default async function ReciboPublico({ params }: { params: Promise<{ toke
   if (!/^[0-9a-f-]{36}$/i.test(token)) return noHay;
   const sb = admin();
   const { data: venta } = await sb.from("ventas")
-    .select("id,codigo,fecha,tipo,estatus,total,pagado,cliente_nombre,comentarios,cliente_id,fecha_limite,ubicaciones(nombre,direccion,redes,correo,telefono_sc)").eq("token", token).maybeSingle();
+    .select("*,ubicaciones(nombre,direccion,redes,correo,telefono_sc)").eq("token", token).maybeSingle();
   if (!venta) return noHay;
   const [it, pg, as, cl, cf, fa] = await Promise.all([
     sb.from("venta_items").select("cantidad,precio_unitario,productos(nombre)").eq("venta_id", venta.id).order("id"),
@@ -23,7 +23,10 @@ export default async function ReciboPublico({ params }: { params: Promise<{ toke
     sb.from("facturas").select("estatus").eq("venta_id", venta.id).in("estatus", ["solicitada", "emitida"]).maybeSingle(),
   ]);
   const cfg = Object.fromEntries((cf.data || []).map((c) => [c.clave, String(c.valor ?? "")]));
-  const d: Datos = { venta: venta as never, items: (it.data as never) || [], pagos: (pg.data as never) || [], asesores: (as.data as never) || [],
+  // Al cliente solo le llegan los datos del ticket (nada de costos ni ids internos)
+  const v = venta as Record<string, unknown>;
+  const publica = Object.fromEntries(["codigo", "fecha", "tipo", "estatus", "total", "pagado", "cliente_nombre", "comentarios", "cliente_id", "fecha_limite", "ubicaciones"].map((k) => [k, v[k] ?? null]));
+  const d: Datos = { venta: publica as never, items: (it.data as never) || [], pagos: (pg.data as never) || [], asesores: (as.data as never) || [],
     cliente: (cl.data as never) || null, terminos: cfg.url_terminos || "https://spatogomex.com", logo: cfg.logo_recibo || "" };
   const puede = venta.estatus !== "cancelada" && new Date(venta.fecha).getMonth() === new Date().getMonth() && new Date(venta.fecha).getFullYear() === new Date().getFullYear();
   return <><ReciboVista d={d} publico />{(puede || fa.data) && <div className="pb-10"><FacturaCliente token={token} estado={fa.data?.estatus ?? null} /></div>}</>;

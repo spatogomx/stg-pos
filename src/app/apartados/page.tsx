@@ -9,7 +9,7 @@ import { Btn, Tarjeta, Aviso, inputCls } from "@/components/ui";
 import DetalleVenta, { VentaRow } from "@/components/DetalleVenta";
 import { avisar } from "@/lib/avisar";
 
-const SEL = "id,codigo,fecha,tipo,estatus,total,pagado,cliente_nombre,comentarios,fecha_limite,ubicaciones(nombre)";
+const SEL = "*,ubicaciones(nombre)";
 type Ap = { id: number; codigo: string; fecha: string; total: number; pagado: number; saldo: number; sucursal: string; cliente: string | null; telefono: string | null;
   ultimo_abono: string | null; asesores: string | null; mio: boolean; dias_sin_abono: number; dias_abierto: number; fecha_limite: string | null; dias_para_vencer: number | null };
 type Res = { numero: number; saldo: number; atrasados: number; saldo_atrasado: number; casi: number; vencidos?: number; saldo_vencido?: number; por_vencer?: number };

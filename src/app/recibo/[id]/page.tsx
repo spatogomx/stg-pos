@@ -14,7 +14,7 @@ export default function Recibo() {
   useEffect(() => {
     (async () => {
       const { data: venta, error } = await supabase.from("ventas")
-        .select("codigo,fecha,tipo,estatus,total,pagado,cliente_nombre,comentarios,cliente_id,fecha_limite,token,ubicaciones(nombre,direccion,redes,correo,telefono_sc)").eq("id", id).single();
+        .select("*,ubicaciones(nombre,direccion,redes,correo,telefono_sc)").eq("id", id).single();
       if (error || !venta) return setError("No se encontró el ticket");
       const [it, pg, as, cl, cf] = await Promise.all([
         supabase.from("venta_items").select("cantidad,precio_unitario,productos(nombre)").eq("venta_id", id).order("id"),
