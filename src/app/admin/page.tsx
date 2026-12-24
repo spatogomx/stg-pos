@@ -145,6 +145,24 @@ function Productos() {
     }
     setMsg(`${ok} fotos subidas.` + (sinProducto.length ? ` Sin producto con ese SKU o nombre: ${sinProducto.join(", ")}.` : "") + (errores.length ? ` Errores: ${errores.join("; ")}` : ""));
   };
+  // Fotos que Claude dejó preparadas en /carga-fotos: solo llena productos que aún no tienen foto
+  const cargarPreparadas = async () => {
+    const r = await fetch("/carga-fotos/manifest.json", { cache: "no-store" });
+    if (!r.ok) return setMsg("No hay fotos preparadas");
+    const lista: { archivo: string; sku: string; nombre?: string }[] = await r.json();
+    let ok = 0, yaTenia = 0; const sinProducto: string[] = []; const errores: string[] = [];
+    for (const it of lista) {
+      const mismos = ps.filter((x) => x.sku === it.sku);
+      const p = it.nombre ? mismos.find((x) => x.nombre.toLowerCase() === it.nombre!.toLowerCase()) : mismos.length === 1 ? mismos[0] : undefined;
+      if (!p) { sinProducto.push(it.archivo); continue; }
+      if (p.imagen_url) { yaTenia++; continue; }
+      setMsg(`Subiendo ${p.nombre}…`);
+      const b = await fetch(`/carga-fotos/${it.archivo}`).then((x) => x.blob());
+      const e = await subirFoto(p, new File([b], it.archivo, { type: "image/jpeg" }));
+      if (e) errores.push(e); else ok++;
+    }
+    setMsg(`${ok} fotos subidas · ${yaTenia} productos ya tenían foto.` + (sinProducto.length ? ` Sin producto: ${sinProducto.join(", ")}.` : "") + (errores.length ? ` Errores: ${errores.join("; ")}` : ""));
+  };
   const guardarUso = async (p: P, texto: string) => {
     const { error } = await supabase.from("productos").update({ modo_uso: texto.trim() || null }).eq("id", p.id);
     setMsg(error ? error.message : `Modo de uso de ${p.nombre} guardado`);
@@ -159,6 +177,7 @@ function Productos() {
   return (
     <Tarjeta titulo="Productos y precios" accion={<input className={inputBase + " w-56"} placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />}>
       <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl bg-crema px-3 py-2 text-sm">
+        <button type="button" onClick={cargarPreparadas} className="rounded-xl bg-[#1c1a17] px-3 py-1.5 text-sm text-[#f3e3b5]">Cargar fotos preparadas por Claude</button>
         <span>Subir varias fotos a la vez (el nombre del archivo debe ser el SKU, ej. <code>00000119.jpg</code>):</span>
         <input type="file" accept="image/*" multiple onChange={(e) => e.target.files && subirVarias(e.target.files)} />
         <label className="ml-auto flex items-center gap-1.5"><input type="checkbox" checked={soloSinFoto} onChange={(e) => setSoloSinFoto(e.target.checked)} /> Ver solo los {sinFoto.length} activos sin foto (los de más existencia primero)</label>
