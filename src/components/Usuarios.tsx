@@ -6,7 +6,7 @@ import { errorTexto } from "@/lib/fmt";
 import { ROLES, type Rol } from "@/lib/permisos";
 import { Btn, Tarjeta, Aviso, inputCls } from "@/components/ui";
 
-type U = { id: string; usuario: string; nombre: string; rol: string; nivel: string; esquema: string; fecha_ingreso: string | null; activo: boolean; asigna_mercancia?: boolean; ve_comisiones?: boolean; crm_rol?: string | null; auth_id: string | null };
+type U = { id: string; usuario: string; nombre: string; rol: string; nivel: string; esquema: string; fecha_ingreso: string | null; activo: boolean; asigna_mercancia?: boolean; ve_comisiones?: boolean; crm_rol?: string | null; encargada_cabinas?: boolean; auth_id: string | null };
 
 // Qué roles puede dar cada quien (igual que puede_dar_rol en la base)
 const DA: Record<string, Rol[]> = {
@@ -83,7 +83,7 @@ export default function Usuarios() {
         <table className="w-full text-sm">
           <thead><tr className="text-left text-stone-500"><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Nivel</th>
             {esAdmin && <><th>Esquema</th></>}<th>Ingreso</th>
-            {esAdmin && <><th title="Puede asignar mercancía a sucursales">Asigna merc.</th><th title="Ve la pestaña Comisiones (RRHH, facturación)">Ve comisiones</th><th title="Call center: agente trabaja los seguimientos; jefe además carga clientes, ve quejas y los números de todos">CRM</th></>}
+            {esAdmin && <><th title="Puede asignar mercancía a sucursales">Asigna merc.</th><th title="Ve la pestaña Comisiones (RRHH, facturación)">Ve comisiones</th><th title="Call center: agente trabaja los seguimientos; jefe además carga clientes, ve quejas y los números de todos">CRM</th><th title="Única persona que configura cabinas, facialistas, descansos y bloqueos">Cabinas</th></>}
             <th>Activo</th><th>Acceso</th></tr></thead>
           <tbody>{visibles.map((u) => (
             <tr key={u.id} className="border-t">
@@ -99,6 +99,7 @@ export default function Usuarios() {
                 <td className="text-center"><input type="checkbox" checked={!!u.asigna_mercancia} onChange={(e) => cambiar(u, "asigna_mercancia", e.target.checked)} /></td>
                 <td className="text-center"><input type="checkbox" checked={u.rol === "admin" || !!u.ve_comisiones} disabled={u.rol === "admin"} onChange={(e) => cambiar(u, "ve_comisiones", e.target.checked)} /></td>
                 <td><select className={sel} value={u.crm_rol || ""} onChange={(e) => cambiar(u, "crm_rol", e.target.value || null)}><option value="">No</option><option value="agente">Agente</option><option value="jefe">Jefe</option></select></td>
+                <td className="text-center"><input type="checkbox" checked={!!u.encargada_cabinas} onChange={(e) => cambiar(u, "encargada_cabinas", e.target.checked)} /></td>
               </>}
               <td><input type="checkbox" checked={u.activo} onChange={(e) => cambiar(u, "activo", e.target.checked)} /></td>
               <td className="whitespace-nowrap">

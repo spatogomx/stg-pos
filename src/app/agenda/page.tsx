@@ -119,7 +119,7 @@ export default function Agenda() {
           <Btn tipo="secundario" onClick={() => setDia(hoyMX())}>Hoy</Btn>
           <Btn tipo="secundario" onClick={() => setDia(sumarDias(dia, 1))}>›</Btn>
           <input type="date" className={inputBase + " w-44"} value={dia} onChange={(e) => e.target.value && setDia(e.target.value)} />
-          {esGerenteRol(usuario?.rol || "") && ubic?.tipo !== "isla" && <Btn tipo="secundario" onClick={() => { setConfig(!config); setSel(null); setNueva(null); }}>Cabinas y bloqueos</Btn>}
+          {usuario?.encargada_cabinas && ubic?.tipo !== "isla" && <Btn tipo="secundario" onClick={() => { setConfig(!config); setSel(null); setNueva(null); }}>Cabinas y bloqueos</Btn>}
         </div>
       </div>
 
