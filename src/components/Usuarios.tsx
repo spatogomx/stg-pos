@@ -47,16 +47,30 @@ export default function Usuarios() {
     setMsg(null);
     const { data: s } = await supabase.auth.getSession();
     const r = await fetch("/api/crear-acceso", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${s.session?.access_token}` },
-      body: JSON.stringify({ usuario_id: u.id, password: pass[u.id] }) });
+      body: JSON.stringify({ usuario_id: u.id, password: pass[u.id], temporal: !pass[u.id] }) });
     const j = await r.json();
     if (!r.ok) return setMsg({ t: "error", m: j.error });
     setMsg({ t: "ok", m: `${u.nombre}: ${j.accion}. Entra con usuario "${u.usuario}".` }); setPass({ ...pass, [u.id]: "" }); cargar();
   };
+  const [masivo, setMasivo] = useState(false);
+  const accesosFaltantes = async () => {
+    setMsg(null); setMasivo(true);
+    const { data: s } = await supabase.auth.getSession();
+    const r = await fetch("/api/accesos-temporales", { method: "POST", headers: { Authorization: `Bearer ${s.session?.access_token}` } });
+    const j = await r.json(); setMasivo(false);
+    if (!r.ok) return setMsg({ t: "error", m: j.error });
+    setMsg({ t: j.fallas.length ? "error" : "ok", m: `${j.creados.length} accesos creados con 2027.${j.fallas.length ? " No se pudo: " + j.fallas.join("; ") : ""}` });
+    cargar();
+  };
+  const sinAcceso = us.filter((u) => u.activo && !u.auth_id && !["tom", "isaac", "yuval"].includes(u.usuario.toLowerCase())).length;
   const sel = "rounded border px-1 py-1 text-sm";
   const visibles = us.filter((u) => (verInactivos || u.activo) && (esAdmin || puedo.includes(u.rol as Rol)));
   return (
     <Tarjeta titulo="Usuarios" accion={<label className="text-sm"><input type="checkbox" checked={verInactivos} onChange={(e) => setVerInactivos(e.target.checked)} /> Ver inactivos</label>}>
       {msg && <div className="mb-3"><Aviso tipo={msg.t}>{msg.m}</Aviso></div>}
+      {esAdmin && sinAcceso > 0 && <div className="mb-3 flex items-center justify-between gap-3 rounded-xl bg-crema p-3 text-sm">
+        <span>{sinAcceso} usuario(s) activo(s) sin acceso. Se les crea con la contraseña temporal 2027 y la cambian en Mi STG.</span>
+        <Btn onClick={accesosFaltantes} disabled={masivo}>{masivo ? "Creando…" : "Dar acceso con 2027 a todos"}</Btn></div>}
       {!esAdmin && <p className="mb-3 text-sm text-stone-500">Puedes dar de alta y editar: {puedo.map((r) => ROLES[r]).join(", ")}.</p>}
       <div className="mb-3 flex gap-2">
         <input className={inputCls} placeholder="usuario (sin espacios)" value={nuevo.usuario} onChange={(e) => setNuevo({ ...nuevo, usuario: e.target.value })} />
@@ -89,7 +103,9 @@ export default function Usuarios() {
               <td><input type="checkbox" checked={u.activo} onChange={(e) => cambiar(u, "activo", e.target.checked)} /></td>
               <td className="whitespace-nowrap">
                 <input type="password" className={sel + " w-28"} placeholder={u.auth_id ? "nueva contraseña" : "contraseña"} value={pass[u.id] || ""} onChange={(e) => setPass({ ...pass, [u.id]: e.target.value })} />
-                <button className="ml-1 text-oro-oscuro underline disabled:opacity-40" disabled={(pass[u.id] || "").length < 6} onClick={() => acceso(u)}>{u.auth_id ? "Cambiar" : "Crear"}</button>
+                {pass[u.id]
+                  ? <button className="ml-1 text-oro-oscuro underline disabled:opacity-40" disabled={(pass[u.id] || "").length < 6} onClick={() => acceso(u)}>{u.auth_id ? "Cambiar" : "Crear"}</button>
+                  : <button className="ml-1 text-oro-oscuro underline" title="Entra con 2027 y Mi STG le pide crear la suya" onClick={() => acceso(u)}>{u.auth_id ? "Reiniciar a 2027" : "Dar acceso con 2027"}</button>}
               </td>
             </tr>
           ))}</tbody>
