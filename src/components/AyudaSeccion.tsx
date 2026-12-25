@@ -24,6 +24,7 @@ const AYUDAS: Record<string, Ayuda> = {
     "Si el precio está debajo del permitido, el sistema pide autorización del gerente.",
     "Con tarjeta: elige la terminal (Mercado Pago o Zettle) y los meses sin intereses que eligió el cliente, igual que en la terminal.",
     "Apartado: el cliente deja un anticipo y se pone la fecha límite para liquidar (30 días si no cambias nada). Sale en su ticket.",
+    "¿Paga en dólares o euros? Elige \"Efectivo USD\" o \"Efectivo EUR\", captura la cantidad en esa moneda y el sistema la convierte. El cambio se da en pesos; al cerrar el día esos billetes se cuentan aparte.",
   ] },
   "/apartados": { titulo: "Apartados", puntos: [
     "Aquí están los apartados abiertos de la sucursal. Si buscas por teléfono, código o nombre, ves los de toda la empresa.",

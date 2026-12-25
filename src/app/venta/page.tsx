@@ -14,11 +14,12 @@ import AsignarAsesores from "@/components/AsignarAsesores";
 import AbrirTester from "@/components/AbrirTester";
 import { useAutorizacion, EstadoAutorizacion } from "@/components/PedirAutorizacion";
 import { mensajeIndicaciones } from "@/lib/indicaciones";
+import { useTiposCambio, aPesos, cubrir, fmtDivisa, fmtTc, type TipoCambio } from "@/lib/divisas";
 
 type Producto = { id: number; sku: string; nombre: string; proveedor: string | null; precio_minimo: number; precio_lista: number; existencia: number; imagen_url: string | null; es_paquete: boolean; lleva_tester?: boolean };
 type Linea = { p: Producto; cantidad: number; precio: string };
 type Asesor = { id: string; nombre: string };
-type Pago = { metodo: string; monto: string; ultimos4: string; terminal: string; msi: number };
+type Pago = { metodo: string; monto: string; ultimos4: string; terminal: string; msi: number; moneda?: string; recibido?: string };
 
 export default function Venta() {
   const { usuario, ubicacion, turno } = useSesion();
@@ -38,6 +39,10 @@ export default function Venta() {
   const [waUrl, setWaUrl] = useState<string | null>(null);
   const [anticipoPct, setAnticipoPct] = useState(1);
   const [verTester, setVerTester] = useState(false);
+  const tcs = useTiposCambio();
+  const tcDe = (p: Pago): TipoCambio | undefined => (p.moneda && p.moneda !== "MXN" ? tcs.find((t) => t.moneda === p.moneda) : undefined);
+  // Monto en pesos de cada pago (los de otra moneda se convierten al tipo de cambio de la casa)
+  const pesosDe = (p: Pago) => { const t = tcDe(p); return t ? aPesos(Number(p.monto) || 0, t.casa) : Number(p.monto) || 0; };
   const [recarga, setRecarga] = useState(0);
 
   useEffect(() => {
@@ -81,7 +86,7 @@ export default function Venta() {
   }, [q, productos]);
 
   const total = lineas.reduce((s, l) => s + (Number(l.precio) || 0) * l.cantidad, 0);
-  const cobrado = pagos.reduce((s, p) => s + (Number(p.monto) || 0), 0);
+  const cobrado = Math.round(pagos.reduce((s, p) => s + pesosDe(p), 0) * 100) / 100;
   const sumaPct = reparto.reduce((s, r) => s + (Number(r.pct) || 0), 0);
   const anticipoMin = Math.round(total * anticipoPct) / 100;
   // Mínimo GLOBAL: cada artículo puede ir a cualquier precio (hasta regalo en $0); el total no puede quedar debajo
@@ -168,8 +173,9 @@ export default function Venta() {
       cliente_id: cliente?.id ?? null, cliente_nombre: cliente?.nombre ?? null,
       items: lineas.map((l) => ({ producto_id: l.p.id, cantidad: l.cantidad, precio_unitario: Number(l.precio) })),
       asesores: reparto.map((r) => ({ usuario_id: r.id, porcentaje: Number(r.pct) })),
-      pagos: pagos.filter((p) => Number(p.monto) > 0).map((p) => ({ metodo: p.metodo, monto: Number(p.monto), ultimos4: p.ultimos4,
-        terminal: p.metodo.startsWith("tarjeta") ? p.terminal : null, msi: p.metodo === "tarjeta_credito" ? p.msi : 0 })),
+      pagos: pagos.filter((p) => Number(p.monto) > 0).map((p) => { const t = tcDe(p); return { metodo: p.metodo, monto: pesosDe(p), ultimos4: p.ultimos4,
+        terminal: p.metodo.startsWith("tarjeta") ? p.terminal : null, msi: p.metodo === "tarjeta_credito" ? p.msi : 0,
+        ...(t ? { moneda: t.moneda, monto_moneda: Number(p.monto), tipo_cambio: t.casa } : {}) }; }),
       autorizacion_id: extra < 0 && autValida ? aut!.id : null,
     } });
     setEnviando(false);
@@ -266,17 +272,29 @@ export default function Venta() {
           {tipo === "apartado" && <label className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-oro/50 bg-crema/60 px-3 py-2 text-sm">
             <span><b>Liquidar a más tardar</b><span className="block text-xs text-stone-500">Acuérdala con el cliente; sale en su ticket</span></span>
             <input type="date" className="rounded border border-linea bg-white px-2 py-1" min={hoyMX()} value={limite} onChange={(e) => setLimite(e.target.value)} /></label>}
+          {tcs.length > 0 && <p className="mb-2 text-xs text-stone-500">Tipo de cambio hoy: {tcs.map((t) => `${t.simbolo}1 = ${fmtTc(t.casa)}`).join(" · ")}</p>}
           <div className="space-y-2">
             {pagos.map((p, i) => (
               <div key={i} className="rounded-lg border border-stone-200 p-2">
                 <div className="flex gap-2">
-                  <select className="flex-1 rounded border px-2 py-1" value={p.metodo} onChange={(e) => setPagos(pagos.map((x, j) => j === i ? { ...x, metodo: e.target.value } : x))}>
+                  <select className="min-w-0 flex-1 rounded border px-2 py-1" value={tcDe(p) ? `efectivo:${p.moneda}` : p.metodo} onChange={(e) => {
+                    const [m, mon] = e.target.value.split(":");
+                    setPagos(pagos.map((x, j) => j === i ? { ...x, metodo: m, moneda: mon || "MXN", monto: (mon || "MXN") !== (x.moneda || "MXN") ? "" : x.monto, recibido: "" } : x)); }}>
                     {["efectivo", "tarjeta_credito", "tarjeta_debito", "transferencia"].map((m) => <option key={m} value={m}>{METODOS[m]}</option>)}
+                    {tcs.map((t) => <option key={t.moneda} value={`efectivo:${t.moneda}`}>Efectivo {t.moneda}</option>)}
                   </select>
-                  <input className="w-28 rounded border px-2 py-1 text-right" placeholder="Monto" inputMode="decimal" value={p.monto}
+                  <input className="w-28 rounded border px-2 py-1 text-right" placeholder={tcDe(p) ? `${tcDe(p)!.simbolo} monto` : "Monto"} inputMode="decimal" value={p.monto}
                     onChange={(e) => setPagos(pagos.map((x, j) => j === i ? { ...x, monto: e.target.value } : x))} />
                   {pagos.length > 1 && <button className="text-red-600" onClick={() => setPagos(pagos.filter((_, j) => j !== i))}>✕</button>}
                 </div>
+                {tcDe(p) && (() => { const t = tcDe(p)!; const cubre = Number(p.monto) || 0; const rec = Number(p.recibido) || 0;
+                  return <div className="mt-2 rounded bg-[#f3ece0] px-2 py-1.5 text-sm">
+                    <div className="flex justify-between"><span>{fmtDivisa(cubre, t.simbolo)} a {fmtTc(t.casa)}</span><b>{$(aPesos(cubre, t.casa))}</b></div>
+                    <label className="mt-1 flex items-center justify-between gap-2 text-xs text-stone-600">Billete(s) recibido(s) {t.moneda}
+                      <input className="w-24 rounded border bg-white px-2 py-0.5 text-right" inputMode="decimal" value={p.recibido || ""} onChange={(e) => setPagos(pagos.map((x, j) => j === i ? { ...x, recibido: e.target.value } : x))} /></label>
+                    {rec > cubre && <div className="mt-1 flex justify-between text-xs"><span>Cambio en pesos</span><b>{$(aPesos(rec - cubre, t.casa))}</b></div>}
+                    {rec > 0 && rec < cubre && <div className="mt-1 text-xs text-red-700">Lo recibido no alcanza.</div>}
+                  </div>; })()}
                 <TarjetaCobro metodo={p.metodo} terminal={p.terminal} msi={p.msi} onCambio={(t, m) => setPagos(pagos.map((x, j) => j === i ? { ...x, terminal: t, msi: m } : x))} />
                 {p.metodo.startsWith("tarjeta") && (
                   <input className="mt-2 w-full rounded border px-2 py-1" placeholder="Últimos 4 dígitos" maxLength={4} inputMode="numeric" value={p.ultimos4}
@@ -286,7 +304,8 @@ export default function Venta() {
             ))}
             <div className="flex justify-between text-sm">
               <button className="underline" onClick={() => setPagos([...pagos, { metodo: "efectivo", monto: "", ultimos4: "", terminal: terminalGuardada(), msi: 0 }])}>+ Otro método de pago</button>
-              {tipo === "venta" && total > cobrado && <button className="underline" onClick={() => setPagos(pagos.map((x, j) => j === pagos.length - 1 ? { ...x, monto: String(Math.round((Number(x.monto) + total - cobrado) * 100) / 100) } : x))}>Completar total</button>}
+              {tipo === "venta" && total > cobrado && <button className="underline" onClick={() => setPagos(pagos.map((x, j) => { if (j !== pagos.length - 1) return x; const t = tcDe(x);
+                return { ...x, monto: String(t ? cubrir(pesosDe(x) + total - cobrado, t.casa) : Math.round((Number(x.monto) + total - cobrado) * 100) / 100) }; }))}>Completar total</button>}
             </div>
           </div>
           <div className="mt-3 space-y-1 text-sm">

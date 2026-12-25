@@ -40,14 +40,17 @@ export default function TurnoPage() {
   const onTotal = useCallback((t: number | null) => setContado(t), []);
   const onDenom = useCallback((d: Record<string, number>) => setDenom(d), []);
   const onRetiro = useCallback((t: number | null) => setRetiro(t), []);
+  const [monedas, setMonedas] = useState<string[]>([]);
+  const [divisas, setDivisas] = useState<Record<string, string>>({});
   const onDenomRetiro = useCallback((d: Record<string, number>) => setDenomRetiro(d), []);
 
   useEffect(() => {
     if (!turno) return;
     (async () => {
-      const { data } = await supabase.from("pagos").select("metodo,monto").eq("turno_id", turno.id);
+      const { data } = await supabase.from("pagos").select("metodo,monto,moneda").eq("turno_id", turno.id);
       const r: Record<string, number> = {};
-      (data || []).forEach((p) => (r[p.metodo] = (r[p.metodo] || 0) + Number(p.monto)));
+      (data || []).filter((p) => (p.moneda || "MXN") === "MXN").forEach((p) => (r[p.metodo] = (r[p.metodo] || 0) + Number(p.monto)));
+      const { data: mons } = await supabase.rpc("monedas_del_turno", { p_turno: turno.id }); setMonedas((mons as string[]) || []);
       setPorMetodo(r);
       if (esAdmin) { const { data: e } = await supabase.rpc("efectivo_en_caja", { p_turno: turno.id }); setEnCaja(Number(e)); }
       const { data: t } = await supabase.from("turnos").select("abierto,abierto_por:usuarios!turnos_abierto_por_fkey(nombre)").eq("id", turno.id).maybeSingle();
@@ -84,8 +87,13 @@ export default function TurnoPage() {
     setMsg(null);
     if (!conteoListo) return setMsg({ t: "error", m: "Termina el conteo de inventario (y explica los faltantes) antes de cerrar." });
     if ((retiro ?? 0) > contado) return setMsg({ t: "error", m: "El sobre no puede llevar más efectivo del que contaste en la caja." });
+    if (monedas.some((m) => divisas[m] === undefined || divisas[m] === "")) return setMsg({ t: "error", m: `Cuenta también las divisas: ${monedas.join(", ")} (pon 0 si no hay).` });
     const c = await confirmarPersona(); if (!c) return;
     const tid = turno!.id;
+    if (monedas.length) {
+      const r = await c.rpc("guardar_divisas", { p_turno: tid, p_conteo: Object.fromEntries(monedas.map((m) => [m, Number(divisas[m]) || 0])) });
+      if (r.error) { c.auth.signOut().catch(() => {}); return setMsg({ t: "error", m: errorTexto(r.error) }); }
+    }
     const { data, error } = await c.rpc("cerrar_turno", { p_turno: tid, p_contado: contado, p_retiro: retiro ?? 0, p_notas: notas || null, p_conteo: conteoJson(), p_denom: denom, p_denom_retiro: denomRetiro });
     c.auth.signOut().catch(() => {});
     if (error) return setMsg({ t: "error", m: errorTexto(error) });
@@ -126,6 +134,13 @@ export default function TurnoPage() {
       <Tarjeta titulo={turno ? "2. Cuenta el efectivo de la caja" : "2. Cuenta el efectivo inicial"}>
         <ContadorEfectivo onTotal={onTotal} onDetalle={onDenom} titulo={turno ? "Efectivo en caja" : "Efectivo inicial"} />
       </Tarjeta>
+      {turno && monedas.length > 0 && (
+        <Tarjeta titulo="Divisas en caja">
+          <p className="mb-3 text-sm text-stone-600">Hoy se cobró en otra moneda. Cuenta esos billetes aparte (no los sumes al efectivo en pesos) y guárdalos en el sobre.</p>
+          <div className="flex flex-wrap gap-3">{monedas.map((m) => (
+            <Campo key={m} label={`${m} en caja`}><input className={inputCls + " w-36"} inputMode="decimal" value={divisas[m] ?? ""} onChange={(e) => setDivisas({ ...divisas, [m]: e.target.value })} /></Campo>))}</div>
+        </Tarjeta>
+      )}
       {turno && (
         <Tarjeta titulo="3. Retiro de efectivo (lo que se guarda en sobre)">
           <p className="mb-3 text-sm text-stone-600">Cuenta los billetes y monedas que van al sobre. Quedan guardados con el cierre del día.</p>

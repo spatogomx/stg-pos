@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { textoDivisa } from "@/lib/divisas";
 import { supabase as sbCaja } from "@/lib/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import AsignarAsesores from "./AsignarAsesores";
@@ -19,13 +20,13 @@ export default function DetalleVenta({ venta, version = 0, cliente, editarAsesor
   const [facturar, setFacturar] = useState(false);
   const supabase = cliente || sbCaja;
   const [items, setItems] = useState<{ cantidad: number; precio_unitario: number; productos: { nombre: string } }[]>([]);
-  const [pagos, setPagos] = useState<{ fecha: string; metodo: string; monto: number; ultimos4: string | null }[]>([]);
+  const [pagos, setPagos] = useState<{ fecha: string; metodo: string; monto: number; ultimos4: string | null; moneda?: string | null; monto_moneda?: number | null; tipo_cambio?: number | null }[]>([]);
   const [asesores, setAsesores] = useState<{ porcentaje: number; usuarios: { nombre: string } }[]>([]);
   useEffect(() => {
     (async () => {
       const [a, b, c] = await Promise.all([
         supabase.from("venta_items").select("cantidad,precio_unitario,productos(nombre)").eq("venta_id", venta.id),
-        supabase.from("pagos").select("fecha,metodo,monto,ultimos4").eq("venta_id", venta.id).order("fecha"),
+        supabase.from("pagos").select("fecha,metodo,monto,ultimos4,moneda,monto_moneda,tipo_cambio").eq("venta_id", venta.id).order("fecha"),
         supabase.from("venta_asesores").select("porcentaje,usuarios(nombre)").eq("venta_id", venta.id),
       ]);
       setItems((a.data as never) || []); setPagos((b.data as never) || []); setAsesores((c.data as never) || []);
@@ -61,7 +62,7 @@ export default function DetalleVenta({ venta, version = 0, cliente, editarAsesor
         )}
       </div>
       <ComisionVenta key={`c${venta.id}-${rev}-${version}`} ventaId={venta.id} supabase={supabase} />
-      <div><div className="font-medium">Pagos</div>{pagos.map((p, k) => <div key={k}>{fecha(p.fecha)} · {METODOS[p.metodo]} {p.ultimos4 ? `(${p.ultimos4})` : ""} · <b>{$(p.monto)}</b></div>)}</div>
+      <div><div className="font-medium">Pagos</div>{pagos.map((p, k) => <div key={k}>{fecha(p.fecha)} · {METODOS[p.metodo]} {p.ultimos4 ? `(${p.ultimos4})` : ""}{textoDivisa(p) ? ` · ${textoDivisa(p)}` : ""} · <b>{$(p.monto)}</b></div>)}</div>
       {venta.comentarios && <div className="text-stone-500">{venta.comentarios}</div>}
       {editarAsesores && <CancelarVenta ventaId={venta.id} codigo={venta.codigo} total={venta.total} onHecho={() => { setRev((r) => r + 1); onCambio?.(); }} />}
     </div>

@@ -8,6 +8,7 @@ import TarjetaCobro from "@/components/TarjetaCobro";
 import { Btn, Tarjeta, Aviso, inputCls } from "@/components/ui";
 import DetalleVenta, { VentaRow } from "@/components/DetalleVenta";
 import { avisar } from "@/lib/avisar";
+import { useTiposCambio, aPesos, cubrir, fmtDivisa, fmtTc } from "@/lib/divisas";
 
 const SEL = "*,ubicaciones(nombre)";
 type Ap = { id: number; codigo: string; fecha: string; total: number; pagado: number; saldo: number; sucursal: string; cliente: string | null; telefono: string | null;
@@ -41,6 +42,9 @@ function Apartados({ q: quien, salir }: { q: Quien; salir: () => void }) {
   const [ver, setVer] = useState(0);
   const [metodo, setMetodo] = useState("tarjeta_credito");
   const [monto, setMonto] = useState("");
+  const [moneda, setMoneda] = useState("MXN");
+  const tcs = useTiposCambio();
+  const tc = moneda !== "MXN" ? tcs.find((t) => t.moneda === moneda) : undefined;
   const [u4, setU4] = useState("");
   const [term, setTerm] = useState(terminalGuardada());
   const [msi, setMsi] = useState(0);
@@ -68,7 +72,8 @@ function Apartados({ q: quien, salir }: { q: Quien; salir: () => void }) {
     if (metodo.startsWith("tarjeta") && u4.length !== 4) return setMsg({ t: "error", m: "Captura los últimos 4 dígitos" });
     if (metodo.startsWith("tarjeta") && !term) return setMsg({ t: "error", m: "Elige con qué terminal se cobró" });
     const { data, error } = await cli.rpc("registrar_abono", { p_venta: sel.id, p_ubic: ubicacion.id, p_metodo: metodo, p_monto: Number(monto), p_ultimos4: u4 || null,
-      p_terminal: metodo.startsWith("tarjeta") ? term : null, p_msi: metodo === "tarjeta_credito" ? msi : 0 });
+      p_terminal: metodo.startsWith("tarjeta") ? term : null, p_msi: metodo === "tarjeta_credito" ? msi : 0,
+      ...(tc ? { p_moneda: tc.moneda, p_monto_moneda: Number(monto), p_tipo_cambio: tc.casa, p_monto: aPesos(Number(monto), tc.casa) } : {}) });
     if (error) return setMsg({ t: "error", m: errorTexto(error) });
     const d = data as { pagado: number; pendiente: number; estatus: string };
     if (d.estatus === "liquidada") avisar("apartado_liquidado", sel.id);
@@ -118,16 +123,18 @@ function Apartados({ q: quien, salir }: { q: Quien; salir: () => void }) {
             <div className="mt-4 space-y-2 border-t pt-3">
               <div className="font-medium">Registrar abono</div>
               <div className="flex gap-2">
-                <select className="flex-1 rounded border px-2 py-2" value={metodo} onChange={(e) => setMetodo(e.target.value)}>
+                <select className="min-w-0 flex-1 rounded border px-2 py-2" value={tc ? `efectivo:${moneda}` : metodo} onChange={(e) => { const [m, mon] = e.target.value.split(":"); setMetodo(m); if ((mon || "MXN") !== moneda) setMonto(""); setMoneda(mon || "MXN"); }}>
                   {["efectivo", "tarjeta_credito", "tarjeta_debito", "transferencia"].map((m) => <option key={m} value={m}>{METODOS[m]}</option>)}
+                  {tcs.map((t) => <option key={t.moneda} value={`efectivo:${t.moneda}`}>Efectivo {t.moneda}</option>)}
                 </select>
-                <input className="w-32 rounded border px-2 py-2 text-right" placeholder="Monto" inputMode="decimal" value={monto} onChange={(e) => setMonto(e.target.value)} />
+                <input className="w-32 rounded border px-2 py-2 text-right" placeholder={tc ? `${tc.simbolo} monto` : "Monto"} inputMode="decimal" value={monto} onChange={(e) => setMonto(e.target.value)} />
               </div>
+              {tc && Number(monto) > 0 && <p className="rounded bg-[#f3ece0] px-2 py-1.5 text-sm">{fmtDivisa(Number(monto), tc.simbolo)} a {fmtTc(tc.casa)} = <b>{$(aPesos(Number(monto), tc.casa))}</b> de abono. Si te da más, el cambio va en pesos.</p>}
               <TarjetaCobro metodo={metodo} terminal={term} msi={msi} onCambio={(t, m) => { setTerm(t); setMsi(m); }} />
               {metodo.startsWith("tarjeta") && <input className={inputCls} placeholder="Últimos 4 dígitos" maxLength={4} value={u4} onChange={(e) => setU4(e.target.value.replace(/\D/g, ""))} />}
               <div className="flex gap-2">
                 <Btn onClick={abonar} disabled={!(Number(monto) > 0)}>Abonar</Btn>
-                <Btn tipo="secundario" onClick={() => setMonto(String(Math.round((sel.total - sel.pagado) * 100) / 100))}>Liquidar todo</Btn>
+                <Btn tipo="secundario" onClick={() => setMonto(String(tc ? cubrir(sel.total - sel.pagado, tc.casa) : Math.round((sel.total - sel.pagado) * 100) / 100))}>Liquidar todo</Btn>
               </div>
             </div>
           ) : <div className="mt-3"><Aviso tipo="info">Abre el día para recibir abonos.</Aviso></div>)}

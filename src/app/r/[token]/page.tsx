@@ -16,7 +16,7 @@ export default async function ReciboPublico({ params }: { params: Promise<{ toke
   if (!venta) return noHay;
   const [it, pg, as, cl, cf, fa] = await Promise.all([
     sb.from("venta_items").select("cantidad,precio_unitario,productos(nombre)").eq("venta_id", venta.id).order("id"),
-    sb.from("pagos").select("metodo,monto,ultimos4").eq("venta_id", venta.id).order("fecha"),
+    sb.from("pagos").select("metodo,monto,ultimos4,moneda,monto_moneda,tipo_cambio").eq("venta_id", venta.id).order("fecha"),
     sb.from("venta_asesores").select("porcentaje,usuarios(nombre)").eq("venta_id", venta.id),
     venta.cliente_id ? sb.from("clientes").select("nombre,telefono").eq("id", venta.cliente_id).single() : Promise.resolve({ data: null }),
     sb.from("config").select("clave,valor").in("clave", ["url_terminos", "logo_recibo"]),

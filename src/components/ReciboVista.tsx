@@ -1,13 +1,14 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 import { useEffect, useState } from "react";
+import { textoDivisa } from "@/lib/divisas";
 import QRCode from "qrcode";
 
 export type Datos = {
   venta: { codigo: string; fecha: string; tipo: string; estatus: string; total: number; pagado: number; cliente_nombre: string | null; comentarios: string | null; cliente_id: number | null; fecha_limite?: string | null;
     ubicaciones: { nombre: string; direccion: string | null; redes: string | null; correo: string | null; telefono_sc: string | null } | null };
   items: { cantidad: number; precio_unitario: number; productos: { nombre: string } | null }[];
-  pagos: { metodo: string; monto: number; ultimos4: string | null }[];
+  pagos: { metodo: string; monto: number; ultimos4: string | null; moneda?: string | null; monto_moneda?: number | null; tipo_cambio?: number | null }[];
   asesores: { porcentaje: number; usuarios: { nombre: string } | null }[];
   cliente: { nombre: string; telefono: string | null } | null;
   terminos: string;
@@ -99,7 +100,7 @@ export default function ReciboVista({ d, publico = false }: { d: Datos; publico?
         </div>
 
         <Titulo>Forma de pago</Titulo>
-        {d.pagos.map((p, k) => <div key={k} className="fila"><span>{METODO[p.metodo] || p.metodo}{p.ultimos4 ? ` ···· ${p.ultimos4}` : ""}</span><span>${m(p.monto)}</span></div>)}
+        {d.pagos.map((p, k) => <div key={k} className="fila"><span>{METODO[p.metodo] || p.metodo}{p.ultimos4 ? ` ···· ${p.ultimos4}` : ""}{textoDivisa(p) ? ` (${textoDivisa(p)})` : ""}</span><span>${m(p.monto)}</span></div>)}
         <div className="fila b"><span>Pagado</span><span>${m(v.pagado)}</span></div>
         {saldo > 0.009 && v.estatus !== "cancelada" && <div className="fila b"><span>Saldo pendiente</span><span>${m(saldo)}</span></div>}
         {v.tipo === "apartado" && v.estatus === "abierta" && v.fecha_limite && <div className="c b" style={{ marginTop: 6, border: "1px solid #000", padding: "4px 2px" }}>Liquidar a más tardar el {new Date(v.fecha_limite + "T12:00:00").toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" })}<div style={{ fontWeight: 400, fontSize: "0.9em", marginTop: 2 }}>Puedes regresar a abonar o liquidar tu apartado únicamente hasta esta fecha.</div></div>}

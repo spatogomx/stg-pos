@@ -18,7 +18,7 @@ export default function Recibo() {
       if (error || !venta) return setError("No se encontró el ticket");
       const [it, pg, as, cl, cf] = await Promise.all([
         supabase.from("venta_items").select("cantidad,precio_unitario,productos(nombre)").eq("venta_id", id).order("id"),
-        supabase.from("pagos").select("metodo,monto,ultimos4").eq("venta_id", id).order("fecha"),
+        supabase.from("pagos").select("metodo,monto,ultimos4,moneda,monto_moneda,tipo_cambio").eq("venta_id", id).order("fecha"),
         supabase.from("venta_asesores").select("porcentaje,usuarios(nombre)").eq("venta_id", id),
         venta.cliente_id ? supabase.from("clientes").select("nombre,telefono").eq("id", venta.cliente_id).single() : Promise.resolve({ data: null }),
         supabase.from("config").select("clave,valor").in("clave", ["url_terminos", "logo_recibo"]),
