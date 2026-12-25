@@ -202,15 +202,19 @@ export default function Venta() {
         <Tarjeta titulo="Productos">
           <input className={inputCls} placeholder="Busca por nombre o SKU" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
           <p className="mt-2 text-xs text-stone-500">{productos.length} productos de {ubicacion.nombre}</p>
-          <div className="mt-3 grid max-h-[22rem] grid-cols-2 gap-2 overflow-auto pr-1 sm:grid-cols-3">
+          <div className="mt-3 grid max-h-[27rem] grid-cols-2 content-start gap-1.5 overflow-auto pr-1 lg:grid-cols-3">
             {filtrados.map((p) => (
-              <button key={p.id} onClick={() => agregar(p)}
-                className="group flex flex-col justify-between rounded-xl border border-linea bg-marfil p-3 text-left transition hover:border-oro hover:bg-white">
-                {p.imagen_url && <img src={p.imagen_url} alt="" className="mb-2 aspect-square w-full rounded-lg bg-white object-contain" />}
-                <span className="text-sm font-medium leading-snug text-carbon">{p.es_paquete && <span className="mr-1 rounded bg-oro/20 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-oro-oscuro">Paquete</span>}{p.nombre}</span>
-                <span className="mt-2 flex items-end justify-between">
-                  <span className="font-serif text-lg font-semibold text-oro-oscuro">{$(p.precio_lista)}</span>
-                  <span className={`text-xs ${p.existencia > 0 ? "text-stone-500" : "text-[#7a2e22]"}`}>{p.existencia} pz</span>
+              <button key={p.id} onClick={() => agregar(p)} title={p.nombre}
+                className="flex items-center gap-2 rounded-lg border border-linea bg-marfil p-1.5 text-left transition hover:border-oro hover:bg-white">
+                {p.imagen_url
+                  ? <img src={p.imagen_url} alt="" className="h-11 w-11 shrink-0 rounded-md bg-white object-contain" />
+                  : <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-white font-serif text-sm text-oro-oscuro">{p.nombre.slice(0, 2)}</span>}
+                <span className="min-w-0 flex-1">
+                  <span className="line-clamp-2 text-xs font-medium leading-tight text-carbon">{p.es_paquete && <span className="mr-1 rounded bg-oro/20 px-1 py-px text-[9px] uppercase tracking-wider text-oro-oscuro">Paquete</span>}{p.nombre}</span>
+                  <span className="mt-0.5 flex items-baseline justify-between gap-1">
+                    <span className="text-sm font-semibold tabular-nums text-oro-oscuro">{$(p.precio_lista)}</span>
+                    <span className={`text-[11px] tabular-nums ${p.existencia > 0 ? "text-stone-500" : "text-[#7a2e22]"}`}>{p.existencia} pz</span>
+                  </span>
                 </span>
               </button>
             ))}
