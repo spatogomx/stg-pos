@@ -19,7 +19,7 @@ export default function FichaProducto({ p, enCarrito, onAgregar, onCerrar }: { p
     window.addEventListener("keydown", esc);
     return () => { window.removeEventListener("keydown", esc); if (t.current) clearTimeout(t.current); };
   }, [p.id, onCerrar]);
-  const mostrarMin = () => { setVerMin(true); if (t.current) clearTimeout(t.current); t.current = setTimeout(() => setVerMin(false), 5000); };
+  const mostrarMin = () => { setVerMin(true); if (t.current) clearTimeout(t.current); t.current = setTimeout(() => setVerMin(false), 8000); };
 
   if (typeof document === "undefined") return null;
   return createPortal(
@@ -38,10 +38,13 @@ export default function FichaProducto({ p, enCarrito, onAgregar, onCerrar }: { p
             <div className="text-xs text-stone-400">SKU {p.sku}</div>
           </div>
           <div className="flex items-end justify-between">
-            <button type="button" onClick={mostrarMin} className="text-left" title="">
+            <div>
               <div className="font-serif text-3xl font-semibold tabular-nums text-oro-oscuro">{$(p.precio_lista)}</div>
-              <div className={`h-4 text-[11px] tabular-nums text-stone-400 transition-opacity ${verMin ? "opacity-100" : "opacity-0"}`}>ref {Math.round(p.precio_minimo).toLocaleString("es-MX")}</div>
-            </button>
+              <button type="button" onClick={() => (verMin ? setVerMin(false) : mostrarMin())}
+                className="mt-1 rounded-md border border-dashed border-stone-300 px-2 py-0.5 text-[11px] tabular-nums text-stone-400 hover:border-stone-400">
+                {verMin ? `ref ${Math.round(p.precio_minimo).toLocaleString("es-MX")}` : "ref ···"}
+              </button>
+            </div>
             <div className={`text-sm tabular-nums ${p.existencia > 0 ? "text-stone-600" : "text-[#7a2e22]"}`}>{p.existencia} pz en sucursal</div>
           </div>
           {modo && <details className="rounded-xl border border-linea bg-marfil px-3 py-2 text-sm">
