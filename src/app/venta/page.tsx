@@ -1,6 +1,6 @@
 "use client";
 import { autoImprimir, imprimirRecibo } from "@/lib/impresora";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { EnviarReciboDeVenta } from "@/components/EnviarRecibo";
 import Link from "next/link";
 import { useSesion } from "@/lib/sesion";
@@ -14,6 +14,7 @@ import AsignarAsesores from "@/components/AsignarAsesores";
 import AbrirTester from "@/components/AbrirTester";
 import { useAutorizacion, EstadoAutorizacion } from "@/components/PedirAutorizacion";
 import { mensajeIndicaciones } from "@/lib/indicaciones";
+import FichaProducto from "./FichaProducto";
 import { useTiposCambio, aPesos, cubrir, fmtDivisa, fmtTc, type TipoCambio } from "@/lib/divisas";
 
 type Producto = { id: number; sku: string; nombre: string; proveedor: string | null; precio_minimo: number; precio_lista: number; existencia: number; imagen_url: string | null; es_paquete: boolean; lleva_tester?: boolean };
@@ -27,6 +28,8 @@ export default function Venta() {
   const [asesores, setAsesores] = useState<Asesor[]>([]);
   const [q, setQ] = useState("");
   const [lineas, setLineas] = useState<Linea[]>([]);
+  const [ficha, setFicha] = useState<Producto | null>(null);
+  const cerrarFicha = useCallback(() => setFicha(null), []);
   const [cliente, setCliente] = useState<Cliente | null>(null);
   const [reparto, setReparto] = useState<{ id: string; pct: string }[]>([]);
   const [tipo, setTipo] = useState<"venta" | "apartado">("venta");
@@ -140,14 +143,15 @@ export default function Venta() {
     </div>
   );
 
-  const agregar = (p: Producto) => {
+  const agregar = (p: Producto, n = 1) => {
     setLineas((ls) => {
       const i = ls.findIndex((l) => l.p.id === p.id);
-      if (i >= 0) return ls.map((l, j) => (j === i ? { ...l, cantidad: l.cantidad + 1 } : l));
-      return [...ls, { p, cantidad: 1, precio: String(p.precio_lista) }];
+      if (i >= 0) return ls.map((l, j) => (j === i ? { ...l, cantidad: l.cantidad + n } : l));
+      return [...ls, { p, cantidad: n, precio: String(p.precio_lista) }];
     });
     setQ("");
   };
+
 
   const repartirIgual = (ids: string[]) => {
     if (ids.length === 0) return setReparto([]);
@@ -204,7 +208,7 @@ export default function Venta() {
           <p className="mt-2 text-xs text-stone-500">{productos.length} productos de {ubicacion.nombre}</p>
           <div className="mt-3 grid max-h-[27rem] grid-cols-2 content-start gap-1.5 overflow-auto pr-1 lg:grid-cols-3">
             {filtrados.map((p) => (
-              <button key={p.id} onClick={() => agregar(p)} title={p.nombre}
+              <button key={p.id} onClick={() => setFicha(p)} title={p.nombre}
                 className="flex items-center gap-2 rounded-lg border border-linea bg-marfil p-1.5 text-left transition hover:border-oro hover:bg-white">
                 {p.imagen_url
                   ? <img src={p.imagen_url} alt="" className="h-11 w-11 shrink-0 rounded-md bg-white object-contain" />
@@ -219,6 +223,7 @@ export default function Venta() {
               </button>
             ))}
             {filtrados.length === 0 && <p className="col-span-full py-6 text-center text-stone-500">Ningún producto de esta sucursal coincide.</p>}
+            {ficha && <FichaProducto p={ficha} enCarrito={lineas.find((l) => l.p.id === ficha.id)?.cantidad || 0} onCerrar={cerrarFicha} onAgregar={(n) => { agregar(ficha, n); setFicha(null); }} />}
           </div>
           {lineas.length > 0 && (
             <table className="mt-4 w-full text-sm">
