@@ -38,6 +38,7 @@ const GRUPOS: { nombre: string; items: Item[] }[] = [
     { href: "/pl", txt: "Estado de resultados", ver: "pl" },
     { href: "/ventas", txt: "Ventas", ver: "admin" },
     { href: "/metricas", txt: "Métricas", ver: "admin" },
+    { href: "/asistencia", txt: "Registro del checador", ver: "admin" },
     { href: "/piso/equipo", txt: "Piso del equipo", ver: "admin" },
   ] },
   { nombre: "Administración", items: [
@@ -51,7 +52,7 @@ const GRUPOS: { nombre: string; items: Item[] }[] = [
 ];
 // Para usar la sucursal primero se abre el día
 const REQUIERE_DIA = ["/venta", "/apartados", "/recibos", "/agenda", "/clientes"];
-const EN_CELULAR = ["/mi-stg", "/notificaciones", "/dashboard", "/videos", "/clientes", "/crm", "/piso", "/autorizaciones"];
+const EN_CELULAR = ["/asistencia", "/mi-stg", "/notificaciones", "/dashboard", "/videos", "/clientes", "/crm", "/piso", "/autorizaciones"];
 
 export default function Marco({ children }: { children: ReactNode }) {
   const { cargando, usuario, ubicacion, turno, salir } = useSesion();
