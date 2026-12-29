@@ -59,5 +59,18 @@ export async function GET(req: Request) {
       res.sin_marcar = r.enviados || 0;
     }
   }
+  // Sucursales cuyo día se cerró solo anoche: aviso en la mañana (desde las 9:00)
+  if (minutos >= 9 * 60) {
+    const ayer = new Date(new Date(hoy + "T12:00:00Z").getTime() - 864e5).toISOString().slice(0, 10);
+    const { data: auto } = await sb.from("turnos").select("id,fecha,ubicaciones(nombre)").eq("cierre_automatico", true).gte("fecha", ayer).lt("fecha", hoy);
+    if (auto && auto.length) {
+      const nombres = auto.map((t) => (t.ubicaciones as unknown as { nombre: string } | null)?.nombre || "?");
+      const r = await notificar("dia_sin_cerrar", ayer, {
+        titulo: `⚠️ ${auto.length === 1 ? "Una sucursal no cerró" : `${auto.length} sucursales no cerraron`} el día ayer`,
+        cuerpo: `${nombres.join(", ")}. Se cerró sola a las 11:30 pm, sin arqueo de efectivo ni conteo. Revisa con el gerente.`,
+        url: "/aperturas" });
+      res.dia_sin_cerrar = r.enviados || 0;
+    }
+  }
   return NextResponse.json({ ok: true, ...res });
 }

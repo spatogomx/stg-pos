@@ -114,6 +114,7 @@ export default function TurnoPage() {
       </div>
       {msg && <Aviso tipo={msg.t}>{msg.m}</Aviso>}
       {turno && <FacialesSinMarcar ubicacionId={ubicacion.id} />}
+      {!turno && <CierreAutomatico ubicacionId={ubicacion.id} />}
       {turno && (
         <Tarjeta titulo="Lo cobrado hoy">
           <ul className="space-y-1">
@@ -166,4 +167,13 @@ export default function TurnoPage() {
       </Tarjeta>
     </div>
   );
+}
+
+// Si el último día se cerró solo (nadie lo cerró), se avisa al abrir
+function CierreAutomatico({ ubicacionId }: { ubicacionId: number }) {
+  const [d, setD] = useState<{ fecha: string; abrio: string | null } | null>(null);
+  useEffect(() => { supabase.rpc("ultimo_cierre_automatico", { p_ubic: ubicacionId }).then(({ data }) => setD((data as { fecha: string; abrio: string | null } | null) || null)); }, [ubicacionId]);
+  if (!d) return null;
+  const f = new Date(d.fecha + "T12:00:00").toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" });
+  return <Aviso tipo="error">El día del <b>{f}</b>{d.abrio ? ` (lo abrió ${d.abrio})` : ""} no se cerró y el sistema lo cerró solo a las 11:30 pm, sin contar efectivo ni inventario. Cuenta todo con mucho cuidado al abrir: cualquier diferencia se revisa con tu gerente.</Aviso>;
 }

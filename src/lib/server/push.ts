@@ -33,6 +33,7 @@ export const EVENTOS: Record<string, { txt: string; roles: string[]; personal?: 
   crm_sin_confirmar: { txt: "Call center: cita de hoy sin confirmar a 2 horas", roles: [], personal: true },
   crm_inactivo: { txt: "Call center: agente 30 min sin registrar actividad", roles: [], personal: true },
   crm_queja: { txt: "Call center: queja nueva de un cliente", roles: [], personal: true },
+  dia_sin_cerrar: { txt: "Sucursal que no cerró el día (se cerró sola a las 11:30 pm)", roles: ["admin", "gerente", "operaciones"] },
   citas_sin_marcar: { txt: "Faciales del día sin marcar si la clienta llegó", roles: ["gerente"] },
 };
 
