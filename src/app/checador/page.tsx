@@ -76,7 +76,9 @@ export default function Checador() {
           <div>
             {camara === "sin" ? <p className="rounded-xl bg-crema p-4 text-sm text-stone-600">No hay cámara disponible o no se dio permiso. Se puede marcar sin foto, pero administración lo verá así.</p> : (
               <div className="relative overflow-hidden rounded-2xl bg-black">
-                {vista ? <img src={vista} alt="Tu foto" className="w-full" /> : <video ref={video} muted playsInline className="w-full -scale-x-100" />}
+                {vista && <img src={vista} alt="Tu foto" className="w-full" />}
+                {/* El video siempre montado: si se desmonta, el siguiente en checar ve la cámara en negro */}
+                <video ref={video} muted playsInline className={`w-full -scale-x-100 ${vista ? "hidden" : ""}`} />
               </div>)}
             {camara === "lista" && (vista
               ? <Btn tipo="secundario" className="mt-2 w-full" onClick={() => { setFoto(null); setVista(""); }}>Repetir foto</Btn>
