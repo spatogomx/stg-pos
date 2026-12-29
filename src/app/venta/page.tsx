@@ -109,7 +109,7 @@ export default function Venta() {
   };
 
   if (!ubicacion) return <Aviso tipo="info">Primero elige la sucursal en Inicio.</Aviso>;
-  if (!turno) return <Aviso tipo="info">El día no está abierto. <Link className="underline" href="/turno">Abrir el día</Link></Aviso>;
+  if (!turno && !usuario?.vende_sin_turno) return <Aviso tipo="info">El día no está abierto. <Link className="underline" href="/turno">Abrir el día</Link></Aviso>;
 
   const nuevaVenta = () => {
     setHecho(null); setWaUrl(null); setLineas([]); setCliente(null); setTipo("venta"); setLimite(masDias(30)); setComentarios("");
@@ -197,6 +197,7 @@ export default function Venta() {
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
       <div className="space-y-4">
+        {!turno && <Aviso tipo="info">Vendes en <b>{ubicacion?.nombre}</b> sin día abierto: la venta descuenta inventario y cuenta para comisiones, pero no entra a ningún corte de caja. El efectivo lo guardas tú.</Aviso>}
         <div className="flex gap-2">
           <button onClick={() => setVerTester(false)} className={`rounded-full px-4 py-1.5 text-sm ${!verTester ? "bg-carbon text-oro-claro" : "border border-linea bg-white"}`}>Venta</button>
           <button onClick={() => setVerTester(true)} className={`rounded-full px-4 py-1.5 text-sm ${verTester ? "bg-carbon text-oro-claro" : "border border-linea bg-white"}`}>Abrir tester</button>

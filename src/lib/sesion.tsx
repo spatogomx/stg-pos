@@ -2,7 +2,7 @@
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from "react";
 import { supabase } from "./supabase";
 
-export type Usuario = { id: string; usuario: string; nombre: string; rol: "asesor" | "gerente" | "admin" | "rrhh" | "logistica" | "cc_asesor" | "cc_gerente" | "operaciones"; nivel: string; esquema: string; asigna_mercancia?: boolean; ve_comisiones?: boolean; ve_pl?: boolean; crm_rol?: "agente" | "jefe" | null; cambiar_contrasena?: boolean; encargada_cabinas?: boolean; ve_rh?: boolean };
+export type Usuario = { id: string; usuario: string; nombre: string; rol: "asesor" | "gerente" | "admin" | "rrhh" | "logistica" | "cc_asesor" | "cc_gerente" | "operaciones"; nivel: string; esquema: string; asigna_mercancia?: boolean; ve_comisiones?: boolean; ve_pl?: boolean; crm_rol?: "agente" | "jefe" | null; cambiar_contrasena?: boolean; encargada_cabinas?: boolean; vende_sin_turno?: boolean; ve_rh?: boolean };
 export type Ubicacion = { id: number; nombre: string; tipo: string };
 export type Turno = { id: number; efectivo_inicial: number; abierto: string } | null;
 
@@ -52,12 +52,21 @@ export function SesionProvider({ children }: { children: ReactNode }) {
 
   const refrescarTurno = useCallback(async () => {
     if (!ubicacionId) { setTurno(null); return; }
-    const { data } = await supabase.from("turnos").select("id,efectivo_inicial,abierto")
-      .eq("ubicacion_id", ubicacionId).is("cerrado", null).maybeSingle();
-    setTurno(data as Turno);
+    const { data, error } = await supabase.from("turnos").select("id,efectivo_inicial,abierto")
+      .eq("ubicacion_id", ubicacionId).is("cerrado", null).order("abierto", { ascending: false }).limit(1);
+    if (error) return;   // sin red: no "cerrar" el día en pantalla por un error
+    setTurno(((data || [])[0] as Turno) || null);
   }, [ubicacionId]);
 
-  useEffect(() => { refrescarTurno(); }, [refrescarTurno]);
+  // El día lo puede abrir otra computadora de la sucursal: se vuelve a consultar al entrar un usuario,
+  // al regresar a la ventana y cada minuto, para que nadie vea "Día cerrado" cuando ya está abierto.
+  useEffect(() => { refrescarTurno(); }, [refrescarTurno, usuario?.id]);
+  useEffect(() => {
+    const ver = () => { if (document.visibilityState === "visible") refrescarTurno(); };
+    window.addEventListener("focus", ver); document.addEventListener("visibilitychange", ver);
+    const t = setInterval(refrescarTurno, 60_000);
+    return () => { window.removeEventListener("focus", ver); document.removeEventListener("visibilitychange", ver); clearInterval(t); };
+  }, [refrescarTurno]);
 
   const elegirUbicacion = (id: number) => {
     try { localStorage.setItem("stg_ubicacion", String(id)); } catch {}

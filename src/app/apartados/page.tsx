@@ -31,7 +31,7 @@ export default function ApartadosPagina() {
 
 function Apartados({ q: quien, salir }: { q: Quien; salir: () => void }) {
   const cli = quien.cli;
-  const { ubicacion, turno } = useSesion();
+  const { ubicacion, turno, usuario } = useSesion();
   const soloMios = quien.rol === "asesor";
   const [q, setQ] = useState("");
   const [lista, setLista] = useState<Ap[]>([]);
@@ -119,7 +119,7 @@ function Apartados({ q: quien, salir }: { q: Quien; salir: () => void }) {
           <DetalleVenta venta={sel} version={ver} />
           {sel.estatus === "abierta" && <FechaLimite cli={cli} venta={sel as VentaRow & { fecha_limite?: string | null }} onCambio={(f) => { setSel({ ...sel, fecha_limite: f } as VentaRow); buscar(); }} />}
           {msg && <div className="mt-3"><Aviso tipo={msg.t}>{msg.m}</Aviso></div>}
-          {sel.estatus === "abierta" && (turno ? (
+          {sel.estatus === "abierta" && (turno || usuario?.vende_sin_turno ? (
             <div className="mt-4 space-y-2 border-t pt-3">
               <div className="font-medium">Registrar abono</div>
               <div className="flex gap-2">

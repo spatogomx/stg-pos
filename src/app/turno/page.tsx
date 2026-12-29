@@ -16,6 +16,9 @@ export default function TurnoPage() {
   const { ubicacion, turno, refrescarTurno, usuario } = useSesion();
   const esAdmin = usuario?.rol === "admin";  // el arqueo es ciego: solo administración ve cuánto debería haber
   const router = useRouter();
+  // Al entrar a esta pantalla se vuelve a revisar: si otra computadora ya abrió el día, no se pide abrir ni contar
+  useEffect(() => { refrescarTurno(); }, [refrescarTurno]);
+
   const [contado, setContado] = useState<number | null>(null);
   const [denom, setDenom] = useState<Record<string, number>>({});
   const [retiro, setRetiro] = useState<number | null>(null);
@@ -78,6 +81,10 @@ export default function TurnoPage() {
 
   const abrir = async () => {
     setMsg(null);
+    if (ubicacion) {
+      const { data: ya } = await supabase.from("turnos").select("id").eq("ubicacion_id", ubicacion.id).is("cerrado", null).limit(1);
+      if (ya && ya.length) { await refrescarTurno(); return setMsg({ t: "ok", m: "El día de esta sucursal ya estaba abierto. No hace falta volver a abrir ni contar." }); }
+    }
     if (!conteoListo) return setMsg({ t: "error", m: "Termina el conteo de inventario (y explica los faltantes) antes de abrir." });
     const c = await confirmarPersona(); if (!c) return;
     const { data: tid, error } = await c.rpc("abrir_turno", { p_ubicacion: ubicacion.id, p_efectivo: contado ?? 0, p_notas: notas || null, p_conteo: conteoJson(), p_denom: denom });

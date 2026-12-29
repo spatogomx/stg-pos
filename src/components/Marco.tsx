@@ -174,7 +174,7 @@ export default function Marco({ children }: { children: ReactNode }) {
             <p className="mt-2 text-sm text-stone-600">{usuario.rol === "logistica" && !ubicacion ? "La parte de sucursal se usa desde la computadora de cada sucursal." : "Si la necesitas, pídele acceso a dirección."}</p>
             <Link href={inicioDe(usuario.rol, !!ubicacion)} className="mt-4 inline-block rounded-xl bg-carbon px-6 py-3 font-medium text-oro-claro">Ir a mi inicio</Link>
           </div>
-        ) : REQUIERE_DIA.includes(path) && !turno && !enCelular && !(sinAbrirDia(usuario.rol) && path !== "/venta") ? (
+        ) : REQUIERE_DIA.includes(path) && !turno && !enCelular && !usuario.vende_sin_turno && !(sinAbrirDia(usuario.rol) && path !== "/venta") ? (
           <div className="mx-auto max-w-md rounded-2xl border border-linea bg-white p-6 text-center">
             <div className="font-serif text-2xl">{ubicacion ? `Abre el día en ${ubicacion.nombre}` : "Elige la sucursal de esta computadora"}</div>
             <p className="mt-2 text-sm text-stone-600">{ubicacion ? "Para usar la sucursal primero hay que abrir el día: contar el inventario y el efectivo inicial." : "Se elige una sola vez en Inicio."}</p>
