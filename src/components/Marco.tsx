@@ -79,7 +79,16 @@ export default function Marco({ children }: { children: ReactNode }) {
   }, [cargando, usuario, path, router, publica]);
 
   useEffect(() => {
-    if (!usuario || path !== "/") return;
+    if (!usuario) return;
+    // Tom y Yuval (admin) arrancan en el Dashboard la primera vez que abren la app en esta sesión;
+    // después "Inicio" sí lleva a la pantalla de sucursal.
+    if (usuario.rol === "admin") {
+      let visto = false;
+      try { visto = sessionStorage.getItem("stg_inicio_admin") === "1"; sessionStorage.setItem("stg_inicio_admin", "1"); } catch {}
+      if (path === "/" && !visto) router.replace("/dashboard");
+      return;
+    }
+    if (path !== "/") return;
     const ini = inicioDe(usuario.rol, !!ubicacion);
     if (ini !== "/") router.replace(ini);
   }, [usuario, path, ubicacion, router]);
@@ -100,12 +109,14 @@ export default function Marco({ children }: { children: ReactNode }) {
     <div className="min-h-screen">
       <header className="bg-carbon text-stone-200">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3">
-          <Link href="/"><Logo claro /></Link>
-          {!enCelular && ["asesor", "gerente", "admin"].includes(usuario.rol) && <Link href="/venta" className={`rounded-full px-4 py-1.5 text-sm font-semibold ring-1 transition ${path === "/venta" ? "bg-oro text-carbon ring-oro" : "bg-oro/15 text-oro-claro ring-oro/50 hover:bg-oro hover:text-carbon"}`}>Caja</Link>}
+          <Link href={usuario.rol === "admin" ? "/dashboard" : "/"}><Logo claro /></Link>
+          {usuario.rol === "admin" && <Link href="/dashboard" className={`rounded-full px-4 py-1.5 text-sm font-semibold ring-1 transition ${path === "/dashboard" ? "bg-oro text-carbon ring-oro" : "bg-oro/15 text-oro-claro ring-oro/50 hover:bg-oro hover:text-carbon"}`}>Dashboard</Link>}
+          {!enCelular && usuario.rol === "admin" && <Link href="/venta" className={`rounded-full px-3.5 py-1.5 text-sm transition ${path === "/venta" ? "bg-oro text-carbon font-medium" : "text-stone-300 ring-1 ring-stone-600 hover:text-oro-claro"}`}>Caja</Link>}
+          {!enCelular && ["asesor", "gerente"].includes(usuario.rol) && <Link href="/venta" className={`rounded-full px-4 py-1.5 text-sm font-semibold ring-1 transition ${path === "/venta" ? "bg-oro text-carbon ring-oro" : "bg-oro/15 text-oro-claro ring-oro/50 hover:bg-oro hover:text-carbon"}`}>Caja</Link>}
           <nav className="flex flex-wrap items-center gap-1 text-sm">
             {(() => {
               const activo = (h: string) => path === h || (h !== "/" && path.startsWith(h + "/"));
-              const grupos = GRUPOS.map((g) => ({ ...g, items: g.items.filter((m) => puedeVer(m.ver, m) && (!enCelular || EN_CELULAR.includes(m.href)) && (m.href !== "/videos" || enCelular)) })).filter((g) => g.items.length);
+              const grupos = (usuario.rol === "admin" ? [...GRUPOS].sort((a, b) => (b.nombre === "Reportes" ? 1 : 0) - (a.nombre === "Reportes" ? 1 : 0)) : GRUPOS).map((g) => ({ ...g, items: g.items.filter((m) => puedeVer(m.ver, m) && (!enCelular || EN_CELULAR.includes(m.href)) && (m.href !== "/videos" || enCelular)) })).filter((g) => g.items.length);
               const liga = (m: Item, enLista = false) => (
                 <Link key={m.href + m.txt} href={m.href}
                   className={enLista
