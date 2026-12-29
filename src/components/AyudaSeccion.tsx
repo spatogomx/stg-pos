@@ -16,7 +16,7 @@ const AYUDAS: Record<string, Ayuda> = {
     "Al abrir: imprime la lista para contar, cuenta cada producto y anota las piezas. Luego cuenta el efectivo con el que abres.",
     "Si falta algo, explica el faltante antes de abrir. Sin día abierto no se puede cobrar.",
     "Al cerrar: vuelve a contar, cuenta el efectivo y revisa que cuadre con lo que dice el sistema.",
-    "Quien abre o cierra confirma con su usuario y contraseña; el movimiento queda a su nombre.",
+    "Quien abre o cierra confirma con su usuario y contraseña; el movimiento queda a su nombre. Solo asesores y gerentes de la sucursal pueden abrir o cerrar (administración, call center, RH, logística y operaciones no).",
   ] },
   "/venta": { titulo: "Caja", puntos: [
     "Busca el producto por nombre o código, agrégalo y elige al cliente (o regístralo con su teléfono).",

@@ -68,6 +68,11 @@ export default function TurnoPage() {
     setClave("");
     if (error) { setMsg({ t: "error", m: "Usuario o contraseña incorrectos" }); return null; }
     if (await debeCambiar(c)) { c.auth.signOut().catch(() => {}); setMsg({ t: "error", m: AVISO_CAMBIO }); return null; }
+    // Solo asesores y gerentes abren y cierran el día (la base también lo exige)
+    const { data: { user } } = await c.auth.getUser();
+    const { data: yo } = await c.from("usuarios").select("rol").eq("auth_id", user?.id ?? "").maybeSingle();
+    if (!["asesor", "gerente"].includes((yo as { rol?: string } | null)?.rol || "")) {
+      c.auth.signOut().catch(() => {}); setMsg({ t: "error", m: "Solo asesores y gerentes de la sucursal pueden abrir o cerrar el día. Confirma con el usuario de un asesor o gerente." }); return null; }
     return c;
   };
 
@@ -157,7 +162,7 @@ export default function TurnoPage() {
           {(() => { const falta = [!conteoListo && "terminar el conteo de inventario (cada producto con su cantidad, aunque sea 0, y explicar los faltantes)",
             turno && contado === null && "contar el efectivo (si no hay, toca \"No hay efectivo ($0)\")", !quien && "tu usuario", !clave && "tu contraseña"].filter(Boolean);
             return falta.length > 0 && <p className="mb-2 text-sm text-[#7a2e22]">Para {turno ? "cerrar" : "abrir"} falta: {falta.join(" · ")}.</p>; })()}
-          <p className="mb-2 text-sm text-stone-600">Confirma con tu usuario y contraseña. El {turno ? "cierre" : "apertura"} queda a tu nombre.</p>
+          <p className="mb-2 text-sm text-stone-600">Confirma con tu usuario y contraseña. El {turno ? "cierre" : "apertura"} queda a tu nombre. Solo asesores y gerentes de la sucursal pueden {turno ? "cerrar" : "abrir"} el día.</p>
           <form className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" autoComplete="off"
             onSubmit={(e) => { e.preventDefault(); if (turno) cerrar(); else abrir(); }}>
             <Campo label="Tu usuario"><input className={inputCls} value={quien} onChange={(e) => setQuien(e.target.value)} autoCapitalize="none" autoComplete="off" /></Campo>
