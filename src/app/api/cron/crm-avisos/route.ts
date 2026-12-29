@@ -59,8 +59,8 @@ export async function GET(req: Request) {
       res.sin_marcar = r.enviados || 0;
     }
   }
-  // Sucursales cuyo día se cerró solo anoche: aviso en la mañana (desde las 9:00)
-  if (minutos >= 9 * 60) {
+  // Sucursales cuyo día se cerró solo anoche: aviso en la mañana (desde las 10:00)
+  if (minutos >= 10 * 60) {
     const ayer = new Date(new Date(hoy + "T12:00:00Z").getTime() - 864e5).toISOString().slice(0, 10);
     const { data: auto } = await sb.from("turnos").select("id,fecha,ubicaciones(nombre)").eq("cierre_automatico", true).gte("fecha", ayer).lt("fecha", hoy);
     if (auto && auto.length) {
