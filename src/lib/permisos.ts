@@ -36,7 +36,7 @@ export const RUTAS: Record<string, Rol[]> = {
   "/autorizaciones": ["admin", "gerente", "operaciones"],
   "/notificaciones": ["admin", "gerente", "operaciones"],
   "/dashboard": ["admin"],
-  "/asistencia": ["admin"],
+  "/rh": ["admin", "rrhh", "operaciones"],
   "/metricas": ["admin", "operaciones"],
   "/ventas": ["admin", "asesor", "gerente"],
   "/facturacion": ["admin"],
@@ -51,7 +51,8 @@ const SOLO_EN_SUCURSAL = ["/", "/checador"];
 
 export const rutaDe = (path: string) => Object.keys(RUTAS).filter((r) => path === r || path.startsWith(r + "/")).sort((a, b) => b.length - a.length)[0];
 
-export function puedeEntrar(rol: string, path: string, extra: { crm?: boolean; comisiones?: boolean; pl?: boolean; asignaMercancia?: boolean; enSucursal?: boolean } = {}) {
+export function puedeEntrar(rol: string, path: string, extra: { crm?: boolean; comisiones?: boolean; pl?: boolean; asignaMercancia?: boolean; enSucursal?: boolean; rh?: boolean } = {}) {
+  if (path.startsWith("/rh") && extra.rh) return true;
   if (path.startsWith("/comisiones")) return rol === "admin" || !!extra.comisiones;
   if (path.startsWith("/pl")) return !!extra.pl;
   if (path.startsWith("/crm") && extra.crm) return true;

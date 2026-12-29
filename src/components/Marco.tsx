@@ -38,12 +38,12 @@ const GRUPOS: { nombre: string; items: Item[] }[] = [
     { href: "/pl", txt: "Estado de resultados", ver: "pl" },
     { href: "/ventas", txt: "Ventas", ver: "admin" },
     { href: "/metricas", txt: "Métricas", ver: "admin" },
-    { href: "/asistencia", txt: "Registro del checador", ver: "admin" },
     { href: "/piso/equipo", txt: "Piso del equipo", ver: "admin" },
   ] },
   { nombre: "Administración", items: [
     { href: "/facturacion", txt: "Facturación", ver: "admin" },
     { href: "/comisiones", txt: "Comisiones", ver: "comisiones" },
+    { href: "/rh", txt: "RH", ver: "todos" },
     { href: "/aperturas", txt: "Aperturas y cierres", ver: "admin" },
     { href: "/crm", txt: "CRM", ver: "crm" },
     { href: "/usuarios", txt: "Usuarios", ver: "todos" },
@@ -52,7 +52,7 @@ const GRUPOS: { nombre: string; items: Item[] }[] = [
 ];
 // Para usar la sucursal primero se abre el día
 const REQUIERE_DIA = ["/venta", "/apartados", "/recibos", "/agenda", "/clientes"];
-const EN_CELULAR = ["/asistencia", "/mi-stg", "/notificaciones", "/dashboard", "/videos", "/clientes", "/crm", "/piso", "/autorizaciones"];
+const EN_CELULAR = ["/rh", "/mi-stg", "/notificaciones", "/dashboard", "/videos", "/clientes", "/crm", "/piso", "/autorizaciones"];
 
 export default function Marco({ children }: { children: ReactNode }) {
   const { cargando, usuario, ubicacion, turno, salir } = useSesion();
@@ -92,7 +92,7 @@ export default function Marco({ children }: { children: ReactNode }) {
   const permitidaEnCelular = EN_CELULAR.includes(path);
 
   const esGerente = esGerenteRol(usuario.rol) || usuario.rol === "rrhh" || usuario.rol === "logistica";
-  const extra = { crm: !!usuario.crm_rol, comisiones: !!usuario.ve_comisiones, pl: !!usuario.ve_pl, asignaMercancia: !!usuario.asigna_mercancia, enSucursal: !!ubicacion };
+  const extra = { crm: !!usuario.crm_rol, comisiones: !!usuario.ve_comisiones, pl: !!usuario.ve_pl, asignaMercancia: !!usuario.asigna_mercancia, enSucursal: !!ubicacion, rh: !!usuario.ve_rh };
   const entra = puedeEntrar(usuario.rol, path, extra);
   // "Mis ventas" (asesores y gerentes) y "Ventas" (administración) comparten página
   const puedeVer = (q: Quien, m?: Item) => !m || (puedeEntrar(usuario.rol, m.href, extra) && (q !== "solo_no_admin" || usuario.rol !== "admin") && !(m.href === "/ventas" && q === "admin" && usuario.rol !== "admin"));
