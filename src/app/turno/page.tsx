@@ -154,7 +154,9 @@ export default function TurnoPage() {
           <Campo label="Notas"><input className={inputCls} value={notas} onChange={(e) => setNotas(e.target.value)} /></Campo>
         </div>
         <div className="mt-4 border-t border-crema pt-4">
-          {!conteoListo && <p className="mb-2 text-sm text-[#7a2e22]">Primero termina el conteo de inventario.</p>}
+          {(() => { const falta = [!conteoListo && "terminar el conteo de inventario (cada producto con su cantidad, aunque sea 0, y explicar los faltantes)",
+            turno && contado === null && "contar el efectivo (si no hay, toca \"No hay efectivo ($0)\")", !quien && "tu usuario", !clave && "tu contraseña"].filter(Boolean);
+            return falta.length > 0 && <p className="mb-2 text-sm text-[#7a2e22]">Para {turno ? "cerrar" : "abrir"} falta: {falta.join(" · ")}.</p>; })()}
           <p className="mb-2 text-sm text-stone-600">Confirma con tu usuario y contraseña. El {turno ? "cierre" : "apertura"} queda a tu nombre.</p>
           <form className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" autoComplete="off"
             onSubmit={(e) => { e.preventDefault(); if (turno) cerrar(); else abrir(); }}>
