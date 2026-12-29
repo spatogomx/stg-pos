@@ -51,8 +51,9 @@ const SOLO_EN_SUCURSAL = ["/", "/checador"];
 
 export const rutaDe = (path: string) => Object.keys(RUTAS).filter((r) => path === r || path.startsWith(r + "/")).sort((a, b) => b.length - a.length)[0];
 
-export function puedeEntrar(rol: string, path: string, extra: { crm?: boolean; comisiones?: boolean; pl?: boolean; asignaMercancia?: boolean; enSucursal?: boolean; rh?: boolean } = {}) {
+export function puedeEntrar(rol: string, path: string, extra: { crm?: boolean; comisiones?: boolean; pl?: boolean; asignaMercancia?: boolean; enSucursal?: boolean; rh?: boolean; vende?: boolean } = {}) {
   if (path.startsWith("/rh") && extra.rh) return true;
+  if ((path === "/venta" || path === "/apartados") && extra.vende) return true;
   if (path.startsWith("/comisiones")) return rol === "admin" || !!extra.comisiones;
   if (path.startsWith("/pl")) return !!extra.pl;
   if (path.startsWith("/crm") && extra.crm) return true;

@@ -65,7 +65,9 @@ export default function Inicio() {
           <div>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="font-serif text-3xl">{ubicacion.nombre}</span>
-              {!cambiando && <button className="text-sm text-stone-500 underline" onClick={() => setCambiando(true)}>Cambiar sucursal (requiere administración)</button>}
+              {!cambiando && (usuario?.vende_sin_turno
+                ? <button className="text-sm text-stone-500 underline" onClick={() => elegirUbicacion(0)}>Cambiar sucursal</button>
+                : <button className="text-sm text-stone-500 underline" onClick={() => setCambiando(true)}>Cambiar sucursal (requiere administración)</button>)}
             </div>
             {cambiando && (
               <form onSubmit={autorizar} className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end" autoComplete="off">

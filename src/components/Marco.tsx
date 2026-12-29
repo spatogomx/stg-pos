@@ -101,7 +101,7 @@ export default function Marco({ children }: { children: ReactNode }) {
   const permitidaEnCelular = EN_CELULAR.includes(path);
 
   const esGerente = esGerenteRol(usuario.rol) || usuario.rol === "rrhh" || usuario.rol === "logistica";
-  const extra = { crm: !!usuario.crm_rol, comisiones: !!usuario.ve_comisiones, pl: !!usuario.ve_pl, asignaMercancia: !!usuario.asigna_mercancia, enSucursal: !!ubicacion, rh: !!usuario.ve_rh };
+  const extra = { crm: !!usuario.crm_rol, comisiones: !!usuario.ve_comisiones, pl: !!usuario.ve_pl, asignaMercancia: !!usuario.asigna_mercancia, enSucursal: !!ubicacion, rh: !!usuario.ve_rh, vende: !!usuario.vende_sin_turno };
   const entra = puedeEntrar(usuario.rol, path, extra);
   // "Mis ventas" (asesores y gerentes) y "Ventas" (administración) comparten página
   const puedeVer = (q: Quien, m?: Item) => !m || (puedeEntrar(usuario.rol, m.href, extra) && (q !== "solo_no_admin" || usuario.rol !== "admin") && !(m.href === "/ventas" && q === "admin" && usuario.rol !== "admin"));
@@ -112,7 +112,7 @@ export default function Marco({ children }: { children: ReactNode }) {
           <Link href={usuario.rol === "admin" ? "/dashboard" : "/"}><Logo claro /></Link>
           {usuario.rol === "admin" && <Link href="/dashboard" className={`rounded-full px-4 py-1.5 text-sm font-semibold ring-1 transition ${path === "/dashboard" ? "bg-oro text-carbon ring-oro" : "bg-oro/15 text-oro-claro ring-oro/50 hover:bg-oro hover:text-carbon"}`}>Dashboard</Link>}
           {!enCelular && usuario.rol === "admin" && <Link href="/venta" className={`rounded-full px-3.5 py-1.5 text-sm transition ${path === "/venta" ? "bg-oro text-carbon font-medium" : "text-stone-300 ring-1 ring-stone-600 hover:text-oro-claro"}`}>Caja</Link>}
-          {!enCelular && ["asesor", "gerente"].includes(usuario.rol) && <Link href="/venta" className={`rounded-full px-4 py-1.5 text-sm font-semibold ring-1 transition ${path === "/venta" ? "bg-oro text-carbon ring-oro" : "bg-oro/15 text-oro-claro ring-oro/50 hover:bg-oro hover:text-carbon"}`}>Caja</Link>}
+          {!enCelular && (["asesor", "gerente"].includes(usuario.rol) || (usuario.vende_sin_turno && usuario.rol !== "admin")) && <Link href="/venta" className={`rounded-full px-4 py-1.5 text-sm font-semibold ring-1 transition ${path === "/venta" ? "bg-oro text-carbon ring-oro" : "bg-oro/15 text-oro-claro ring-oro/50 hover:bg-oro hover:text-carbon"}`}>Caja</Link>}
           <nav className="flex flex-wrap items-center gap-1 text-sm">
             {(() => {
               const activo = (h: string) => path === h || (h !== "/" && path.startsWith(h + "/"));
