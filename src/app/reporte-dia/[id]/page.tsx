@@ -10,7 +10,7 @@ type N = { n: number; monto: number };
 type R = { turno: number; sucursal: string; fecha: string; abierto: string; cerrado: string | null; abrio: string | null; cerro: string | null;
   efectivo_inicial: number; denom_apertura: Record<string, number> | null; efectivo_contado: number | null; denom_cierre: Record<string, number> | null;
   efectivo_sistema: number | null; diferencia: number | null; retiro: number | null; denom_retiro: Record<string, number> | null; notas: string | null;
-  pagos: Record<string, number>; cobrado: number; ventas: N; apartados: N; abonos: N; canceladas: N; piezas: number; productos: { nombre: string; piezas: number }[] };
+  pagos: Record<string, number>; cobrado: number; ventas: N; apartados: N & { anticipo?: number }; abonos: N; canceladas: N; piezas: number; productos: { nombre: string; piezas: number }[] };
 
 const hora = (s: string | null) => (s ? new Date(s).toLocaleTimeString("es-MX", { timeZone: "America/Mexico_City", hour: "2-digit", minute: "2-digit" }) : "—");
 
@@ -51,7 +51,8 @@ export default function ReporteDia({ params }: { params: Promise<{ id: string }>
         <Fila a={`Cerró: ${r.cerro || "—"}`} b={hora(r.cerrado)} />
         <hr className="my-3 border-dashed border-stone-400" />
         <Fila a={`Ventas (${r.ventas.n})`} b={$(r.ventas.monto)} />
-        <Fila a={`Apartados nuevos (${r.apartados.n})`} b={$(r.apartados.monto)} />
+        <Fila a={`Anticipos de apartados nuevos (${r.apartados.n})`} b={$(r.apartados.anticipo ?? r.apartados.monto)} />
+        {r.apartados.n > 0 && r.apartados.anticipo !== undefined && <div className="-mt-0.5 mb-1 text-[11px] text-stone-500">Valor de los apartados {$(r.apartados.monto)} · quedan por cobrar {$(r.apartados.monto - r.apartados.anticipo)}</div>}
         <Fila a={`Abonos a apartados (${r.abonos.n})`} b={$(r.abonos.monto)} />
         {r.canceladas.n > 0 && <Fila a={`Canceladas (${r.canceladas.n})`} b={$(r.canceladas.monto)} />}
         <Fila a="Piezas entregadas" b={String(r.piezas)} />
