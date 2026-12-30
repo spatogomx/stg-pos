@@ -44,6 +44,7 @@ export const RUTAS: Record<string, Rol[]> = {
   "/admin": ["admin"],
   "/usuarios": ["admin", "rrhh", "operaciones"],
   "/crm": ["admin", ...CC],
+  "/seguimiento-recibos": ["admin", "operaciones", "cc_gerente"],
 };
 
 // Logística solo entra a la parte de sucursal desde una computadora de sucursal
