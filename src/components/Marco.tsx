@@ -100,7 +100,11 @@ export default function Marco({ children }: { children: ReactNode }) {
   if (path.startsWith("/recibo/") || path.startsWith("/traspasos/hoja/") || path.startsWith("/lista-conteo/")) return <>{children}</>;
 
   const enCelular = esCelular;
-  const permitidaEnCelular = EN_CELULAR.includes(path);
+  // Dirección y operaciones (Tom, Yuval, Joseph) ven todo desde el celular, menos cobrar y abrir/cerrar caja
+  const libreEnCelular = ["admin", "operaciones"].includes(usuario.rol) || !!usuario.vende_sin_turno;
+  const SOLO_CAJA = ["/venta", "/turno"];
+  const enCel = (r: string) => EN_CELULAR.includes(r) || (libreEnCelular && !SOLO_CAJA.includes(r));
+  const permitidaEnCelular = enCel(path);
 
   const esGerente = esGerenteRol(usuario.rol) || usuario.rol === "rrhh" || usuario.rol === "logistica";
   const extra = { crm: !!usuario.crm_rol, comisiones: !!usuario.ve_comisiones, pl: !!usuario.ve_pl, asignaMercancia: !!usuario.asigna_mercancia, enSucursal: !!ubicacion, rh: !!usuario.ve_rh, vende: !!usuario.vende_sin_turno };
@@ -118,7 +122,7 @@ export default function Marco({ children }: { children: ReactNode }) {
           <nav className="flex flex-wrap items-center gap-1 text-sm">
             {(() => {
               const activo = (h: string) => path === h || (h !== "/" && path.startsWith(h + "/"));
-              const grupos = (usuario.rol === "admin" ? [...GRUPOS].sort((a, b) => (b.nombre === "Reportes" ? 1 : 0) - (a.nombre === "Reportes" ? 1 : 0)) : GRUPOS).map((g) => ({ ...g, items: g.items.filter((m) => puedeVer(m.ver, m) && (!enCelular || EN_CELULAR.includes(m.href)) && (m.href !== "/videos" || enCelular)) })).filter((g) => g.items.length);
+              const grupos = (usuario.rol === "admin" ? [...GRUPOS].sort((a, b) => (b.nombre === "Reportes" ? 1 : 0) - (a.nombre === "Reportes" ? 1 : 0)) : GRUPOS).map((g) => ({ ...g, items: g.items.filter((m) => puedeVer(m.ver, m) && (!enCelular || enCel(m.href)) && (m.href !== "/videos" || enCelular)) })).filter((g) => g.items.length);
               const liga = (m: Item, enLista = false) => (
                 <Link key={m.href + m.txt} href={m.href}
                   className={enLista
@@ -136,7 +140,7 @@ export default function Marco({ children }: { children: ReactNode }) {
                       {g.nombre} <span className="text-[10px]">▾</span>
                     </button>
                     {abierto === g.nombre && (
-                      <div className="absolute left-0 z-40 mt-2 min-w-[13rem] rounded-xl border border-linea bg-white p-1.5 shadow-xl">
+                      <div className={`${enCelular ? "fixed inset-x-4 max-h-[70vh] overflow-y-auto" : "absolute left-0 min-w-[13rem]"} z-40 mt-2 rounded-xl border border-linea bg-white p-1.5 shadow-xl`}>
                         {g.items.map((m) => liga(m, true))}
                       </div>)}
                   </div>);
