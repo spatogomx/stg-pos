@@ -38,7 +38,7 @@ function Clientes({ q: quien, salir }: { q: Quien; salir: () => void }) {
     return () => clearTimeout(t);
   }, [q, orden, pag, cli, quien.rol, ubicacion]);
 
-  const ger = esGerenteRol(quien.rol);
+  const ger = esGerenteRol(quien.rol) || quien.rol === "cc_asesor";   // ve la columna de asesores
   const total = lista[0]?.total_filas ?? 0;
 
   return (
