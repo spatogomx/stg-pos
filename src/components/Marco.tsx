@@ -31,11 +31,11 @@ const GRUPOS: { nombre: string; items: Item[] }[] = [
     { href: "/proyecciones", txt: "Proyecciones y pedidos", ver: "todos" },
   ] },
   { nombre: "Operación", items: [
+    { href: "/operaciones", txt: "Tablero de Operaciones", ver: "todos" },
     { href: "/autorizaciones", txt: "Autorizaciones", ver: "gerente" },
   ] },
   { nombre: "Reportes", items: [
     { href: "/dashboard", txt: "Dashboard", ver: "admin" },
-    { href: "/operaciones", txt: "Tablero de Operaciones", ver: "todos" },
     { href: "/pl", txt: "Estado de resultados", ver: "pl" },
     { href: "/ventas", txt: "Ventas", ver: "admin" },
     { href: "/metricas", txt: "Métricas", ver: "admin" },
