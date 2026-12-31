@@ -50,6 +50,7 @@ const GRUPOS: { nombre: string; items: Item[] }[] = [
     { href: "/comisiones", txt: "Comisiones", ver: "comisiones" },
     { href: "/rh", txt: "RH", ver: "todos" },
     { href: "/aperturas", txt: "Aperturas y cierres", ver: "admin" },
+    { href: "/retiros", txt: "Bitácora de retiros", ver: "admin" },
     { href: "/crm", txt: "CRM", ver: "crm" },
     { href: "/seguimiento-recibos", txt: "Recibos (seguimiento)", ver: "todos" },
     { href: "/usuarios", txt: "Usuarios", ver: "todos" },

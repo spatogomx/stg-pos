@@ -46,6 +46,7 @@ export const RUTAS: Record<string, Rol[]> = {
   "/sistema": ["admin"],
   "/resumen": ["admin"],
   "/control": ["admin"],
+  "/retiros": ["admin"],
   "/usuarios": ["admin", "rrhh", "operaciones"],
   "/crm": ["admin", ...CC],
   "/operaciones": ["admin", "operaciones"],
