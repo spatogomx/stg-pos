@@ -29,8 +29,8 @@ asesor, gerente, admin (Tom, Yuval), rrhh, logistica (Gus, `asigna_mercancia`), 
 - **76 (diciembre en modo prueba): corrida.** Etapas de la hoja de Drive (37 «Recibido», sin montos), efectivo cobrado en STG POS y total por día del reporte del mes (1 al 18). Falta el efectivo por sucursal y día de MasterPOS. No toca `conciliaciones` ni enero.
 - **75 (bitácora de retiros): corrida.** Tabla `retiros` + RPC `retiros_mes`, `retiros_marcar`, `retiros_historia` (solo admin). Pantalla `/retiros` en Administración, desde el 1-ene-2027. Etapas y colores salen de la hoja de Drive «BITACORA DE RETIRO»: en sucursal, no retirado, retirado (Gus / Yuval / otro), recibido, robo confirmado. El monto sale de `turnos.retiro`; lo recibido pasa a `conciliaciones` (efectivo).
 - **70 a 74: corridas** (`supabase/instalar_70_a_77.sql` trae las ocho juntas).
-- **78 (ventas solo con contraseña): pendiente de correr, junto con la publicación.** `buscar_ventas` solo para administración. Se quitó «Mis ventas» del menú: los asesores ven las suyas en Mi STG.
-- **79 (teléfonos): pendiente de correr justo antes de publicar.** Cada asesor ve solo sus clientes (y los compartidos) y solo sus ventas con ellos; en Caja, Agenda y recibos el teléfono sale tapado. RPCs `buscar_cliente`, `cliente_nuevo`, `contacto_de_venta`, `telefono_de_cita`.
+- **78 (ventas solo con contraseña): corrida (31-dic).** `buscar_ventas` solo para administración. Se quitó «Mis ventas» del menú: los asesores ven las suyas en Mi STG.
+- **79 (teléfonos): corrida (31-dic).** Cada asesor ve solo sus clientes (y los compartidos) y solo sus ventas con ellos; en Caja, Agenda y recibos el teléfono sale tapado. RPCs `buscar_cliente`, `cliente_nuevo`, `contacto_de_venta`, `telefono_de_cita`.
 - **80 (candado en tablas `clientes` y `citas`): correr DESPUÉS de publicar**, cuando las cajas ya tengan la versión nueva.
 - Siguiente número libre: **81**.
 
