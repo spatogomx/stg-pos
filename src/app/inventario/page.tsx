@@ -26,7 +26,7 @@ export default function Inventario() {
   const cargar = useCallback(async () => {
     if (!ubicacion) return;
     const { data } = await supabase.from("inventario").select("producto_id,cantidad,productos(nombre,sku,proveedor,lleva_tester)").eq("ubicacion_id", ubicacion.id);
-    setFilas(((data as unknown as Fila[]) || []).sort((a, b) => a.productos.nombre.localeCompare(b.productos.nombre)));
+    setFilas(((data as unknown as Fila[]) || []).filter((f) => f.productos).sort((a, b) => a.productos.nombre.localeCompare(b.productos.nombre)));
     const { count } = await supabase.from("traspasos").select("id", { count: "exact", head: true }).eq("destino_id", ubicacion.id).eq("estatus", "en_transito");
     setPendientes(count || 0);
     const { data: cat } = await supabase.from("productos").select("id,nombre").eq("activo", true).order("nombre");

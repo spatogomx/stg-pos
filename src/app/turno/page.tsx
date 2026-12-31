@@ -20,6 +20,7 @@ export default function TurnoPage() {
   useEffect(() => { refrescarTurno(); }, [refrescarTurno]);
 
   const [contado, setContado] = useState<number | null>(null);
+  const [ocupado, setOcupado] = useState(false);
   const [denom, setDenom] = useState<Record<string, number>>({});
   const [retiro, setRetiro] = useState<number | null>(null);
   const [denomRetiro, setDenomRetiro] = useState<Record<string, number>>({});
@@ -79,7 +80,9 @@ export default function TurnoPage() {
     return c;
   };
 
-  const abrir = async () => {
+  const abrir = async () => { if (ocupado) return; setOcupado(true); try { await abrirDia(); } finally { setOcupado(false); } };
+  const cerrar = async () => { if (ocupado) return; setOcupado(true); try { await cerrarDia(); } finally { setOcupado(false); } };
+  const abrirDia = async () => {
     setMsg(null);
     if (ubicacion) {
       const { data: ya } = await supabase.from("turnos").select("id").eq("ubicacion_id", ubicacion.id).is("cerrado", null).limit(1);
@@ -94,7 +97,7 @@ export default function TurnoPage() {
     setNotas(""); setQuien(""); await refrescarTurno(); setMsg({ t: "ok", m: "Día abierto. ¡A vender!" });
   };
 
-  const cerrar = async () => {
+  const cerrarDia = async () => {
     if (contado === null) return setMsg({ t: "error", m: "Cuenta el efectivo antes de cerrar." });
     setMsg(null);
     if (!conteoListo) return setMsg({ t: "error", m: "Termina el conteo de inventario (y explica los faltantes) antes de cerrar." });
@@ -174,8 +177,8 @@ export default function TurnoPage() {
             onSubmit={(e) => { e.preventDefault(); if (turno) cerrar(); else abrir(); }}>
             <Campo label="Tu usuario"><input className={inputCls} value={quien} onChange={(e) => setQuien(e.target.value)} autoCapitalize="none" autoComplete="off" /></Campo>
             <Campo label="Tu contraseña"><input className={inputCls} type="password" value={clave} onChange={(e) => setClave(e.target.value)} autoComplete="new-password" /></Campo>
-            {turno ? <Btn type="submit" tipo="peligro" disabled={contado === null || !quien || !clave || !conteoListo}>Cerrar el día</Btn>
-                   : <Btn type="submit" disabled={!quien || !clave || !conteoListo}>Abrir el día con {$(contado ?? 0)}</Btn>}
+            {turno ? <Btn type="submit" tipo="peligro" disabled={ocupado || contado === null || !quien || !clave || !conteoListo}>{ocupado ? "Cerrando…" : "Cerrar el día"}</Btn>
+                   : <Btn type="submit" disabled={ocupado || !quien || !clave || !conteoListo}>{ocupado ? "Abriendo…" : `Abrir el día con ${$(contado ?? 0)}`}</Btn>}
           </form>
         </div>
       </Tarjeta>

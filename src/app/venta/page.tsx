@@ -1,11 +1,11 @@
 "use client";
 import { autoImprimir, imprimirRecibo } from "@/lib/impresora";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EnviarReciboDeVenta } from "@/components/EnviarRecibo";
 import Link from "next/link";
 import { useSesion } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
-import { $, METODOS, errorTexto, terminalGuardada, hoyMX, masDias, diaLargo } from "@/lib/fmt";
+import { $, METODOS, errorTexto, terminalGuardada, hoyMX, masDias, diaLargo, nuevaClave } from "@/lib/fmt";
 import TarjetaCobro from "@/components/TarjetaCobro";
 import { Btn, Tarjeta, Aviso, inputCls } from "@/components/ui";
 import BuscarCliente, { Cliente } from "@/components/BuscarCliente";
@@ -55,6 +55,9 @@ export default function Venta() {
   // Monto en pesos de cada pago (los de otra moneda se convierten al tipo de cambio de la casa)
   const pesosDe = (p: Pago) => { const t = tcDe(p); return t ? aPesos(Number(p.monto) || 0, t.casa) : Number(p.monto) || 0; };
   const [recarga, setRecarga] = useState(0);
+  // Clave única del cobro: si se va el internet y vuelven a tocar "Cobrar", el servidor no duplica la venta
+  const claveCobro = useRef("");
+  useEffect(() => { claveCobro.current = ""; }, [lineas, pagos, tipo, cliente, reparto]);
 
   useEffect(() => {
     if (!ubicacion) return;
@@ -79,7 +82,7 @@ export default function Venta() {
         : ex.has(p.id);
       setProductos((ps || []).filter(visible)
         .map((p) => ({ ...p, precio_minimo: Number(p.precio_minimo), precio_lista: Number(p.precio_lista), existencia: existencia(p) })));
-      const { data: us } = await supabase.from("usuarios").select("id,nombre").eq("activo", true).order("nombre");
+      const { data: us } = await supabase.from("usuarios").select("id,nombre,rol").eq("activo", true).in("rol", ["asesor", "gerente"]).order("nombre");
       setAsesores((us as Asesor[]) || []);
       const { data: cfg } = await supabase.from("config").select("valor").eq("clave", "anticipo_minimo_pct").single();
       if (cfg) setAnticipoPct(Number(cfg.valor));
@@ -180,7 +183,8 @@ export default function Venta() {
     if (pagos.some((p) => p.metodo.startsWith("tarjeta") && Number(p.monto) > 0 && p.ultimos4.length !== 4)) return setError("Captura los últimos 4 dígitos de la tarjeta");
     if (pagos.some((p) => p.metodo.startsWith("tarjeta") && Number(p.monto) > 0 && !p.terminal)) return setError("Elige con qué terminal se cobró la tarjeta");
     setEnviando(true);
-    const { data, error } = await supabase.rpc("registrar_venta", { p: {
+    if (!claveCobro.current) claveCobro.current = nuevaClave();
+    const cuerpo = {
       ubicacion_id: ubicacion.id, tipo, comentarios: comentarios.trim(),
       cliente_id: cliente?.id ?? null, cliente_nombre: cliente?.nombre ?? null,
       items: lineas.map((l) => ({ producto_id: l.p.id, cantidad: l.cantidad, precio_unitario: Number(l.precio) })),
@@ -189,9 +193,13 @@ export default function Venta() {
         terminal: p.metodo.startsWith("tarjeta") ? p.terminal : null, msi: p.metodo === "tarjeta_credito" ? p.msi : 0,
         ...(t ? { moneda: t.moneda, monto_moneda: Number(p.monto), tipo_cambio: t.casa } : {}) }; }),
       autorizacion_id: extra < 0 && autValida ? aut!.id : null,
-    } });
+    };
+    let { data, error } = await supabase.rpc("registrar_venta_unica", { p: { ...cuerpo, clave: claveCobro.current } });
+    // Mientras no se corra la migración 68, se usa la función de siempre
+    if (error && (error.code === "PGRST202" || /registrar_venta_unica/.test(error.message || ""))) ({ data, error } = await supabase.rpc("registrar_venta", { p: cuerpo }));
     setEnviando(false);
-    if (error) return setError(errorTexto(error));
+    if (error) return setError(/fetch|network|Failed/i.test(error.message || "") ? "Se cortó el internet. Vuelve a tocar «Cobrar»: el sistema no la duplica." : errorTexto(error));
+    claveCobro.current = "";
     const d = data as { id: number; codigo: string; total: number; pagado: number };
     avisar("venta", d.id);
     if (tipo === "apartado") { const r = await supabase.rpc("fijar_fecha_limite", { p_venta: d.id, p_fecha: limite }); if (r.error) setError("El apartado quedó registrado, pero no se guardó la fecha límite: " + errorTexto(r.error)); }
@@ -259,7 +267,8 @@ export default function Venta() {
                   const regalo = Number(l.precio) === 0 && l.precio.trim() !== "";
                   return (
                     <tr key={l.p.id} className="border-t align-top">
-                      <td className="py-2">{l.p.nombre}<div className="text-xs text-stone-400">Lista {$(l.p.precio_lista)}{regalo && <span className="ml-2 rounded bg-oro/20 px-1.5 py-0.5 uppercase tracking-wider text-oro-oscuro">Regalo</span>}</div></td>
+                      <td className="py-2">{l.p.nombre}{l.cantidad > l.p.existencia && <div className="text-xs font-medium text-[#7a2e22]">En sistema hay {Math.max(0, l.p.existencia)}. Revisa que sí lo tengas físicamente.</div>}
+                        <div className="text-xs text-stone-400">Lista {$(l.p.precio_lista)}{regalo && <span className="ml-2 rounded bg-oro/20 px-1.5 py-0.5 uppercase tracking-wider text-oro-oscuro">Regalo</span>}</div></td>
                       <td className="py-2"><input className="w-14 rounded border px-1 py-1" inputMode="numeric" value={l.cantidad}
                         onChange={(e) => setLineas(lineas.map((x, j) => j === i ? { ...x, cantidad: Math.max(1, Number(e.target.value.replace(/\D/g, "")) || 1) } : x))} /></td>
                       <td className="py-2"><input className="w-32 rounded border px-2 py-1" inputMode="decimal" value={l.precio}
@@ -330,6 +339,13 @@ export default function Venta() {
                     {rec > cubre && <div className="mt-1 flex justify-between text-xs"><span>Cambio en pesos</span><b>{$(aPesos(rec - cubre, t.casa))}</b></div>}
                     {rec > 0 && rec < cubre && <div className="mt-1 text-xs text-red-700">Lo recibido no alcanza.</div>}
                   </div>; })()}
+                {p.metodo === "efectivo" && !tcDe(p) && Number(p.monto) > 0 && (() => { const rec = Number(p.recibido) || 0; return (
+                  <div className="mt-2 rounded bg-[#f3ece0] px-2 py-1.5 text-sm">
+                    <label className="flex items-center justify-between gap-2 text-xs text-stone-600">¿Con cuánto paga? (opcional)
+                      <input className="w-24 rounded border bg-white px-2 py-0.5 text-right" inputMode="decimal" value={p.recibido || ""} onChange={(e) => setPagos(pagos.map((x, j) => j === i ? { ...x, recibido: e.target.value } : x))} /></label>
+                    {rec > Number(p.monto) && <div className="mt-1 flex justify-between"><span>Cambio a entregar</span><b className="text-lg">{$(rec - Number(p.monto))}</b></div>}
+                    {rec > 0 && rec < Number(p.monto) && <div className="mt-1 text-xs text-red-700">Lo que da no alcanza para este pago.</div>}
+                  </div>); })()}
                 <TarjetaCobro metodo={p.metodo} terminal={p.terminal} msi={p.msi} onCambio={(t, m) => setPagos(pagos.map((x, j) => j === i ? { ...x, terminal: t, msi: m } : x))} />
                 {p.metodo.startsWith("tarjeta") && (
                   <input className="mt-2 w-full rounded border px-2 py-1" placeholder="Últimos 4 dígitos" maxLength={4} inputMode="numeric" value={p.ultimos4}
@@ -339,6 +355,7 @@ export default function Venta() {
             ))}
             <div className="flex justify-between text-sm">
               <button className="underline" onClick={() => setPagos([...pagos, { metodo: "efectivo", monto: "", ultimos4: "", terminal: terminalGuardada(), msi: 0 }])}>+ Otro método de pago</button>
+              {tipo === "apartado" && total > 0 && cobrado < anticipoMin && <button className="underline" onClick={() => setPagos(pagos.map((x, j) => j !== pagos.length - 1 || tcDe(x) ? x : { ...x, monto: String(Math.round((Number(x.monto) + anticipoMin - cobrado) * 100) / 100) }))}>Poner anticipo mínimo</button>}
               {tipo === "venta" && total > cobrado && <button className="underline" onClick={() => setPagos(pagos.map((x, j) => { if (j !== pagos.length - 1) return x; const t = tcDe(x);
                 return { ...x, monto: String(t ? cubrir(pesosDe(x) + total - cobrado, t.casa) : Math.round((Number(x.monto) + total - cobrado) * 100) / 100) }; }))}>Completar total</button>}
             </div>
@@ -355,6 +372,10 @@ export default function Venta() {
                 : <EstadoAutorizacion aut={aut} onOtra={() => { limpiarAut(); setAutTotal(null); }} />}
               {aut?.estatus === "aprobada" && !autValida && <p className="text-xs text-[#7a2e22]">El total cambió después de la autorización. Pide otra.</p>}
             </div>)}
+          {lineas.length > 0 && (() => { const falta = [reparto.length === 0 && "elegir asesor", comentarios.trim().length < 3 && "escribir comentarios",
+              tipo === "apartado" && !cliente && "elegir cliente", tipo === "venta" && total - cobrado > 0.009 && `cobrar ${$(total - cobrado)}`,
+              tipo === "apartado" && cobrado < anticipoMin && "poner el anticipo", extra < 0 && !autValida && "autorización del gerente"].filter(Boolean);
+            return falta.length > 0 && <p className="mt-3 rounded-lg bg-[#f6e7e3] px-3 py-2 text-sm text-[#7a2e22]">Para cobrar falta: {falta.join(" · ")}</p>; })()}
           <Btn className="mt-3 w-full py-3 text-lg" onClick={cobrar} disabled={enviando || lineas.length === 0}>
             {enviando ? "Guardando…" : tipo === "apartado" ? "Registrar apartado" : "Cobrar"}
           </Btn>

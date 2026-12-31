@@ -1,9 +1,9 @@
 "use client";
 import { sinIdentificarse } from "@/lib/permisos";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSesion } from "@/lib/sesion";
 import Identidad, { BarraQuien, type Quien } from "@/components/Identidad";
-import { $, METODOS, errorTexto, terminalGuardada, diaLargo, hoyMX } from "@/lib/fmt";
+import { $, METODOS, errorTexto, terminalGuardada, diaLargo, hoyMX, nuevaClave } from "@/lib/fmt";
 import TarjetaCobro from "@/components/TarjetaCobro";
 import { Btn, Tarjeta, Aviso, inputCls } from "@/components/ui";
 import DetalleVenta, { VentaRow } from "@/components/DetalleVenta";
@@ -66,15 +66,25 @@ function Apartados({ q: quien, salir }: { q: Quien; salir: () => void }) {
     .filter((a) => filtro === "todos" || (filtro === "atrasados" ? a.dias_sin_abono > 30 : filtro === "vencidos" ? (a.dias_para_vencer ?? 0) < 0 : filtro === "casi" ? a.pagado / a.total >= 0.7 : a.dias_abierto <= 7))
     .sort((a, b) => orden === "saldo" ? b.saldo - a.saldo : orden === "avance" ? b.pagado / b.total - a.pagado / a.total : a.dias_sin_abono - b.dias_sin_abono);
 
+  const [abonando, setAbonando] = useState(false);
+  const claveAbono = useRef("");
+  useEffect(() => { claveAbono.current = ""; }, [sel?.id, metodo, monto]);
   const abonar = async () => {
     if (!sel || !ubicacion) return;
     setMsg(null);
     if (metodo.startsWith("tarjeta") && u4.length !== 4) return setMsg({ t: "error", m: "Captura los últimos 4 dígitos" });
     if (metodo.startsWith("tarjeta") && !term) return setMsg({ t: "error", m: "Elige con qué terminal se cobró" });
-    const { data, error } = await cli.rpc("registrar_abono", { p_venta: sel.id, p_ubic: ubicacion.id, p_metodo: metodo, p_monto: Number(monto), p_ultimos4: u4 || null,
+    if (abonando) return;
+    if (!claveAbono.current) claveAbono.current = nuevaClave();
+    setAbonando(true);
+    const args = { p_venta: sel.id, p_ubic: ubicacion.id, p_metodo: metodo, p_monto: Number(monto), p_ultimos4: u4 || null,
       p_terminal: metodo.startsWith("tarjeta") ? term : null, p_msi: metodo === "tarjeta_credito" ? msi : 0,
-      ...(tc ? { p_moneda: tc.moneda, p_monto_moneda: Number(monto), p_tipo_cambio: tc.casa, p_monto: aPesos(Number(monto), tc.casa) } : {}) });
-    if (error) return setMsg({ t: "error", m: errorTexto(error) });
+      ...(tc ? { p_moneda: tc.moneda, p_monto_moneda: Number(monto), p_tipo_cambio: tc.casa, p_monto: aPesos(Number(monto), tc.casa) } : {}) };
+    let { data, error } = await cli.rpc("registrar_abono_unico", { p_clave: claveAbono.current, ...args });
+    if (error && (error.code === "PGRST202" || /registrar_abono_unico/.test(error.message || ""))) ({ data, error } = await cli.rpc("registrar_abono", args));
+    setAbonando(false);
+    if (error) return setMsg({ t: "error", m: /fetch|network|Failed/i.test(error.message || "") ? "Se cortó el internet. Vuelve a tocar «Abonar»: el sistema no lo duplica." : errorTexto(error) });
+    claveAbono.current = "";
     const d = data as { pagado: number; pendiente: number; estatus: string };
     if (d.estatus === "liquidada") avisar("apartado_liquidado", sel.id);
     setMsg({ t: "ok", m: d.estatus === "liquidada" ? "¡Apartado liquidado! Ya se puede entregar el producto." : `Abono registrado. Queda pendiente ${$(d.pendiente)}` });
@@ -133,7 +143,7 @@ function Apartados({ q: quien, salir }: { q: Quien; salir: () => void }) {
               <TarjetaCobro metodo={metodo} terminal={term} msi={msi} onCambio={(t, m) => { setTerm(t); setMsi(m); }} />
               {metodo.startsWith("tarjeta") && <input className={inputCls} placeholder="Últimos 4 dígitos" maxLength={4} value={u4} onChange={(e) => setU4(e.target.value.replace(/\D/g, ""))} />}
               <div className="flex gap-2">
-                <Btn onClick={abonar} disabled={!(Number(monto) > 0)}>Abonar</Btn>
+                <Btn onClick={abonar} disabled={abonando || !(Number(monto) > 0)}>{abonando ? "Guardando…" : "Abonar"}</Btn>
                 <Btn tipo="secundario" onClick={() => setMonto(String(tc ? cubrir(sel.total - sel.pagado, tc.casa) : Math.round((sel.total - sel.pagado) * 100) / 100))}>Liquidar todo</Btn>
               </div>
             </div>

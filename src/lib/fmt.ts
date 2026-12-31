@@ -27,3 +27,8 @@ export const errorTexto = (e: unknown) => {
   const m = (e as { message?: string })?.message || String(e);
   return m.replace(/^.*?ERROR:\s*/, "");
 };
+
+// Clave única para que un cobro repetido (doble clic o se cortó el internet) no se registre dos veces
+export const nuevaClave = () => {
+  try { return crypto.randomUUID(); } catch { return `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`; }
+};
