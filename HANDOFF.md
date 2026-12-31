@@ -24,9 +24,7 @@ asesor, gerente, admin (Tom, Yuval), rrhh, logistica (Gus, `asigna_mercancia`), 
 `usuarios.vende_sin_turno` = Tom, Yuval y Joseph venden en cualquier sucursal sin abrir día. Solo asesores y gerentes abren/cierran día.
 
 ## Migraciones (carpeta `supabase/`)
-- Confirmadas por Tom: 59, 68 ("ya corrí"). 63/64/65 dijo que las corría.
-- **Por confirmar:** 60, 61, 62, 66, 67.
-- **Por correr:** 69 (pedidos de proveedor).
+- **Todas corridas hasta la 69** (Tom lo confirmó el 30-dic, 23:43).
 - Siguiente número libre: **70**.
 
 Resumen de las últimas:
@@ -46,15 +44,14 @@ Resumen de las últimas:
 - Menú ya no ilumina dos secciones a la vez.
 
 ## Pendientes de Tom (antes del 1-ene)
-1. Correr 69; confirmar 60, 61, 62, 66, 67.
-2. Decidir si el conteo de inventario al abrir/cerrar es obligatorio (config `conteo_obligatorio`, hoy en false). Recomendación: obligatorio.
-3. Export de inventario de MasterPOS (sucursal, SKU, producto, cantidad) para el arqueo contra STG POS.
-4. Subir en "6. Historial" `historial_masterpos_23_al_28_dic.json` y `faltantes_STG_Satelite_28_dic.json`; carga final de MasterPOS 30–31 dic de sucursales fuera del piloto.
-5. Resultado de la consulta de ventas de prueba (para borrarlas) y del diagnóstico de acceso de Vania y Leo.
-6. Dar acceso a todos los asesores (Usuarios → "Dar acceso con 2027 a todos").
-7. Santa Fe: producto "Máscara" pendiente; ticket $0 9-281226-13 por revisar.
-8. Joseph: crear los pods.
-9. Pregunta abierta: ¿esconder "Mis métricas" del Inicio de asesores hasta la etapa 2?
+1. Conteo al abrir/cerrar: **Tom decidió dejarlo opcional por ahora** (config `conteo_obligatorio` = false). No cambiarlo sin que él lo pida.
+2. Export de inventario de MasterPOS (sucursal, SKU, producto, cantidad) para el arqueo contra STG POS: Tom lo hará en la conversación de Claude Code.
+3. Subir en "6. Historial" `historial_masterpos_23_al_28_dic.json` y `faltantes_STG_Satelite_28_dic.json`; carga final de MasterPOS 30–31 dic de sucursales fuera del piloto.
+4. Resultado de la consulta de ventas de prueba (para borrarlas) y del diagnóstico de acceso de Vania y Leo.
+5. Dar acceso a todos los asesores (Usuarios → "Dar acceso con 2027 a todos").
+6. Santa Fe: producto "Máscara" pendiente; ticket $0 9-281226-13 por revisar.
+7. Joseph: crear los pods.
+8. Pregunta abierta: ¿esconder "Mis métricas" del Inicio de asesores hasta la etapa 2?
 
 ## Siguientes desarrollos propuestos (en orden)
 1. Cambio de producto / devolución parcial en Recibos (hoy solo cancelación completa).
