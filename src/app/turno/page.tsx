@@ -1,4 +1,5 @@
 "use client";
+import { pendientes } from "@/lib/sinInternet";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSesion } from "@/lib/sesion";
@@ -98,6 +99,8 @@ export default function TurnoPage() {
   };
 
   const cerrarDia = async () => {
+    const sinSubir = pendientes().filter((p) => p.ubicacion_id === ubicacion?.id).length;
+    if (sinSubir) return setMsg({ t: "error", m: `Hay ${sinSubir} ${sinSubir === 1 ? "venta guardada" : "ventas guardadas"} sin internet en esta computadora. Espera a que se suban (franja de arriba) y luego cierra el día.` });
     if (contado === null) return setMsg({ t: "error", m: "Cuenta el efectivo antes de cerrar." });
     setMsg(null);
     if (!conteoListo) return setMsg({ t: "error", m: "Termina el conteo de inventario (y explica los faltantes) antes de cerrar." });

@@ -53,9 +53,16 @@ export async function POST(req: Request) {
     if (!a || a.estatus !== "pendiente") return NextResponse.json({ ok: true, enviados: 0 });
     const suc = (a.ubicaciones as unknown as { nombre: string })?.nombre, quien = (a.usuarios as unknown as { nombre: string })?.nombre;
     const d = a.detalle as { total?: number; minimo?: number; codigo?: string; motivo?: string };
-    const titulo = a.tipo === "bajo_minimo" ? `🔐 Venta abajo del mínimo en ${suc}` : `🔐 Cancelación en ${suc}`;
-    const cuerpo = a.tipo === "bajo_minimo" ? `${quien} pide vender en ${$(d.total || 0)} (mínimo ${$(d.minimo || 0)})` : `${quien} pide cancelar ${d.codigo} de ${$(d.total || 0)}: ${d.motivo || ""}`;
+    const titulo = a.tipo === "cambio" ? `🔐 Cambio de producto en ${suc}` : a.tipo === "bajo_minimo" ? `🔐 Venta abajo del mínimo en ${suc}` : `🔐 Cancelación en ${suc}`;
+    const cuerpo = a.tipo === "cambio" ? `${quien} pide un cambio en ${d.codigo}: ${d.motivo || ""}` : a.tipo === "bajo_minimo" ? `${quien} pide vender en ${$(d.total || 0)} (mínimo ${$(d.minimo || 0)})` : `${quien} pide cancelar ${d.codigo} de ${$(d.total || 0)}: ${d.motivo || ""}`;
     return NextResponse.json(await notificar("autorizacion", String(id), { titulo, cuerpo, url: "/autorizaciones" }));
+  }
+
+  if (tipo === "error_app") {
+    const { data: e } = await sb.from("errores_app").select("id,mensaje,pantalla,ubicaciones(nombre)").eq("id", id).maybeSingle();
+    if (!e) return NextResponse.json({ ok: true, enviados: 0 });
+    return NextResponse.json(await notificar("error_app", String(id), { titulo: `🛠️ Algo falló en ${(e.ubicaciones as unknown as { nombre: string } | null)?.nombre || "la app"}`,
+      cuerpo: `${e.pantalla || ""} · ${e.mensaje}`.slice(0, 180), url: "/sistema" }));
   }
 
   if (tipo === "tester") {

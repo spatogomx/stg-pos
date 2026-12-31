@@ -26,6 +26,7 @@ export default async function ReciboPublico({ params }: { params: Promise<{ toke
   // Al cliente solo le llegan los datos del ticket (nada de costos ni ids internos)
   const v = venta as Record<string, unknown>;
   const publica = Object.fromEntries(["codigo", "fecha", "tipo", "estatus", "total", "pagado", "cliente_nombre", "comentarios", "cliente_id", "fecha_limite", "ubicaciones"].map((k) => [k, v[k] ?? null]));
+  publica.cambio_de = v.cambio_de ? 1 : null;   // solo si es un cambio, sin el id
   const d: Datos = { venta: publica as never, items: (it.data as never) || [], pagos: (pg.data as never) || [], asesores: (as.data as never) || [],
     cliente: (cl.data as never) || null, terminos: cfg.url_terminos || "https://spatogomex.com", logo: cfg.logo_recibo || "" };
   const puede = venta.estatus !== "cancelada" && new Date(venta.fecha).getMonth() === new Date().getMonth() && new Date(venta.fecha).getFullYear() === new Date().getFullYear();

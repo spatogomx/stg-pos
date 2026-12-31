@@ -105,6 +105,12 @@ test("cambio: el asesor necesita la autorización de ESE cambio", async () => {
   await falla(t.rpc("registrar_cambio", { ...c, nuevos: [{ producto_id: t.B, cantidad: 1, precio_unitario: 1000 }], pagos: [], autorizacion_id: aut }), /autorización/);
   await t.rpc("registrar_cambio", { ...c, autorizacion_id: aut });
 });
+test("cambio: no sirve para dar producto abajo del mínimo, pero sí para reponer el mismo", async () => {
+  const v = await vender(), i = await itemDe(v), a = await t.pieza(t.A);
+  await t.como("gina"); await falla(t.rpc("registrar_cambio", cambio(v, i, { nuevos: [{ producto_id: t.B, cantidad: 2, precio_unitario: 500 }], pagos: [] })), /abajo del mínimo/);
+  const r = await t.rpc("registrar_cambio", cambio(v, i, { devueltos: [{ item_id: i, cantidad: 1, estado: "danado" }], nuevos: [{ producto_id: t.A, cantidad: 1, precio_unitario: 1000 }], pagos: [] }));
+  assert.equal(Number(r.total), 0); assert.equal(await t.pieza(t.A), a - 1);
+});
 test("cambio: no cuenta como demo ni toca el CRM", async () => {
   const v = await vender(), i = await itemDe(v);
   const opp = () => t.uno("select count(*) from crm_oportunidades");

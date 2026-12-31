@@ -25,6 +25,7 @@ asesor, gerente, admin (Tom, Yuval), rrhh, logistica (Gus, `asigna_mercancia`), 
 
 ## Migraciones (carpeta `supabase/`)
 - **Todas corridas hasta la 69** (Tom lo confirmó el 30-dic, 23:43).
+- **70 a 74: escritas y probadas, FALTA que Tom las corra** (`supabase/instalar_70_a_74.sql` trae las cinco juntas). La app funciona igual sin ellas: lo nuevo no aparece.
 - Siguiente número libre: **70**.
 
 Resumen de las últimas:
@@ -43,6 +44,19 @@ Resumen de las últimas:
   - Formato JSON: `{proveedor, factura, fecha_factura, destino:"Bodega", items:[{sku, nombre_factura, cantidad, costo}]}`.
 - Menú ya no ilumina dos secciones a la vez.
 
+## Funciones por etapas (31-dic, en la rama `claude/ecstatic-gates-ll6lwi`, sin publicar)
+Todo llega **apagado**; se prende en Administración → Sistema (`/sistema`), guardado en `config.funciones`. En la app: `useSesion().funciones`; en SQL: `funcion_activa('x')`.
+- **Etapa 1:** `sin_internet` (cola en localStorage `src/lib/sinInternet.ts`, franja `SinInternet.tsx`, copia de la Caja en `public/sw.js`, RPC `registrar_venta_sin_internet`; solo ventas completas, sin autorización, con el día ya abierto) y `cambios` (`CambioProducto.tsx` en Recibos, RPC `registrar_cambio`: recibo nuevo con `ventas.cambio_de` y renglones negativos; regla en `config.politica_cambios`, inicial 1 día y sin reembolso porque así lo dice el recibo; administración puede hacer excepciones).
+- **Etapa 2 (solo admin):** `resumen` (`/resumen`, aviso 8:20 am), `conciliacion` y `alertas` (`/control`; umbrales en `config.alertas_umbrales`).
+- **Etapa 3:** `sugerencias` (Caja), `rescate` y `recompra` (pestañas del CRM; `productos.duracion_dias` se pone en Sistema).
+- **Siempre activo:** avisos de errores (`src/lib/errores.ts`, tabla `errores_app`) y respaldo diario 3:10 am (`src/lib/server/respaldo.ts`, bucket privado `respaldos`, se vuelve a leer para comprobarlo; 14 días + el del día 1 de cada mes). El respaldo vive en el mismo Supabase: hay que descargar uno por semana. No incluye contraseñas (auth), secretos ni fotos.
+- **Pruebas:** `npm run pruebas` (PGlite, corre todas las migraciones). `vercel-build` las corre antes de publicar: si fallan, no se publica. También en GitHub Actions.
+- Corregido en la 72: cancelar una venta cobrada en dólares restaba pesos del corte.
+- Límite conocido: si un reembolso cae en un día en que el asesor no vendió nada más, la comisión de ese día queda en cero, no en negativo.
+
+### Pendiente de decidir o más adelante
+Mercado Pago ligado a la caja (falta modelo de terminal y credenciales) · recibos por WhatsApp automáticos con el número del call center (API oficial de Meta) · membresías/puntos/tarjetas de regalo · factura automática · importar AgendaPro y GoNovaFlow.
+
 ## Pendientes de Tom (antes del 1-ene)
 1. Conteo al abrir/cerrar: **Tom decidió dejarlo opcional por ahora** (config `conteo_obligatorio` = false). No cambiarlo sin que él lo pida.
 2. Export de inventario de MasterPOS (sucursal, SKU, producto, cantidad) para el arqueo contra STG POS: Tom lo hará en la conversación de Claude Code.
@@ -54,7 +68,7 @@ Resumen de las últimas:
 8. Pregunta abierta: ¿esconder "Mis métricas" del Inicio de asesores hasta la etapa 2?
 
 ## Siguientes desarrollos propuestos (en orden)
-1. Cambio de producto / devolución parcial en Recibos (hoy solo cancelación completa).
+1. ~~Cambio de producto / devolución parcial~~ (hecho, etapa 1).
 2. Retiro de efectivo a media jornada.
 3. Agregar a una venta ya hecha (attach), ticket de regalo, tarjetas de regalo.
 4. Etapa 2, Piso del equipo: filtro y vista por pod, meta vs avance por asesor, alerta "sin registrar" al gerente de pod, reporte diario automático, comparativo contra GoNovaFlow (30 días a 30-dic: 4,282 demos, 564 ventas, 13.2% conversión, ticket $4,290), demos sin venta con teléfono a la cola del call center.

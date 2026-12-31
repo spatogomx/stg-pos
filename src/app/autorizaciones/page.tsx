@@ -32,6 +32,11 @@ export default function Autorizaciones() {
   const pend = lista.filter((a) => a.estatus === "pendiente"), resueltas = lista.filter((a) => a.estatus !== "pendiente");
   const Detalle = ({ a }: { a: A }) => {
     const d = a.detalle as { total?: number; minimo?: number; diferencia?: number; productos?: string[]; comentarios?: string; codigo?: string; motivo?: string };
+    const dc = a.detalle as { codigo?: string; motivo?: string; regresa?: string[]; lleva?: string[]; diferencia?: number };
+    if (a.tipo === "cambio") return (
+      <div className="text-sm"><div><b>Cambio de producto</b> {dc.codigo} · {Number(dc.diferencia) > 0 ? `paga ${$(dc.diferencia)} de diferencia` : Number(dc.diferencia) < 0 ? <span className="text-[#7a2e22]">se le regresan {$(Math.abs(Number(dc.diferencia)))}</span> : "sin diferencia"}</div>
+        {dc.regresa?.map((p) => <div key={"r" + p} className="text-xs text-stone-600">Regresa: {p}</div>)}{dc.lleva?.map((p) => <div key={"l" + p} className="text-xs text-stone-600">Se lleva: {p}</div>)}
+        {dc.motivo && <div className="mt-1 text-xs italic text-stone-600">“{dc.motivo}”</div>}</div>);
     return a.tipo === "bajo_minimo" ? (
       <div className="text-sm"><div><b>Venta abajo del mínimo</b> · Total {$(d.total)} · Mínimo {$(d.minimo)} · <span className="text-[#7a2e22]">−{$(d.diferencia)}</span></div>
         {d.productos?.map((p) => <div key={p} className="text-xs text-stone-600">{p}</div>)}

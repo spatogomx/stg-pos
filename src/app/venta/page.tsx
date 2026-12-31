@@ -15,6 +15,8 @@ import AbrirTester from "@/components/AbrirTester";
 import { useAutorizacion, EstadoAutorizacion } from "@/components/PedirAutorizacion";
 import { mensajeIndicaciones } from "@/lib/indicaciones";
 import FichaProducto from "./FichaProducto";
+import Sugerencias from "./Sugerencias";
+import { conTiempo, esFallaDeRed, guardarCopia, guardarPendiente, leerCopia, type Pendiente } from "@/lib/sinInternet";
 import { useTiposCambio, aPesos, cubrir, fmtDivisa, fmtTc, type TipoCambio } from "@/lib/divisas";
 
 type Producto = { id: number; sku: string; nombre: string; proveedor: string | null; precio_minimo: number; precio_lista: number; existencia: number; imagen_url: string | null; es_paquete: boolean; lleva_tester?: boolean };
@@ -23,7 +25,8 @@ type Asesor = { id: string; nombre: string };
 type Pago = { metodo: string; monto: string; ultimos4: string; terminal: string; msi: number; moneda?: string; recibido?: string };
 
 export default function Venta() {
-  const { usuario, ubicacion, turno } = useSesion();
+  const { usuario, ubicacion, turno, funciones } = useSesion();
+  const [sinRed, setSinRed] = useState<Pendiente | null>(null);
   const [productos, setProductos] = useState<Producto[]>([]);
   const [asesores, setAsesores] = useState<Asesor[]>([]);
   const [q, setQ] = useState("");
@@ -63,7 +66,12 @@ export default function Venta() {
   useEffect(() => {
     if (!ubicacion) return;
     (async () => {
-      const { data: ps } = await supabase.from("productos").select("id,sku,nombre,proveedor,precio_minimo,precio_lista,imagen_url,es_paquete,lleva_tester").eq("activo", true).order("nombre");
+      // Sin internet: la caja abre con la última copia de productos y asesores de esta sucursal
+      const copia = "caja_" + ubicacion.id;
+      const usarCopia = () => { const c = leerCopia<{ productos: Producto[]; asesores: Asesor[]; anticipo: number }>(copia); if (c) { setProductos(c.productos); setAsesores(c.asesores); setAnticipoPct(c.anticipo); } };
+      if (!navigator.onLine) return usarCopia();
+      const { data: ps } = await conTiempo(supabase.from("productos").select("id,sku,nombre,proveedor,precio_minimo,precio_lista,imagen_url,es_paquete,lleva_tester").eq("activo", true).order("nombre"), 12_000);
+      if (!ps) return usarCopia();
       const { data: inv } = await supabase.from("inventario").select("producto_id,cantidad").eq("ubicacion_id", ubicacion.id);
       // Solo la mercancía asignada a esta sucursal; los paquetes aparecen si la sucursal tiene todos sus productos
       const ex = new Map((inv || []).map((i) => [i.producto_id, i.cantidad]));
@@ -81,12 +89,13 @@ export default function Venta() {
       const visible = (p: { id: number; es_paquete: boolean }) => p.es_paquete
         ? (porPaquete.get(p.id) || []).length > 0 && (porPaquete.get(p.id) || []).every((c) => ex.has(c.producto_id))
         : ex.has(p.id);
-      setProductos((ps || []).filter(visible)
-        .map((p) => ({ ...p, precio_minimo: Number(p.precio_minimo), precio_lista: Number(p.precio_lista), existencia: existencia(p) })));
+      const lista = (ps || []).filter(visible).map((p) => ({ ...p, precio_minimo: Number(p.precio_minimo), precio_lista: Number(p.precio_lista), existencia: existencia(p) }));
+      setProductos(lista);
       const { data: us } = await supabase.from("usuarios").select("id,nombre,rol").eq("activo", true).in("rol", ["asesor", "gerente"]).order("nombre");
       setAsesores((us as Asesor[]) || []);
       const { data: cfg } = await supabase.from("config").select("valor").eq("clave", "anticipo_minimo_pct").single();
       if (cfg) setAnticipoPct(Number(cfg.valor));
+      if (lista.length && us?.length) guardarCopia(copia, { productos: lista, asesores: us, anticipo: Number(cfg?.valor ?? 1) });
     })();
   }, [ubicacion, recarga]);
 
@@ -129,6 +138,18 @@ export default function Venta() {
     setHecho(null); setWaUrl(null); setLineas([]); setCliente(null); setTipo("venta"); setLimite(masDias(30)); setComentarios("");
     setPagos([{ metodo: "tarjeta_credito", monto: "", ultimos4: "", terminal: terminalGuardada(), msi: 0 }]); setReparto(repartoInicial());
   };
+
+  if (sinRed) return (
+    <div className="mx-auto max-w-md"><Tarjeta titulo="Venta guardada sin internet">
+      <div className="space-y-1 text-lg">
+        <div>Código provisional: <b className="font-mono">{sinRed.provisional}</b></div>
+        <div>Total: <b>{$(sinRed.total)}</b></div>
+      </div>
+      <p className="mt-3 text-sm text-stone-600">Quedó guardada en esta computadora y se sube sola cuando regrese el internet. <b>No la vuelvas a cobrar.</b> No borres el historial del navegador ni cierres el día hasta que se suba.</p>
+      <p className="mt-2 text-sm text-stone-600">Anota el teléfono de la clienta: el recibo con su código definitivo se manda después desde Recibos.</p>
+      <Btn className="mt-4" onClick={() => { setSinRed(null); nuevaVenta(); }}>Nueva venta</Btn>
+    </Tarjeta></div>
+  );
 
   if (hecho) return (
     <div className="mx-auto max-w-md space-y-4">
@@ -197,7 +218,20 @@ export default function Venta() {
         ...(t ? { moneda: t.moneda, monto_moneda: Number(p.monto), tipo_cambio: t.casa } : {}) }; }),
       autorizacion_id: extra < 0 && autValida ? aut!.id : null,
     };
-    let { data, error } = await supabase.rpc("registrar_venta_unica", { p: { ...cuerpo, clave: claveCobro.current } });
+    // Sin internet solo se guardan ventas completas y sin autorización: lo demás necesita consultar la base
+    const puedeGuardar = !!funciones.sin_internet && tipo === "venta" && !cuerpo.autorizacion_id && extra >= 0 && Math.abs(total - cobrado) < 0.01;
+    const guardarAqui = () => {
+      try {
+        const v = guardarPendiente({ clave: claveCobro.current, hora: new Date().toISOString(), ubicacion_id: ubicacion.id, total, vendio: usuario?.nombre || "", cuerpo,
+          resumen: lineas.map((l) => `${l.cantidad} × ${l.p.nombre}`).join(", ") + (cliente ? ` · ${cliente.nombre}` : "") });
+        claveCobro.current = ""; setEnviando(false); setSinRed(v);
+      } catch { setEnviando(false); setError("Esta computadora no pudo guardar la venta. Anótala en papel y regístrala cuando regrese el internet."); }
+    };
+    if (puedeGuardar && !navigator.onLine) return guardarAqui();
+    const pedido = supabase.rpc("registrar_venta_unica", { p: { ...cuerpo, clave: claveCobro.current } });
+    let { data, error } = await (puedeGuardar ? conTiempo(pedido, 20_000) : pedido);
+    // Misma clave: si la venta sí alcanzó a entrar, al subirla no se duplica
+    if (error && puedeGuardar && esFallaDeRed(error)) return guardarAqui();
     // Mientras no se corra la migración 68, se usa la función de siempre
     if (error && (error.code === "PGRST202" || /registrar_venta_unica/.test(error.message || ""))) ({ data, error } = await supabase.rpc("registrar_venta", { p: cuerpo }));
     setEnviando(false);
@@ -289,6 +323,7 @@ export default function Venta() {
             </table>
           )}
         </Tarjeta>
+        {funciones.sugerencias && lineas.length > 0 && <Sugerencias ubic={ubicacion.id} enCarrito={lineas.map((l) => l.p.id)} cliente={cliente?.id ?? null} onVer={(id) => { const p = productos.find((x) => x.id === id); if (p) setFicha(p); }} />}
         <Tarjeta titulo="Cliente"><BuscarCliente valor={cliente} onElegir={setCliente} /></Tarjeta>
         <Tarjeta titulo="Asesor(es)" accion={
           <select className="rounded border px-2 py-1 text-sm" value="" onChange={(e) => e.target.value && repartirIgual([...reparto.map((r) => r.id), e.target.value])}>

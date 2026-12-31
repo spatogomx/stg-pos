@@ -28,13 +28,16 @@ export const EVENTOS: Record<string, { txt: string; roles: string[]; personal?: 
   cita_nueva: { txt: "Cita de facial nueva", roles: ["gerente"], personal: true },
   no_asistio: { txt: "Cliente no asistió a su cita", roles: ["gerente"], personal: true },
   meta_baja: { txt: "Sucursal abajo de su meta a las 2 pm", roles: ["admin", "gerente"] },
-  autorizacion: { txt: "Solicitud de autorización (abajo del mínimo o cancelación)", roles: ["admin", "gerente"] },
+  autorizacion: { txt: "Solicitud de autorización (abajo del mínimo, cancelación o cambio)", roles: ["admin", "gerente"] },
   aviso_piso: { txt: "Aviso al equipo de piso", roles: [], personal: true },
   apartado_liquidado: { txt: "Apartado liquidado (tuyo)", roles: [], personal: true },
   crm_sin_confirmar: { txt: "Call center: cita de hoy sin confirmar a 2 horas", roles: [], personal: true },
   crm_inactivo: { txt: "Call center: agente 30 min sin registrar actividad", roles: [], personal: true },
   crm_queja: { txt: "Call center: queja nueva de un cliente", roles: [], personal: true },
   dia_sin_cerrar: { txt: "Sucursal que no cerró el día (se cerró sola a las 11:30 pm)", roles: ["admin", "gerente", "operaciones"] },
+  error_app: { txt: "Algo falló en la app", roles: ["admin"] },
+  respaldo_fallo: { txt: "Falló el respaldo diario", roles: ["admin"] },
+  resumen_diario: { txt: "Resumen de ayer, cada mañana", roles: ["admin"] },
   citas_sin_marcar: { txt: "Faciales del día sin marcar si la clienta llegó", roles: ["gerente"] },
 };
 

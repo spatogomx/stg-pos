@@ -5,6 +5,7 @@ import { supabase as sbCaja } from "@/lib/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import AsignarAsesores from "./AsignarAsesores";
 import CancelarVenta from "./CancelarVenta";
+import CambioProducto from "./CambioProducto";
 import { EnviarReciboDeVenta } from "./EnviarRecibo";
 import FacturaDeVenta from "./FacturaDeVenta";
 import ComisionVenta from "./ComisionVenta";
@@ -51,7 +52,7 @@ export default function DetalleVenta({ venta, version = 0, cliente, editarAsesor
       </div>
       {enviar && <EnviarReciboDeVenta ventaId={venta.id} />}
       {facturar && <FacturaDeVenta ventaId={venta.id} />}
-      {items.length > 0 && <div><div className="font-medium">Productos</div>{items.map((i, k) => <div key={k}>{i.cantidad} × {i.productos?.nombre} · {$(i.precio_unitario)}</div>)}</div>}
+      {items.length > 0 && <div><div className="font-medium">Productos</div>{items.map((i, k) => <div key={k}>{i.cantidad < 0 ? "Regresa " : ""}{Math.abs(i.cantidad)} × {i.productos?.nombre} · {$(i.precio_unitario)}</div>)}</div>}
       <div>
         <div className="flex items-center justify-between font-medium">Asesores
           {editarAsesores && asesores.length > 0 && !editando && <button className="text-xs font-normal text-stone-500 underline" onClick={() => setEditando(true)}>Cambiar</button>}</div>
@@ -64,6 +65,7 @@ export default function DetalleVenta({ venta, version = 0, cliente, editarAsesor
       <ComisionVenta key={`c${venta.id}-${rev}-${version}`} ventaId={venta.id} supabase={supabase} />
       <div><div className="font-medium">Pagos</div>{pagos.map((p, k) => <div key={k}>{fecha(p.fecha)} · {METODOS[p.metodo]} {p.ultimos4 ? `(${p.ultimos4})` : ""}{textoDivisa(p) ? ` · ${textoDivisa(p)}` : ""} · <b>{$(p.monto)}</b></div>)}</div>
       {venta.comentarios && <div className="text-stone-500">{venta.comentarios}</div>}
+      {editarAsesores && <CambioProducto key={`x${venta.id}-${rev}`} ventaId={venta.id} onHecho={() => { setRev((r) => r + 1); onCambio?.(); }} />}
       {editarAsesores && <CancelarVenta ventaId={venta.id} codigo={venta.codigo} total={venta.total} onHecho={() => { setRev((r) => r + 1); onCambio?.(); }} />}
     </div>
   );

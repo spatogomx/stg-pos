@@ -11,7 +11,7 @@ export function useAutorizacion() {
   const [aut, setAut] = useState<Aut | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   useEffect(() => () => { if (timer.current) clearInterval(timer.current); }, []);
-  async function pedir(tipo: "bajo_minimo" | "cancelacion", ubicacion: number, detalle: Record<string, unknown>) {
+  async function pedir(tipo: "bajo_minimo" | "cancelacion" | "cambio", ubicacion: number, detalle: Record<string, unknown>) {
     const { data, error } = await supabase.rpc("solicitar_autorizacion", { p_tipo: tipo, p_ubic: ubicacion, p_detalle: detalle });
     if (error) throw error;
     const id = Number(data);

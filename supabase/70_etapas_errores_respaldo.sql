@@ -82,7 +82,7 @@ end $$;
 create or replace function respaldo_pagina(p_tabla text, p_desde int, p_limite int) returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare v jsonb; v_ord text;
 begin
-  if not exists (select 1 from jsonb_array_elements(respaldo_tablas()) x where x->>'tabla' = p_tabla) then raise exception 'Tabla no permitida'; end if;
+  if p_tabla in ('app_secretos', 'push_subs') or not exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and c.relname = p_tabla) then raise exception 'Tabla no permitida'; end if;
   select string_agg(quote_ident(a.attname), ', ' order by array_position(i.indkey::int2[], a.attnum)) into v_ord
     from pg_index i join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey)
    where i.indrelid = format('public.%I', p_tabla)::regclass and i.indisprimary;

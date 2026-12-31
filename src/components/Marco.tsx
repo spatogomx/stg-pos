@@ -5,6 +5,7 @@ import { ReactNode, useEffect, useState } from "react";
 import { useSesion } from "@/lib/sesion";
 import Logo from "./Logo";
 import AyudaSeccion from "./AyudaSeccion";
+import SinInternet from "./SinInternet";
 import { puedeEntrar, inicioDe, sinAbrirDia, esGerenteRol } from "@/lib/permisos";
 
 // Quién ve cada opción: todos, gerentes y Gustavo (quien asigna mercancía), gerentes, o solo administración
@@ -37,6 +38,8 @@ const GRUPOS: { nombre: string; items: Item[] }[] = [
   ] },
   { nombre: "Reportes", items: [
     { href: "/dashboard", txt: "Dashboard", ver: "admin" },
+    { href: "/resumen", txt: "Resumen de ayer", ver: "admin" },
+    { href: "/control", txt: "Control del dinero", ver: "admin" },
     { href: "/pl", txt: "Estado de resultados", ver: "pl" },
     { href: "/ventas", txt: "Ventas", ver: "admin" },
     { href: "/metricas", txt: "Métricas", ver: "admin" },
@@ -51,6 +54,7 @@ const GRUPOS: { nombre: string; items: Item[] }[] = [
     { href: "/seguimiento-recibos", txt: "Recibos (seguimiento)", ver: "todos" },
     { href: "/usuarios", txt: "Usuarios", ver: "todos" },
     { href: "/admin", txt: "Configuración", ver: "admin" },
+    { href: "/sistema", txt: "Sistema", ver: "admin" },
   ] },
 ];
 // Para usar la sucursal primero se abre el día
@@ -58,7 +62,7 @@ const REQUIERE_DIA = ["/venta", "/apartados", "/recibos", "/agenda", "/clientes"
 const EN_CELULAR = ["/rh", "/mi-stg", "/notificaciones", "/dashboard", "/videos", "/clientes", "/crm", "/piso", "/autorizaciones", "/operaciones"];
 
 export default function Marco({ children }: { children: ReactNode }) {
-  const { cargando, usuario, ubicacion, turno, salir } = useSesion();
+  const { cargando, usuario, ubicacion, turno, salir, funciones } = useSesion();
   const path = usePathname();
   const router = useRouter();
   const publica = path.startsWith("/tester/") || path.startsWith("/r/") || path === "/instalar";
@@ -111,7 +115,8 @@ export default function Marco({ children }: { children: ReactNode }) {
   const extra = { crm: !!usuario.crm_rol, comisiones: !!usuario.ve_comisiones, pl: !!usuario.ve_pl, asignaMercancia: !!usuario.asigna_mercancia, enSucursal: !!ubicacion, rh: !!usuario.ve_rh, vende: !!usuario.vende_sin_turno };
   const entra = puedeEntrar(usuario.rol, path, extra);
   // "Mis ventas" (asesores y gerentes) y "Ventas" (administración) comparten página
-  const puedeVer = (q: Quien, m?: Item) => !m || (puedeEntrar(usuario.rol, m.href, extra) && (q !== "solo_no_admin" || usuario.rol !== "admin") && (q !== "comisionista" || usuario.rol !== "cc_gerente") && !(m.href === "/ventas" && q === "admin" && usuario.rol !== "admin"));
+  const apagada = (h: string) => (h === "/resumen" && !funciones.resumen) || (h === "/control" && !funciones.conciliacion && !funciones.alertas);
+  const puedeVer = (q: Quien, m?: Item) => !m || (!apagada(m.href) && puedeEntrar(usuario.rol, m.href, extra) && (q !== "solo_no_admin" || usuario.rol !== "admin") && (q !== "comisionista" || usuario.rol !== "cc_gerente") && !(m.href === "/ventas" && q === "admin" && usuario.rol !== "admin"));
   return (
     <div className="min-h-screen">
       <header className="bg-carbon text-stone-200">
@@ -161,6 +166,7 @@ export default function Marco({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
+      <SinInternet />
       <main className="mx-auto max-w-7xl p-5">
         {enCelular && !permitidaEnCelular ? (
           <div className="mx-auto max-w-sm rounded-2xl border border-linea bg-white p-6 text-center">

@@ -1,4 +1,5 @@
 "use client";
+import { Rescate, Recompra } from "./VenderMas";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useSesion } from "@/lib/sesion";
@@ -28,6 +29,7 @@ export default function CRM() {
     const { data } = await supabase.from("crm_plantillas").select("*").order("orden"); setPlantillas((data as Plantilla[]) || []);
   }, []);
   const puede = usuario?.rol === "admin" || !!usuario?.crm_rol;
+  const { funciones } = useSesion();
   const jefe = usuario?.rol === "admin" || usuario?.crm_rol === "jefe";
   useEffect(() => { if (!puede) return; (async () => {
     cargarPlantillas(); cargarGuiones();
@@ -36,7 +38,7 @@ export default function CRM() {
   })(); }, [puede, cargarPlantillas, cargarGuiones]);
 
   if (!puede) return <Aviso tipo="info">El CRM lo usan call center y administración. Un administrador da el acceso en Administración → Configuración → Usuarios. Tus demos se registran en la pestaña <b>Piso</b>.</Aviso>;
-  const tabs = [["llamar", "Llamar"], ["embudo", "Embudo de clientes"], ...(jefe ? [["resultados", "Resultados"], ["reporte", "Reporte diario"], ["carteras", "Carteras"], ["quejas", "Quejas"]] : []), ["numeros", jefe ? "Actividad" : "Mis números"], ...(jefe ? [["mensajes", "Mensajes y guiones"]] : [])];
+  const tabs = [["llamar", "Llamar"], ...(funciones.rescate ? [["rescate", "Rescate de demos"]] : []), ...(funciones.recompra ? [["recompra", "Recompra"]] : []), ["embudo", "Embudo de clientes"], ...(jefe ? [["resultados", "Resultados"], ["reporte", "Reporte diario"], ["carteras", "Carteras"], ["quejas", "Quejas"]] : []), ["numeros", jefe ? "Actividad" : "Mis números"], ...(jefe ? [["mensajes", "Mensajes y guiones"]] : [])];
   return (
     <div className="space-y-4">
       <h1 className="font-serif text-4xl">CRM</h1>
@@ -46,6 +48,8 @@ export default function CRM() {
       {/* El embudo no se desmonta: al volver conserva filtros, página y cliente */}
       <div className={tab === "embudo" ? "" : "hidden"}><Seguimiento activo={tab === "embudo"} plantillas={plantillas} equipo={equipo} sucursales={sucursales} jefe={jefe} yo={usuario!.id} /></div>
       {tab === "carteras" && <div className="space-y-4"><CargaDiaria /><Carteras sucursales={sucursales} equipo={equipo} /></div>}
+      {tab === "rescate" && funciones.rescate && <Rescate />}
+      {tab === "recompra" && funciones.recompra && <Recompra />}
       {tab === "quejas" && <Quejas />}
       {tab === "numeros" && <Numeros jefe={jefe} />}
       {tab === "resultados" && <Resultados />}

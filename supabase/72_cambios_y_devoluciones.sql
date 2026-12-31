@@ -42,7 +42,7 @@ create or replace function registrar_cambio(p jsonb) returns jsonb language plpg
 declare
   v ventas; pol jsonb := (select valor from config where clave = 'politica_cambios'); a autorizaciones;
   v_clave text := nullif(p->>'clave', ''); v_res jsonb; v_ubic int := (p->>'ubicacion_id')::int; v_turno int;
-  it jsonb; vi record; pr record; comp record; v_cant int; v_regresa numeric := 0; v_nuevo numeric := 0; v_total numeric; v_pagado numeric;
+  it jsonb; vi record; pr record; comp record; v_cant int; v_regresa numeric := 0; v_nuevo numeric := 0; v_minimo numeric := 0; v_total numeric; v_pagado numeric;
   v_id bigint; v_cod text; v_costo numeric; v_admin boolean := es_admin(); v_atiempo boolean; v_metodo text := nullif(p->>'reembolso_metodo', '');
 begin
   if mi_usuario() is null then raise exception 'Sesión no válida'; end if;
@@ -73,6 +73,9 @@ begin
     if pr.id is null then raise exception 'Uno de los productos nuevos no está activo'; end if;
     if coalesce((it->>'cantidad')::int, 0) < 1 or coalesce((it->>'precio_unitario')::numeric, -1) < 0 then raise exception 'Revisa cantidad y precio de %', pr.nombre; end if;
     v_nuevo := v_nuevo + (it->>'cantidad')::int * (it->>'precio_unitario')::numeric;
+    -- Mínimo del producto; si es reposición del mismo producto, basta lo que ya había pagado
+    v_minimo := v_minimo + (it->>'cantidad')::int * least(pr.precio_minimo, coalesce((select min(i.precio_unitario) from venta_items i
+      join jsonb_array_elements(p->'devueltos') d on (d->>'item_id')::bigint = i.id where i.producto_id = pr.id), pr.precio_minimo));
   end loop;
   v_total := round(v_nuevo - v_regresa, 2);
   v_atiempo := now() <= v.fecha + make_interval(hours => round(24 * (pol->>'dias')::numeric)::int);
@@ -87,6 +90,8 @@ begin
   if not v_atiempo and not v_admin then raise exception 'Ya pasó el plazo para cambios. Solo administración puede autorizarlo.'; end if;
   if v_total < 0 and not coalesce((pol->>'reembolso')::boolean, false) and not v_admin then
     raise exception 'Regresar dinero solo lo autoriza administración. El cambio debe ser por producto de igual o mayor valor.'; end if;
+
+  if v_nuevo < v_minimo - 0.01 and not v_admin then raise exception 'Lo que se lleva está abajo del mínimo. Solo administración puede autorizarlo.'; end if;
 
   select id into v_turno from turnos where ubicacion_id = v_ubic and cerrado is null;
   if v_turno is null and not coalesce((select vende_sin_turno from usuarios where id = mi_usuario()), false) then raise exception 'Primero abre el día en esta sucursal'; end if;

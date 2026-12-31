@@ -5,7 +5,7 @@ import { textoDivisa } from "@/lib/divisas";
 import QRCode from "qrcode";
 
 export type Datos = {
-  venta: { codigo: string; fecha: string; tipo: string; estatus: string; total: number; pagado: number; cliente_nombre: string | null; comentarios: string | null; cliente_id: number | null; fecha_limite?: string | null;
+  venta: { codigo: string; fecha: string; tipo: string; estatus: string; total: number; pagado: number; cliente_nombre: string | null; comentarios: string | null; cliente_id: number | null; fecha_limite?: string | null; cambio_de?: number | null;
     ubicaciones: { nombre: string; direccion: string | null; redes: string | null; correo: string | null; telefono_sc: string | null } | null };
   items: { cantidad: number; precio_unitario: number; productos: { nombre: string } | null }[];
   pagos: { metodo: string; monto: number; ultimos4: string | null; moneda?: string | null; monto_moneda?: number | null; tipo_cambio?: number | null }[];
@@ -79,7 +79,7 @@ export default function ReciboVista({ d, publico = false }: { d: Datos; publico?
           <div className="chico">Servicio a clientes: <b>{u?.telefono_sc || "55-3245-1147"}</b></div>
         </div>
 
-        <Titulo>{v.tipo === "apartado" ? (v.estatus === "liquidada" ? "Apartado liquidado" : "Apartado") : "Nota de venta"}</Titulo>
+        <Titulo>{v.tipo === "apartado" ? (v.estatus === "liquidada" ? "Apartado liquidado" : "Apartado") : v.cambio_de ? "Cambio de producto" : "Nota de venta"}</Titulo>
         <div className="c folio">{v.codigo}</div>
         <div className="c chico" style={{ marginBottom: 4 }}>{fechaCorta} · {horaTxt}</div>
         <div className="fila"><span className="lbl">{asesores.length > 1 ? "Asesores" : "Asesor"}</span><span className="b" style={{ textAlign: "right" }}>{asesores.join(", ") || "—"}</span></div>
@@ -89,7 +89,7 @@ export default function ReciboVista({ d, publico = false }: { d: Datos; publico?
         {d.items.map((i, k) => (
           <div key={k} className="prod">
             <div className="fila" style={{ padding: 0 }}><span className="b">{i.productos?.nombre}</span><span className="b">${m(i.cantidad * i.precio_unitario)}</span></div>
-            <div className="chico">{i.cantidad} {i.cantidad === 1 ? "pieza" : "piezas"} × ${m(i.precio_unitario)}{Number(i.precio_unitario) === 0 && " · cortesía"}</div>
+            <div className="chico">{i.cantidad < 0 ? "Regresa " : ""}{Math.abs(i.cantidad)} {Math.abs(i.cantidad) === 1 ? "pieza" : "piezas"} × ${m(i.precio_unitario)}{Number(i.precio_unitario) === 0 && " · cortesía"}</div>
           </div>))}
 
         <div style={{ marginTop: 8 }}>
