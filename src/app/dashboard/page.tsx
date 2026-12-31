@@ -19,6 +19,36 @@ type D = {
   zonas: string[];
 };
 
+type Dia = { abierta: boolean; hora: string };
+
+// Qué sucursales están abiertas en este momento: se vuelve a consultar cada minuto y al regresar a la pantalla.
+// Si la consulta falla queda en null (sin puntos), para no marcar en rojo una sucursal que sí está abierta.
+function useAbiertas(activo: boolean) {
+  const { ubicaciones } = useSesion();
+  const [turnos, setTurnos] = useState<{ ubicacion_id: number; abierto: string; cerrado: string | null }[] | null>(null);
+  useEffect(() => {
+    if (!activo) return;
+    let vivo = true;
+    const ver = async () => {
+      if (document.visibilityState !== "visible") return;
+      const { data, error } = await supabase.from("turnos").select("ubicacion_id,abierto,cerrado").or(`cerrado.is.null,fecha.eq.${hoyMX()}`).order("abierto");
+      if (vivo) setTurnos(error ? null : data);
+    };
+    ver();
+    const t = setInterval(ver, 60_000);
+    window.addEventListener("focus", ver); document.addEventListener("visibilitychange", ver);
+    return () => { vivo = false; clearInterval(t); window.removeEventListener("focus", ver); document.removeEventListener("visibilitychange", ver); };
+  }, [activo]);
+  if (!turnos) return null;
+  const r: Record<string, Dia> = {};
+  for (const u of ubicaciones) {
+    const suyos = turnos.filter((t) => t.ubicacion_id === u.id);
+    const abierto = suyos.find((t) => !t.cerrado); const ultimo = suyos[suyos.length - 1];
+    r[u.nombre] = abierto ? { abierta: true, hora: abierto.abierto } : { abierta: false, hora: ultimo?.cerrado || "" };
+  }
+  return r;
+}
+
 const inicioMes = (d: string) => d.slice(0, 8) + "01";
 
 export default function Dashboard() {
@@ -30,6 +60,8 @@ export default function Dashboard() {
   const [d, setD] = useState<D | null>(null);
   const [error, setError] = useState("");
   const [vista, setVista] = useState<"periodo" | "historico">("periodo");
+
+  const abiertas = useAbiertas(usuario?.rol === "admin");
 
   useEffect(() => {
     if (usuario?.rol !== "admin") return;
@@ -104,11 +136,14 @@ export default function Dashboard() {
 
       <div className="grid gap-4 xl:grid-cols-[1.3fr_1fr]">
         <Tarjeta titulo="Venta por sucursal">
+          {abiertas && d && <p className="mb-2 text-sm text-stone-600">Ahora: <b>{d.por_sucursal.filter((s) => abiertas[s.nombre]?.abierta).length} de {d.por_sucursal.length}</b> abiertas
+            <span className="ml-3 inline-flex items-center gap-1 text-xs"><span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />Abierta</span>
+            <span className="ml-2 inline-flex items-center gap-1 text-xs"><span className="h-2.5 w-2.5 rounded-full bg-red-600" />Cerrada</span></p>}
           <table className="w-full text-sm">
             <thead><tr className="text-left text-stone-500"><th>Sucursal</th><th>Zona</th><th className="text-right">Total</th><th className="text-right">Subtotal</th><th className="text-right">Tickets</th></tr></thead>
             <tbody>{(d?.por_sucursal || []).map((s) => (
               <tr key={s.nombre} className="border-t border-crema">
-                <td className="py-1.5"><div>{s.nombre}</div><div className="mt-1 h-1.5 rounded-full bg-oro/70" style={{ width: `${(Number(s.total) / maxSuc) * 100}%` }} /></td>
+                <td className="py-1.5"><div className="flex items-center gap-2"><Punto dia={abiertas?.[s.nombre]} hora={horaMX} />{s.nombre}</div><div className="mt-1 h-1.5 rounded-full bg-oro/70" style={{ width: `${(Number(s.total) / maxSuc) * 100}%` }} /></td>
                 <td className="text-xs text-stone-500">{s.zona}</td>
                 <td className="text-right font-semibold">{$(s.total)}</td><td className="text-right">{$(s.subtotal)}</td><td className="text-right">{s.tickets}</td>
               </tr>))}</tbody>
@@ -154,6 +189,12 @@ export default function Dashboard() {
       </>}
     </div>
   );
+}
+
+function Punto({ dia, hora }: { dia?: Dia; hora: (s: string) => string }) {
+  if (!dia) return null;
+  const t = dia.abierta ? `Abierta desde las ${hora(dia.hora)}` : dia.hora ? `Cerrada, cerró a las ${hora(dia.hora)}` : "Cerrada, hoy no ha abierto";
+  return <span role="img" aria-label={t} title={t} className={`h-3 w-3 shrink-0 rounded-full ${dia.abierta ? "bg-emerald-600" : "bg-red-600"}`} />;
 }
 
 // Reporte diario del call center (se guarda solo cada noche)
