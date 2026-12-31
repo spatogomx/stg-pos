@@ -24,7 +24,7 @@ test("retiros: solo administración ve y mueve, y nadie toca la tabla directo", 
 test("retiros: los sobres salen solos del cierre, desde el 1 de enero", async () => {
   const m = await mes(); assert.deepEqual(m.pendientes.map((s) => s.dia), ["2027-01-01", "2027-01-01", "2027-01-04"]);
   assert.ok(!m.sobres.some((s) => s.dia < "2027-01-01")); assert.equal((await sobre("2027-01-02")).hay_sobre, false); assert.equal((await sobre("2027-01-03")).monto, null); assert.equal((await sobre("2027-01-05")).monto, null, "abierto todavía no cuenta");
-  await t.como("adm"); assert.equal((await t.rpc("retiros_mes", "2026-12-01")).sobres.length, 0);
+  await t.como("adm"); assert.equal(m.prueba, false);
 });
 test("retiros: varios a la vez, y recibido con faltante llega a la conciliación", async () => {
   assert.equal(Number(await marcar([c("2027-01-01"), c("2027-01-01", sat)], "retirado", "Gus")), 2);
@@ -44,5 +44,16 @@ test("retiros: sin monto lo pide; a mano se puede capturar; fechas fuera no pasa
   await marcar([c("2027-01-03")], "recibido"); assert.equal(Number((await sobre("2027-01-03")).recibido), 300, "conserva el monto a mano");
   await marcar([c("2027-01-10")], "recibido", null, null, null, 80); assert.equal(Number((await sobre("2027-01-10")).monto), 80, "día sin turno en STG POS");
   await marcar([c("2027-01-04")], "recibido"); assert.equal((await sobre("2027-01-04")).estado, "recibido");
-  await assert.rejects(marcar([c("2026-12-31")], "recibido", null, null, null, 5), /1 de enero/); await assert.rejects(marcar([c("2027-01-21")], "recibido", null, null, null, 5), /todavía no llega/);
+  await assert.rejects(marcar([c("2026-11-30")], "recibido", null, null, null, 5), /empieza en diciembre/); await assert.rejects(marcar([c("2027-01-21")], "recibido", null, null, null, 5), /todavía no llega/);
+});
+test("retiros: diciembre es prueba, respeta la hoja y no toca enero ni la conciliación", async () => {
+  await t.raiz(); const v = await t.uno("insert into ventas (codigo,ubicacion_id,tipo,estatus,total) values ('DIC-1',$1,'venta','liquidada',1500) returning id", [t.isla]);
+  await t.db.query("insert into pagos (venta_id, ubicacion_id, metodo, monto, fecha) values ($2,$1,'efectivo',640,'2026-12-29 18:00-06'), ($2,$1,'efectivo',-40,'2026-12-29 19:00-06'), ($2,$1,'tarjeta_credito',900,'2026-12-29 18:00-06')", [t.isla, v]);
+  const antes = (await mes()).pendientes.length, dic = async () => { await t.como("adm"); return t.rpc("retiros_mes", "2026-12-01"); };
+  const d = await dic(), de = (dia) => d.sobres.find((s) => s.dia === dia && s.ubicacion_id === t.isla);
+  assert.equal(d.prueba, true); assert.equal(d.sobres.filter((s) => s.estado === "recibido").length, 37); assert.equal(Number(d.efectivo_dia["2026-12-07"]), 14180);
+  assert.equal(de("2026-12-01").recibido, null, "la hoja no trae monto"); assert.equal(Number(de("2026-12-29").monto), 600, "efectivo cobrado menos devuelto"); assert.equal(de("2026-12-29").estado, "en_sucursal"); assert.equal(Number(de("2026-12-31").monto), 0, "no usa el sobre");
+  await marcar([c("2026-12-01")], "recibido", null, 2000, null, 2000); assert.equal(Number((await dic()).sobres.find((s) => s.dia === "2026-12-01" && s.ubicacion_id === t.isla).monto), 2000);
+  assert.equal(await conc("2026-12-01"), undefined); assert.equal((await mes()).pendientes.length, antes);
+  await t.como("gina"); await assert.rejects(t.rpc("retiros_mes", "2026-12-01"), /Solo administración/); await assert.rejects(t.db.query("select * from retiros_efectivo_dia"), /permission denied/);
 });

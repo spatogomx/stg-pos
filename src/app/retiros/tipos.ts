@@ -1,8 +1,8 @@
-export const INICIO = "2027-01-01";
+export const INICIO = "2026-12-01";   // diciembre de 2026 es prueba
 export type Sobre = { dia: string; ubicacion_id: number; cerrado: boolean; automatico: boolean; monto_pos: number | null; monto_manual: number | null; monto: number | null; divisas: Record<string, string> | null;
   estado: string; por: string | null; recibido: number | null; nota: string | null; hay_sobre: boolean };
 export type Sucursal = { id: number; nombre: string };
-export type Datos = { sucursales: Sucursal[]; sobres: Sobre[]; pendientes: Sobre[] };
+export type Datos = { prueba?: boolean; efectivo_dia?: Record<string, number>; sucursales: Sucursal[]; sobres: Sobre[]; pendientes: Sobre[] };
 export const clave = (dia: string, u: number) => `${dia}|${u}`;
 // Las mismas etapas y colores de la hoja «BITACORA DE RETIRO»
 export const ETAPAS = {

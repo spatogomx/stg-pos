@@ -31,7 +31,8 @@ export default function Retiros() {
   const falta = datos?.pendientes || [], suma = (a: Sobre[]) => a.reduce((s, x) => s + Number(x.monto || 0), 0);
   const quienes = [...new Set(falta.filter((s) => s.estado === "retirado").map((s) => s.por || "Sin nombre"))];
   const recibidos = (datos?.sobres || []).filter((s) => s.estado === "recibido"), robos = (datos?.sobres || []).filter((s) => s.estado === "robo");
-  const dif = recibidos.reduce((a, s) => a + Number(s.recibido || 0) - Number(s.monto || 0), 0);
+  const dif = recibidos.reduce((a, s) => (s.recibido === null ? a : a + Number(s.recibido) - Number(s.monto || 0)), 0);
+  const prueba = mes < "2027-01-01", porDia = prueba ? datos?.efectivo_dia || {} : {};
   const enSuc = falta.filter((s) => s.estado !== "retirado");
   const ruta = (datos?.sucursales || []).map((u) => ({ ...u, s: enSuc.filter((x) => x.ubicacion_id === u.id) })).filter((u) => u.s.length).sort((a, b) => (a.s[0].dia < b.s[0].dia ? -1 : a.s[0].dia > b.s[0].dia ? 1 : suma(b.s) - suma(a.s)));
 
@@ -59,11 +60,12 @@ export default function Retiros() {
         </div>
       </div>
       {error && <Aviso tipo="error">{error}</Aviso>}{ok && <Aviso tipo="ok">{ok}</Aviso>}
+      {prueba && datos && (datos.prueba ? <Aviso tipo="info"><b>Diciembre, modo prueba.</b> Muévele con confianza: no afecta enero ni la conciliación. Los «Recibido» vienen de la hoja de Drive, que no trae montos. Del 28 al 31 sale el efectivo cobrado en STG POS; lo cobrado en MasterPOS se escribe tocando el cuadro.</Aviso> : <Aviso tipo="error">Falta instalar la prueba de diciembre en Supabase (SQL 76).</Aviso>)}
       {datos && <>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Dato t="En sucursales" v={suma(enSuc)} n={n(enSuc.length)} color="bg-fuchsia-400" />
           {quienes.map((q) => { const l = falta.filter((s) => s.estado === "retirado" && (s.por || "Sin nombre") === q); return <Dato key={q} t={`Lo trae ${q}`} v={suma(l)} n={n(l.length)} color={etapaDe(l[0]).punto} />; })}
-          <Dato t="Recibido en el mes" v={recibidos.reduce((a, s) => a + Number(s.recibido || 0), 0)} n={Math.abs(dif) >= 1 ? `${dif < 0 ? "Faltaron" : "Sobraron"} ${$(Math.abs(dif))}` : n(recibidos.length)} color="bg-emerald-500" />
+          <Dato t="Recibido en el mes" v={recibidos.reduce((a, s) => a + Number(s.recibido ?? s.monto ?? 0), 0)} n={Math.abs(dif) >= 1 ? `${dif < 0 ? "Faltaron" : "Sobraron"} ${$(Math.abs(dif))}` : n(recibidos.length)} color="bg-emerald-500" />
           {robos.length > 0 && <Dato t="Robo confirmado" v={suma(robos)} n={n(robos.length)} color="bg-red-600" />}
         </div>
         {ruta.length > 0 && <Tarjeta titulo="Por recoger">
@@ -75,15 +77,16 @@ export default function Retiros() {
         <section className="rounded-2xl border border-linea bg-white p-3">
           <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-stone-600">{Object.values(ETAPAS).map((e) => <span key={e.txt} className="flex items-center gap-1.5"><i className={`h-3 w-3 rounded ${e.punto}`} />{e.txt}</span>)}<span>X sin efectivo</span><span>? falta el monto</span></div>
           <div className="overflow-x-auto"><table className="w-full border-separate border-spacing-1 text-sm">
-            <thead><tr><th className="sticky left-0 z-10 bg-white px-2 text-left text-xs text-stone-500">Día</th>{datos.sucursales.map((u) => <th key={u.id} className="min-w-20 align-bottom text-xs font-medium"><button className="w-full px-1 py-1 hover:underline" title="Elegir todo lo pendiente de esta sucursal" onClick={() => varios(delMes((s) => s.ubicacion_id === u.id))}>{u.nombre}</button></th>)}</tr></thead>
+            <thead><tr><th className="sticky left-0 z-10 bg-white px-2 text-left text-xs text-stone-500">Día</th>{datos.sucursales.map((u) => <th key={u.id} className="min-w-20 align-bottom text-xs font-medium"><button className="w-full px-1 py-1 hover:underline" title="Elegir todo lo pendiente de esta sucursal" onClick={() => varios(delMes((s) => s.ubicacion_id === u.id))}>{u.nombre}</button></th>)}{prueba && <th className="min-w-28 align-bottom text-right text-xs font-medium">Capturado<span className="block font-normal text-stone-500">de MasterPOS</span></th>}</tr></thead>
             <tbody>{filas.map((d) => <tr key={d}>
               <th className="sticky left-0 z-10 bg-white px-2 text-left text-xs font-medium whitespace-nowrap"><button className="hover:underline" title="Elegir todo lo pendiente de este día" onClick={() => varios(delMes((s) => s.dia === d))}>{new Date(d + "T12:00:00").toLocaleDateString("es-MX", { weekday: "short", day: "numeric" })}</button></th>
               {datos.sucursales.map((u) => { const k = clave(d, u.id), s = mapa.get(k), e = s?.hay_sobre ? etapaDe(s) : null;
-                const difiere = s?.estado === "recibido" && Math.abs(Number(s.recibido) - Number(s.monto || 0)) >= 1;
-                const texto = s?.hay_sobre ? (s.estado === "recibido" ? $(s.recibido) : s.monto === null || (!Number(s.monto) && s.divisas) ? Object.keys(s.divisas || {}).join(" ") || "?" : $(s.monto)).replace(".00", "") : !s ? "" : s.automatico ? "?" : s.cerrado ? "X" : "Abierto";
+                const difiere = s?.estado === "recibido" && s.recibido !== null && Math.abs(Number(s.recibido) - Number(s.monto || 0)) >= 1;
+                const texto = s?.hay_sobre ? (s.estado === "recibido" && (s.recibido ?? s.monto) === null ? "Recibido" : s.estado === "recibido" ? $(s.recibido ?? s.monto) : s.monto === null || (!Number(s.monto) && s.divisas) ? Object.keys(s.divisas || {}).join(" ") || "?" : $(s.monto)).replace(".00", "") : !s ? "" : s.automatico ? "?" : s.cerrado ? "X" : "Abierto";
                 return <td key={u.id} className="p-0"><button aria-pressed={sel.includes(k)} aria-label={`${u.nombre}, ${fechaCorta(d)}: ${e ? e.txt : "sin sobre"} ${texto}`} title={s?.nota || undefined} onClick={() => tocar(k)}
                   className={`h-9 w-full rounded-lg px-1 tabular-nums ${e ? e.celda : texto === "?" ? "bg-crema font-semibold text-[#7a2e22]" : "text-stone-400 hover:bg-crema"} ${sel.includes(k) ? "ring-2 ring-carbon" : ""}`}>
                   {texto}{s?.divisas && Number(s.monto) > 0 ? " +" : ""}{difiere ? " ≠" : ""}{s?.nota ? " •" : ""}</button></td>; })}
+              {prueba && (() => { const c = (datos.sobres || []).filter((s) => s.dia === d).reduce((a, s) => a + Number(s.monto || 0), 0), m = porDia[d]; return <td className={`px-2 text-right text-xs tabular-nums ${m !== undefined && Math.abs(c - Number(m)) < 1 ? "font-semibold text-emerald-700" : "text-stone-600"}`}>{$(c)}{m !== undefined && <span className="block text-stone-500">de {$(m)}</span>}</td>; })()}
             </tr>)}</tbody></table></div>
           <p className="mt-2 text-xs text-stone-500">+ trae también dólares u otra moneda · ≠ no llegó lo que decía el cierre · • tiene nota</p>
         </section>
