@@ -8,6 +8,9 @@ import { Btn, Tarjeta, Aviso, inputCls, inputBase } from "@/components/ui";
 import AbrirTester from "@/components/AbrirTester";
 import DiferenciasConteo from "@/components/DiferenciasConteo";
 
+type Mov = { fecha: string; tipo: string; cambio: number; antes: number; despues: number; referencia: string | null; comentario: string | null; usuarios: { nombre: string } | null };
+const TIPO_MOV: Record<string, string> = { venta: "Venta", devolucion: "Devolución", cancelacion: "Cancelación", traspaso_salida: "Traspaso enviado", traspaso_entrada: "Traspaso recibido",
+  pedido_entrada: "Pedido recibido", merma: "Merma", tester: "Tester abierto", conteo_ajuste: "Ajuste por conteo", ajuste_manual: "Ajuste manual" };
 type Fila = { producto_id: number; cantidad: number; productos: { nombre: string; sku: string; proveedor: string | null; lleva_tester: boolean } };
 
 export default function Inventario() {
@@ -22,6 +25,15 @@ export default function Inventario() {
   // Mermas y daños: producto roto, caducado o perdido (como "Demos/Daños" de MasterPOS)
   const puedeMerma = ["admin", "gerente", "operaciones", "logistica"].includes(usuario?.rol || "");
   const [merma, setMerma] = useState<{ id: number; n: string; motivo: string; nota: string } | null>(null);
+  // Historial del producto (como el "Tracker" de MasterPOS): cada movimiento con antes → después y quién lo hizo
+  const [hist, setHist] = useState<{ id: number; filas: Mov[] | null } | null>(null);
+  const verHistorial = async (prod: number) => {
+    if (hist?.id === prod) return setHist(null);
+    setHist({ id: prod, filas: null });
+    const { data } = await supabase.from("movimientos_inventario").select("fecha,tipo,cambio,antes,despues,referencia,comentario,usuarios(nombre)")
+      .eq("ubicacion_id", ubicacion!.id).eq("producto_id", prod).order("fecha", { ascending: false }).limit(40);
+    setHist({ id: prod, filas: (data as unknown as Mov[]) || [] });
+  };
 
   const cargar = useCallback(async () => {
     if (!ubicacion) return;
@@ -96,10 +108,19 @@ export default function Inventario() {
         <table className="w-full text-sm">
           <thead><tr className="text-left text-stone-500"><th>Producto</th><th>SKU</th><th>Marca</th><th className="text-right">Piezas</th></tr></thead>
           <tbody>{vista.map((f) => (<Fragment key={f.producto_id}>
-            <tr className="border-t"><td className="py-1">{f.productos.nombre}</td><td>{f.productos.sku}</td><td>{f.productos.proveedor}</td>
+            <tr className="border-t"><td className="py-1">{puedeMerma ? <button className="text-left underline decoration-linea underline-offset-2 hover:decoration-oro" title="Ver historial de movimientos" onClick={() => verHistorial(f.producto_id)}>{f.productos.nombre}</button> : f.productos.nombre}</td><td>{f.productos.sku}</td><td>{f.productos.proveedor}</td>
               <td className={`text-right font-medium ${f.cantidad < 0 ? "text-[#7a2e22]" : ""}`}>{f.cantidad}</td>
               {puedeMerma && <td className="text-right"><button className="text-xs text-stone-500 underline" onClick={() => setMerma(merma?.id === f.producto_id ? null : { id: f.producto_id, n: "1", motivo: "", nota: "" })}>Merma</button></td>}
               {puedeAsignar && <td className="text-right"><button className="text-xs text-stone-400 hover:text-[#7a2e22]" onClick={() => quitarProducto(f)}>Quitar</button></td>}</tr>
+            {hist?.id === f.producto_id && <tr><td colSpan={6} className="bg-marfil p-3">
+              <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-stone-500">Últimos movimientos en {ubicacion.nombre}</div>
+              {!hist.filas ? <p className="text-sm text-stone-500">Cargando…</p> : hist.filas.length === 0 ? <p className="text-sm text-stone-500">Sin movimientos registrados.</p> :
+                <table className="w-full text-xs"><thead><tr className="text-left text-stone-500"><th>Fecha</th><th>Movimiento</th><th className="text-right">Cambio</th><th className="text-right">Antes → después</th><th>Quién</th><th>Referencia / comentario</th></tr></thead>
+                  <tbody>{hist.filas.map((m, i) => <tr key={i} className="border-t border-crema">
+                    <td className="py-1 whitespace-nowrap">{new Date(m.fecha).toLocaleString("es-MX", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</td>
+                    <td>{TIPO_MOV[m.tipo] || m.tipo}</td><td className={`text-right font-medium ${m.cambio < 0 ? "text-[#7a2e22]" : "text-[#1f7a4d]"}`}>{m.cambio > 0 ? "+" : ""}{m.cambio}</td>
+                    <td className="text-right tabular-nums">{m.antes} → {m.despues}</td><td>{m.usuarios?.nombre || "Sistema"}</td><td className="text-stone-600">{[m.referencia, m.comentario].filter(Boolean).join(" · ")}</td></tr>)}</tbody></table>}
+            </td></tr>}
             {merma?.id === f.producto_id && <tr><td colSpan={6} className="bg-crema p-3">
               <div className="grid gap-2 sm:grid-cols-[6rem_12rem_1fr_auto] sm:items-end">
                 <label className="text-xs text-stone-500">Piezas<input className={inputCls} inputMode="numeric" value={merma.n} onChange={(e) => setMerma({ ...merma, n: e.target.value.replace(/\D/g, "") })} /></label>
