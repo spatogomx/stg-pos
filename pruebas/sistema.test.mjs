@@ -32,3 +32,12 @@ test("ninguna función queda abierta a personas sin sesión entre las nuevas", a
     and proname in ('registrar_cambio','cambio_info','registrar_venta_sin_internet','registrar_error','estado_sistema','prender_funcion','respaldo_tablas','respaldo_pagina')`)).rows;
   assert.deepEqual(r, []);
 });
+test("ventas: la búsqueda general es solo de administración; cada quien ve las suyas en Mi STG", async () => {
+  await t.raiz(); const id = await t.uno("insert into ventas (codigo,ubicacion_id,tipo,estatus,total,pagado) values ('MISTG-1',$1,'venta','liquidada',1000,1000) returning id", [t.isla]);
+  await t.db.query("insert into venta_asesores (venta_id,usuario_id,porcentaje) values ($1,$2,100)", [id, t.ids.ana.id]);
+  const buscar = () => t.db.query("select buscar_ventas('2020-01-01','2030-01-01') r");
+  for (const q of ["ana", "beto", "gina"]) { await t.como(q); await assert.rejects(buscar(), /Mi STG/); }
+  const mias = async (q) => { await t.como(q); return (await t.db.query("select codigo from mis_ventas('2020-01-01','2030-01-01')")).rows.filter((x) => x.codigo === "MISTG-1").length; };
+  assert.equal(await mias("ana"), 1); assert.equal(await mias("beto"), 0);
+  await t.como("adm"); assert.ok((await buscar()).rows[0].r.filas.some((x) => x.codigo === "MISTG-1"));
+});

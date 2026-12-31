@@ -205,6 +205,8 @@ function Panel({ sb, yo, salir }: { sb: SupabaseClient; yo: Yo; salir: () => voi
           <input type="date" className={inputBase + " w-40"} value={desde} onChange={(e) => setDesde(e.target.value)} /> a
           <input type="date" className={inputBase + " w-40"} value={hasta} onChange={(e) => setHasta(e.target.value)} />
           <Btn tipo="secundario" onClick={() => { setDesde(lunes(hoy)); setHasta(hoy); }}>Esta semana</Btn>
+          <Btn tipo="secundario" onClick={() => { setDesde(hoy.slice(0, 8) + "01"); setHasta(hoy); }}>Este mes</Btn>
+          <Btn tipo="secundario" onClick={() => { setDesde(hoy.slice(0, 5) + "01-01"); setHasta(hoy); }}>Este año</Btn>
           <Btn onClick={salir}>Cerrar Mi STG</Btn>
         </div>
       </div>

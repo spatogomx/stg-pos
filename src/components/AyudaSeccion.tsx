@@ -58,7 +58,8 @@ const AYUDAS: Record<string, Ayuda> = {
     "Cada quien marca con su propio usuario; marcar por otro está prohibido.",
   ] },
   "/ventas": { titulo: "Ventas", puntos: [
-    "Aquí ves las ventas y su detalle: productos, pagos y asesores.",
+    "Administración ve aquí las ventas de todas las sucursales y su detalle.",
+    "Cada asesor ve las suyas en Mi STG, con su propia contraseña.",
   ] },
   "/mi-stg": { titulo: "Mi STG", puntos: [
     "Tu espacio personal: tus ventas, tu comisión, tus números y tus clientes. Nadie más ve lo que ganas.",

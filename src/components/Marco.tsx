@@ -9,7 +9,7 @@ import SinInternet from "./SinInternet";
 import { puedeEntrar, inicioDe, sinAbrirDia, esGerenteRol } from "@/lib/permisos";
 
 // Quién ve cada opción: todos, gerentes y Gustavo (quien asigna mercancía), gerentes, o solo administración
-type Quien = "todos" | "comisionista" | "solo_no_admin" | "gerente_gus" | "gerente" | "admin" | "comisiones" | "crm" | "pl";
+type Quien = "todos" | "comisionista" | "gerente_gus" | "gerente" | "admin" | "comisiones" | "crm" | "pl";
 type Item = { href: string; txt: string; ver: Quien };
 // Menú agrupado: cada grupo se abre como lista. Los asesores lo ven plano. Caja va como botón fijo.
 const GRUPOS: { nombre: string; items: Item[] }[] = [
@@ -22,7 +22,6 @@ const GRUPOS: { nombre: string; items: Item[] }[] = [
     { href: "/clientes", txt: "Clientes", ver: "todos" },
     { href: "/piso", txt: "Métricas del asesor", ver: "todos" },
     { href: "/checador", txt: "Checador", ver: "todos" },
-    { href: "/ventas", txt: "Mis ventas", ver: "solo_no_admin" },
     { href: "/videos", txt: "Academia", ver: "todos" },
     { href: "/mi-stg", txt: "Mi STG", ver: "comisionista" },
   ] },
@@ -115,9 +114,9 @@ export default function Marco({ children }: { children: ReactNode }) {
   const esGerente = esGerenteRol(usuario.rol) || usuario.rol === "rrhh" || usuario.rol === "logistica";
   const extra = { crm: !!usuario.crm_rol, comisiones: !!usuario.ve_comisiones, pl: !!usuario.ve_pl, asignaMercancia: !!usuario.asigna_mercancia, enSucursal: !!ubicacion, rh: !!usuario.ve_rh, vende: !!usuario.vende_sin_turno };
   const entra = puedeEntrar(usuario.rol, path, extra);
-  // "Mis ventas" (asesores y gerentes) y "Ventas" (administración) comparten página
+  // Los asesores ven sus ventas en Mi STG, con su contraseña; "Ventas" es solo de administración
   const apagada = (h: string) => (h === "/resumen" && !funciones.resumen) || (h === "/control" && !funciones.conciliacion && !funciones.alertas);
-  const puedeVer = (q: Quien, m?: Item) => !m || (!apagada(m.href) && puedeEntrar(usuario.rol, m.href, extra) && (q !== "solo_no_admin" || usuario.rol !== "admin") && (q !== "comisionista" || usuario.rol !== "cc_gerente") && !(m.href === "/ventas" && q === "admin" && usuario.rol !== "admin"));
+  const puedeVer = (q: Quien, m?: Item) => !m || (!apagada(m.href) && puedeEntrar(usuario.rol, m.href, extra) && (q !== "comisionista" || usuario.rol !== "cc_gerente") && !(m.href === "/ventas" && q === "admin" && usuario.rol !== "admin"));
   return (
     <div className="min-h-screen">
       <header className="bg-carbon text-stone-200">

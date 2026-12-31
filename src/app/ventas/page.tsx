@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useSesion } from "@/lib/sesion";
@@ -17,7 +18,22 @@ const etiqueta = (f: Fila) =>
     : f.tipo === "apartado" ? (f.estatus === "abierta" ? ["Apartado abierto", "bg-amber-100 text-amber-800"] : ["Apartado liquidado", "bg-emerald-50 text-emerald-800"])
       : ["Venta", "bg-crema text-oro-oscuro"];
 
+// La sesión de la caja la usan varias personas: solo administración ve ventas aquí.
+// Cada asesor ve las suyas en Mi STG, con su propia contraseña (la base de datos también lo exige).
 export default function Ventas() {
+  const { usuario } = useSesion();
+  if (!usuario) return null;
+  if (usuario.rol !== "admin") return (
+    <div className="mx-auto max-w-md"><Tarjeta titulo="Tus ventas están en Mi STG">
+      <p className="mb-4 text-sm text-stone-600">Para que nadie más las vea, tus ventas ahora se consultan con tu usuario y contraseña. Las ventas de hoy de la sucursal están en Recibos.</p>
+      <div className="grid gap-2 text-center font-medium sm:grid-cols-2">
+        <Link href="/mi-stg" className="rounded-xl bg-carbon py-3 text-oro-claro">Ir a Mi STG</Link>
+        <Link href="/recibos" className="rounded-xl border border-linea py-3 hover:border-oro">Ver Recibos</Link>
+      </div></Tarjeta></div>);
+  return <VentasAdmin />;
+}
+
+function VentasAdmin() {
   const { usuario } = useSesion();
   const hoy = hoyMX();
   const [vista, setVista] = useState<"lista" | "comparativo" | "cortes" | "asistencia" | "bitacora">("lista");
@@ -71,7 +87,6 @@ export default function Ventas() {
     a.download = `ventas_${desde}_a_${hasta}.csv`; a.click();
   }
 
-  const esAdmin = usuario?.rol === "admin";
   const paginas = res ? Math.max(1, Math.ceil(Number(res.tickets) / POR_PAGINA)) : 1;
   const rango = (d: string, h: string) => { setDesde(d); setHasta(h); };
   const y = Number(hoy.slice(0, 4));
@@ -79,11 +94,11 @@ export default function Ventas() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-4">
-        <div><h1 className="font-serif text-4xl">{esAdmin ? "Ventas" : "Mis ventas"}</h1>{!esAdmin && <p className="mt-1 text-sm text-stone-500">Tus ventas de cualquier fecha y las de tu sucursal solo del día de hoy.</p>}</div>
-        {esAdmin && <div className="flex flex-wrap rounded-full border border-linea bg-white p-1 text-sm">
+        <div><h1 className="font-serif text-4xl">Ventas</h1></div>
+        <div className="flex flex-wrap rounded-full border border-linea bg-white p-1 text-sm">
           {([["lista", "Historial de ventas"], ["comparativo", "Comparativos"], ["cortes", "Cortes de caja"], ["asistencia", "Asistencia"], ["bitacora", "Bitácora"]] as const).map(([k, t]) => (
             <button key={k} onClick={() => setVista(k)} className={`rounded-full px-3.5 py-1.5 ${vista === k ? "bg-carbon text-oro-claro" : "text-stone-600"}`}>{t}</button>))}
-        </div>}
+        </div>
       </div>
 
       {vista === "comparativo" ? <Comparativo /> : vista === "cortes" ? <Cortes /> : vista === "asistencia" ? <Asistencia /> : vista === "bitacora" ? <Bitacora /> : <>
@@ -97,12 +112,12 @@ export default function Ventas() {
                 {ubicaciones.filter((u) => u.activa).map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}
                 <optgroup label="Cerradas">{ubicaciones.filter((u) => !u.activa).map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}</optgroup>
               </select></label>
-            {esAdmin && <label className="grid gap-1"><span className="text-xs text-stone-500">Asesor</span>
+            <label className="grid gap-1"><span className="text-xs text-stone-500">Asesor</span>
               <select className={inputBase + " w-44"} value={asesor} onChange={(e) => setAsesor(e.target.value)}>
                 <option value="">Todos</option>
                 {asesores.filter((u) => u.activo).map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}
                 <optgroup label="Ya no están">{asesores.filter((u) => !u.activo).map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>)}</optgroup>
-              </select></label>}
+              </select></label>
             <label className="grid gap-1"><span className="text-xs text-stone-500">Tipo</span>
               <select className={inputBase + " w-44"} value={tipo} onChange={(e) => setTipo(e.target.value)}>
                 <option value="">Todo</option><option value="venta">Ventas</option><option value="apartado">Apartados</option>
