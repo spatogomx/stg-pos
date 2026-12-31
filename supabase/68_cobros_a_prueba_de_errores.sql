@@ -60,4 +60,10 @@ begin
   execute v_nuevo;
 end $$;
 
+-- 3) Seguridad: funciones internas que nadie debe poder llamar directo desde la app
+--    (mover_inventario cambiaba piezas sin revisar quién lo pedía; ahora solo la usan las otras funciones del sistema)
+revoke execute on function mover_inventario(int, int, int, tipo_mov, text, text) from public, anon, authenticated;
+revoke execute on function cabina_estado(int, int, timestamptz, timestamptz) from public, anon, authenticated;
+revoke execute on function cabina_libre(int, timestamptz, int, boolean, bigint) from public, anon, authenticated;
+
 select 'COBROS A PRUEBA DE ERRORES: LISTO' as resultado;
