@@ -35,8 +35,10 @@ asesor, gerente, admin (Tom, Yuval), rrhh, logistica (Gus, `asigna_mercancia`), 
 - **81 (teléfono en `citas`): corrida (31-dic).**
 - **82 (Agenda): corrida (31-dic).** Desde la 68 nadie podía agendar desde la Agenda (`permission denied for function cabina_estado`); el CRM sí.
 - **83 (Operaciones solo en teléfono): corrida (31-dic).** Joseph sigue como `asesor` + `ve_operaciones`; `mi_rol()` devuelve `operaciones` solo si la sesión viene de un teléfono que Tom/Yuval autorizaron en Usuarios. En una caja es asesor (Recibos ya no muestra todas las sucursales ahí).
-- **84 (costos solo dirección): corrida (31-dic).** `ventas` ya no tiene select de tabla: cada columna nueva que lea la app necesita su `grant select (columna)`.
-- Siguiente número libre: **85**.
+- **84 (tasas del banco solo dirección): corrida (31-dic).** Su primera versión quitó el select de tabla en `ventas` y rompió la impresión de tickets de 1:50 a 3:30 pm; se regresó.
+- **85 (costo de MasterPOS fuera de `ventas`): pendiente, correr con las sucursales cerradas, con el OK de Tom.** Mientras, `ventas.costo_mp` se puede consultar técnicamente.
+- Antes de quitar permisos en una tabla: `pruebas/pantallas.test.mjs` revisa que todo lo que leen las pantallas siga abierto (ojo con los `select("*")`).
+- Siguiente número libre: **86**.
 
 Resumen de las últimas:
 - 59 solo piso abre/cierra día · 60–62 vender/abonar/cancelar sin día (flag) · 63–64 `recibos_seguimiento` (admin, operaciones, call center) · 65 call center ve asesores en Clientes · 66 Tablero de Operaciones (pods, metas empresa 750k/1M/1.35M semanal, semáforo, asesores, notas).

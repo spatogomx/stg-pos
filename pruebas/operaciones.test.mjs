@@ -38,7 +38,7 @@ test("Operaciones: solo en el equipo autorizado; en la caja sigue siendo asesor"
 test("Operaciones no ve costos ni dinero de dirección", async () => {
   await t.raiz(); await t.db.query("update equipos_operaciones set estatus='autorizado'");
   await t.como("ana"); await sesion(CEL); assert.equal(await t.rpc("entrar_equipo_operaciones", LL), "autorizado"); assert.equal((await rol()).r, "operaciones");
-  for (const q of ["select costo_mp from ventas", "select costo from productos", "select costo from venta_items", "select costo from traspaso_items", "select costo_total from traspasos",
+  for (const q of ["select costo from ventas_costo_mp", "select costo from productos", "select costo from venta_items", "select costo from traspaso_items", "select costo_total from traspasos",
     "select costos_productos()", "select dashboard(current_date,current_date)", "select pl(current_date,current_date)", "select nomina_semana(current_date)"])
     await assert.rejects(t.db.query(q), undefined, q);
   for (const q of ["pl_tasas", "pl_gastos", "pl_gastos_fijos", "bitacora", "nomina_ajustes", "nomina_cierres"])
