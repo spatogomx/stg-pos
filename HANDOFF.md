@@ -30,7 +30,9 @@ asesor, gerente, admin (Tom, Yuval), rrhh, logistica (Gus, `asigna_mercancia`), 
 - **75 (bitácora de retiros): corrida.** Tabla `retiros` + RPC `retiros_mes`, `retiros_marcar`, `retiros_historia` (solo admin). Pantalla `/retiros` en Administración, desde el 1-ene-2027. Etapas y colores salen de la hoja de Drive «BITACORA DE RETIRO»: en sucursal, no retirado, retirado (Gus / Yuval / otro), recibido, robo confirmado. El monto sale de `turnos.retiro`; lo recibido pasa a `conciliaciones` (efectivo).
 - **70 a 74: corridas** (`supabase/instalar_70_a_77.sql` trae las ocho juntas).
 - **78 (ventas solo con contraseña): pendiente de correr, junto con la publicación.** `buscar_ventas` solo para administración. Se quitó «Mis ventas» del menú: los asesores ven las suyas en Mi STG.
-- Siguiente número libre: **79**.
+- **79 (teléfonos): pendiente de correr justo antes de publicar.** Cada asesor ve solo sus clientes (y los compartidos) y solo sus ventas con ellos; en Caja, Agenda y recibos el teléfono sale tapado. RPCs `buscar_cliente`, `cliente_nuevo`, `contacto_de_venta`, `telefono_de_cita`.
+- **80 (candado en tablas `clientes` y `citas`): correr DESPUÉS de publicar**, cuando las cajas ya tengan la versión nueva.
+- Siguiente número libre: **81**.
 
 Resumen de las últimas:
 - 59 solo piso abre/cierra día · 60–62 vender/abonar/cancelar sin día (flag) · 63–64 `recibos_seguimiento` (admin, operaciones, call center) · 65 call center ve asesores en Clientes · 66 Tablero de Operaciones (pods, metas empresa 750k/1M/1.35M semanal, semáforo, asesores, notas).

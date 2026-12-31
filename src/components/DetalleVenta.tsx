@@ -50,7 +50,7 @@ export default function DetalleVenta({ venta, version = 0, cliente, editarAsesor
         <button onClick={() => setEnviar((x) => !x)} className="rounded-lg border border-linea px-3 py-1.5 text-xs hover:border-oro">Enviar por WhatsApp / SMS</button>
         {venta.estatus !== "cancelada" && <button onClick={() => setFacturar((x) => !x)} className="rounded-lg border border-linea px-3 py-1.5 text-xs hover:border-oro">Factura</button>}
       </div>
-      {enviar && <EnviarReciboDeVenta ventaId={venta.id} />}
+      {enviar && <EnviarReciboDeVenta ventaId={venta.id} cliente={cliente} />}
       {facturar && <FacturaDeVenta ventaId={venta.id} />}
       {items.length > 0 && <div><div className="font-medium">Productos</div>{items.map((i, k) => <div key={k}>{i.cantidad < 0 ? "Regresa " : ""}{Math.abs(i.cantidad)} × {i.productos?.nombre} · {$(i.precio_unitario)}</div>)}</div>}
       <div>

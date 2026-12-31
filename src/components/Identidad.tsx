@@ -49,7 +49,7 @@ export default function Identidad({ titulo, children, minutos = 3, directoSi = f
     <div className="mx-auto max-w-md space-y-4">
       <h1 className="font-serif text-4xl">{titulo}</h1>
       <Tarjeta titulo="¿Quién consulta?">
-        <p className="mb-3 text-sm text-stone-600">{nota || "Cada asesor ve solo sus clientes y apartados; el gerente, los de su sucursal."} Se cierra solo después de {minutos} minutos sin uso.</p>
+        <p className="mb-3 text-sm text-stone-600">{nota || "Cada asesor ve solo sus clientes y apartados (también los compartidos); el gerente, los de su sucursal."} Se cierra solo después de {minutos} minutos sin uso.</p>
         {sugeridos.length > 0 && <div className="mb-3 flex flex-wrap gap-2">{sugeridos.map((x) => (
           <button key={x.usuario} type="button" onClick={() => { setU(x.usuario); setErr(""); }}
             className={`rounded-full px-4 py-2 text-sm ${u === x.usuario ? "bg-carbon text-oro-claro" : "border border-linea bg-white hover:border-oro"}`}>{x.nombre}</button>))}</div>}

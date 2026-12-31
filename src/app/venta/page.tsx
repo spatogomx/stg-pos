@@ -242,8 +242,11 @@ export default function Venta() {
     if (tipo === "apartado") { const r = await supabase.rpc("fijar_fecha_limite", { p_venta: d.id, p_fecha: limite }); if (r.error) setError("El apartado quedó registrado, pero no se guardó la fecha límite: " + errorTexto(r.error)); }
     setHecho({ ...d, tipo, conAsesor: reparto.length > 0, limite: tipo === "apartado" ? limite : null }); limpiarAut(); setAutTotal(null);
     if (autoImprimir()) imprimirRecibo(d.id);
-    if (cliente?.telefono) mensajeIndicaciones(cliente.nombre, lineas.map((l) => l.p.id)).then((m) => {
-      if (m) setWaUrl(`https://wa.me/52${cliente.telefono!.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(m)}`);
+    if (cliente?.telefono) mensajeIndicaciones(cliente.nombre, lineas.map((l) => l.p.id)).then(async (m) => {
+      if (!m) return;
+      const { data: c } = await supabase.rpc("contacto_de_venta", { p_venta: d.id });
+      const tel = String((c as { telefono: string | null } | null)?.telefono || "").replace(/\D/g, "").slice(-10);
+      if (tel.length === 10) setWaUrl(`https://wa.me/52${tel}?text=${encodeURIComponent(m)}`);
     });
   };
 

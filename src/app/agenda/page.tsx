@@ -10,7 +10,9 @@ import { avisar } from "@/lib/avisar";
 
 type Ubic = { id: number; nombre: string; cabinas: number; tipo: string };
 type Cita = { id: number; ubicacion_id: number; cabina: number; inicio: string; duracion_min: number; cliente_id: number | null; cliente_nombre: string;
-  telefono: string | null; servicio: string | null; facialista_id: string | null; estatus: string; notas: string | null };
+  servicio: string | null; facialista_id: string | null; estatus: string; notas: string | null };
+
+const COLS = "id,ubicacion_id,cabina,inicio,duracion_min,cliente_id,cliente_nombre,servicio,facialista_id,estatus,notas";
 
 type Bloqueo = { id: number; desde: string; hasta: string; modo: "cerrada" | "solo_isla"; motivo: string };
 type CabDia = { numero: number; nombre: string | null; tipo: "facialista" | "vip" | "libre"; facialista_id: string | null; facialista: string | null;
@@ -82,7 +84,7 @@ export default function Agenda() {
     if (!ubicId) return;
     const ini = new Date(`${dia}T00:00:00-06:00`).toISOString(), fin = new Date(`${dia}T23:59:59-06:00`).toISOString();
     const [{ data }, { data: cd }] = await Promise.all([
-      supabase.from("citas").select("*").eq("ubicacion_id", ubicId).gte("inicio", ini).lte("inicio", fin).order("inicio"),
+      supabase.from("citas").select(COLS).eq("ubicacion_id", ubicId).gte("inicio", ini).lte("inicio", fin).order("inicio"),
       supabase.rpc("agenda_cabinas", { p_ubic: ubicId, p_dia: dia })]);
     const cc = (cd as CabDia[]) || [];
     NOMBRES = Object.fromEntries(cc.filter((c) => c.nombre).map((c) => [c.numero, c.nombre as string]));
@@ -248,7 +250,7 @@ function NuevaCita({ ubic, dia, slot, servicios, facialistas, cabs, onCancel, on
     setGuardando(true);
     const { data: nuevaCita, error } = await supabase.from("citas").insert({
       ubicacion_id: ubic.id, cabina, inicio: new Date(`${dia}T${hora}:00-06:00`).toISOString(), duracion_min: dur,
-      cliente_id: cliente.id, cliente_nombre: cliente.nombre, telefono: cliente.telefono, servicio: servicio || null,
+      cliente_id: cliente.id, cliente_nombre: cliente.nombre, servicio: servicio || null,
       facialista_id: facialista || null, notas: notas || null }).select("id").single();
     setGuardando(false);
     if (error) return onError(errorTexto(error));
@@ -298,13 +300,16 @@ function DetalleCita({ cita, ubic, facialistas, esGerente, onCambio, onError, on
   const [notas, setNotas] = useState(cita.notas || "");
   useEffect(() => setNotas(cita.notas || ""), [cita]);
   const actualizar = async (campos: Partial<Cita>) => {
-    const { data, error } = await supabase.from("citas").update(campos).eq("id", cita.id).select("*").single();
+    const { data, error } = await supabase.from("citas").update(campos).eq("id", cita.id).select(COLS).single();
     if (error) return onError(errorTexto(error));
     if (campos.estatus === "no_asistio") avisar("no_asistio", cita.id);
     onCambio(data as Cita);
   };
   const ini = minutosMX(cita.inicio);
-  const tel = cita.telefono?.replace(/\D/g, "");
+  // Completo solo para administración, operaciones y call center; en la sucursal, los últimos 4 dígitos
+  const [cont, setCont] = useState<{ telefono: string | null; tapado: string | null } | null>(null);
+  useEffect(() => { setCont(null); supabase.rpc("telefono_de_cita", { p_cita: cita.id }).then(({ data }) => setCont(data as typeof cont)); }, [cita.id]);
+  const tel = cont?.telefono?.replace(/\D/g, "");
   return (
     <Tarjeta titulo={cita.cliente_nombre} accion={<button className="text-sm text-stone-500" onClick={onCerrar}>Cerrar</button>}>
       <div className="space-y-1 text-sm">
@@ -313,6 +318,7 @@ function DetalleCita({ cita, ubic, facialistas, esGerente, onCambio, onError, on
         {cita.facialista_id && <div className="text-stone-500">Facialista: {facialistas.find((f) => f.id === cita.facialista_id)?.nombre}</div>}
         {tel && <div className="flex gap-3"><a className="underline" href={`tel:${tel}`}>{tel}</a>
           <a className="text-oro-oscuro underline" target="_blank" rel="noreferrer" href={`https://wa.me/52${tel.slice(-10)}`}>WhatsApp</a></div>}
+        {!tel && cont?.tapado && <div className="text-stone-500">Tel. {cont.tapado}</div>}
         <div className="pt-1"><span className={`rounded-full border px-2 py-0.5 text-xs ${ESTATUS[cita.estatus].cls}`}>{ESTATUS[cita.estatus].txt}</span></div>
       </div>
       {(() => {

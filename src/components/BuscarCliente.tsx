@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { Btn, inputCls } from "./ui";
 
+// En la caja el teléfono llega tapado (•••••• 3344): completo solo lo ven administración, operaciones y call center
 export type Cliente = { id: number; nombre: string; telefono: string | null };
 
 export default function BuscarCliente({ valor, onElegir }: { valor: Cliente | null; onElegir: (c: Cliente | null) => void }) {
@@ -17,10 +18,7 @@ export default function BuscarCliente({ valor, onElegir }: { valor: Cliente | nu
     const t = setTimeout(async () => {
       const s = q.trim();
       if (s.length < 3) { setRes([]); return; }
-      const dig = s.replace(/\D/g, "");
-      let qry = supabase.from("clientes").select("id,nombre,telefono").limit(10);
-      qry = dig.length >= 4 ? qry.ilike("telefono", `%${dig}%`) : qry.ilike("nombre", `%${s}%`);
-      const { data } = await qry;
+      const { data } = await supabase.rpc("buscar_cliente", { p_q: s });
       setRes((data as Cliente[]) || []);
     }, 300);
     return () => clearTimeout(t);
@@ -35,15 +33,12 @@ export default function BuscarCliente({ valor, onElegir }: { valor: Cliente | nu
     if (!n.apellidos.trim()) return setErr("Escribe el apellido");
     if (tel.length !== 10) return setErr("El teléfono debe tener 10 dígitos");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return setErr("Escribe un correo válido");
-    // Si el teléfono ya existe, ofrecer usar ese cliente en vez de duplicarlo
-    const { data: dup } = await supabase.from("clientes").select("id,nombre,telefono").ilike("telefono", `%${tel}`).limit(1);
-    if (dup && dup.length) { setExistente(dup[0] as Cliente); return setErr("Ya hay un cliente con ese teléfono"); }
-    const nombres = n.nombres.trim().replace(/\s+/g, " "), apellidos = n.apellidos.trim().replace(/\s+/g, " ");
-    const { data, error } = await supabase.from("clientes")
-      .insert({ nombre: `${nombres} ${apellidos}`, nombres, apellidos, telefono: tel, email })
-      .select("id,nombre,telefono").single();
+    const { data, error } = await supabase.rpc("cliente_nuevo", { p_nombres: n.nombres, p_apellidos: n.apellidos, p_telefono: tel, p_email: email });
     if (error) return setErr(error.message);
-    onElegir(data as Cliente); limpio();
+    const { existia, ...c } = data as Cliente & { existia: boolean };
+    // Si el teléfono ya existe, ofrecer usar ese cliente en vez de duplicarlo
+    if (existia) { setExistente(c); return setErr("Ya hay un cliente con ese teléfono"); }
+    onElegir(c); limpio();
   };
 
   if (valor) return (
@@ -73,7 +68,7 @@ export default function BuscarCliente({ valor, onElegir }: { valor: Cliente | nu
   return (
     <div>
       <div className="flex gap-2">
-        <input className={inputCls} placeholder="Busca por nombre o teléfono" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className={inputCls} placeholder="Nombre, teléfono o sus últimos 4 dígitos" value={q} onChange={(e) => setQ(e.target.value)} />
         <Btn tipo="secundario" onClick={() => setNuevo(true)}>Nuevo</Btn>
       </div>
       {res.length > 0 && (

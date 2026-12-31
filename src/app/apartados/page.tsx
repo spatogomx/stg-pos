@@ -126,7 +126,7 @@ function Apartados({ q: quien, salir }: { q: Quien; salir: () => void }) {
       </Tarjeta>
       {sel && (
         <Tarjeta titulo="Detalle del apartado">
-          <DetalleVenta venta={sel} version={ver} />
+          <DetalleVenta cliente={cli} venta={sel} version={ver} />
           {sel.estatus === "abierta" && <FechaLimite cli={cli} venta={sel as VentaRow & { fecha_limite?: string | null }} onCambio={(f) => { setSel({ ...sel, fecha_limite: f } as VentaRow); buscar(); }} />}
           {msg && <div className="mt-3"><Aviso tipo={msg.t}>{msg.m}</Aviso></div>}
           {sel.estatus === "abierta" && (turno || usuario?.vende_sin_turno ? (
