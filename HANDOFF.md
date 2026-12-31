@@ -69,6 +69,8 @@ Mercado Pago ligado a la caja (falta modelo de terminal y credenciales) · recib
 6. Santa Fe: producto "Máscara" pendiente; ticket $0 9-281226-13 por revisar.
 7. Joseph: crear los pods.
 8. Pregunta abierta: ¿esconder "Mis métricas" del Inicio de asesores hasta la etapa 2?
+9. Apartado `1564-1699LC13` (Toreo 1): totalmente pagado pero cancelado en el POS. Tom lo revisa por su cuenta.
+10. Inventario: cargadas las hojas de corte del 30-dic de 7 sucursales (movimientos con referencia `CORTE-PAPEL-30DIC`, valor = cierre de la hoja). Faltan Tlalne 1 y Delta, y los renglones dudosos que se le consultaron a Tom. **No aplicar** los conteos "pendiente" anteriores a esa carga: sumarían la diferencia dos veces.
 
 ## Siguientes desarrollos propuestos (en orden)
 1. ~~Cambio de producto / devolución parcial~~ (hecho, etapa 1).
