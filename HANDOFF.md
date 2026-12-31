@@ -38,7 +38,7 @@ asesor, gerente, admin (Tom, Yuval), rrhh, logistica (Gus, `asigna_mercancia`), 
 - **84 (tasas del banco solo dirección): corrida (31-dic).** Su primera versión quitó el select de tabla en `ventas` y rompió la impresión de tickets de 1:50 a 3:30 pm; se regresó.
 - **85 (costo de MasterPOS fuera de `ventas`): pendiente, correr con las sucursales cerradas, con el OK de Tom.** Mientras, `ventas.costo_mp` se puede consultar técnicamente.
 - Antes de quitar permisos en una tabla: `pruebas/pantallas.test.mjs` revisa que todo lo que leen las pantallas siga abierto (ojo con los `select("*")`).
-- **86 (historial de sucursales cerradas): corrida el 31-dic.** Ventas viejas importadas no abren CRM ni vencimiento; `importar_historial` acepta `cli_seguro` y guarda el costo en `ventas_costo_mp`. Atizapán 1 (MasterPOS 16, 2023 a sep-2026) entra con el archivo que Tom sube en Administración → Importar → 6. Se puede correr antes o después de la 85.
+- **86 (historial de sucursales cerradas): corrida el 31-dic.** Ventas viejas importadas no abren CRM ni vencimiento; `importar_historial` acepta `cli_seguro` y guarda el costo en `ventas_costo_mp`. Atizapán 1 (MasterPOS 16, mar-2023 a sep-2026) **ya está cargada** (31-dic): 1,291 ventas y 604 apartados; la sucursal quedó inactiva. Siguen, cuando Tom mande sus archivos de MasterPOS: Forum Buenavista, Parque Vía Vallejo, Plaza Satélite 2 y STG Universidad. Se puede correr antes o después de la 85.
 - Siguiente número libre: **87**.
 
 Resumen de las últimas:
