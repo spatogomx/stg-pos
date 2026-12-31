@@ -12,10 +12,10 @@ begin
   if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'ventas' and column_name = 'costo_mp') then return; end if;
   execute 'insert into ventas_costo_mp select id, costo_mp from ventas where costo_mp is not null on conflict (venta_id) do nothing';
   execute 'select coalesce(sum(costo_mp), 0) from ventas' into v_a;
-  select coalesce(sum(costo), 0) into v_b from ventas_costo_mp;
+  execute 'select coalesce(sum(k.costo), 0) from ventas_costo_mp k join ventas v on v.id = k.venta_id where v.costo_mp is not null' into v_b;
   if v_a <> v_b then raise exception 'No cuadra la mudanza del costo: % contra %', v_a, v_b; end if;
 
-  for f in select oid, proname from pg_proc where pronamespace = 'public'::regnamespace and prosrc ~ 'costo_mp' loop
+  for f in select oid, proname from pg_proc where pronamespace = 'public'::regnamespace and replace(prosrc, 'ventas_costo_mp', '') ~ 'costo_mp' loop
     v_def := pg_get_functiondef(f.oid);
     v_def := replace(v_def, 'select v.costo_mp, v.total from ventas v where v.id in (select id from vend) and v.costo_mp is not null',
                             'select k.costo, v.total from ventas v join ventas_costo_mp k on k.venta_id = v.id where v.id in (select id from vend)');
