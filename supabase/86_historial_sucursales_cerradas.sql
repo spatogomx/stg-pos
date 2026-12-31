@@ -8,6 +8,9 @@ create table if not exists ventas_costo_mp (venta_id bigint primary key referenc
 alter table ventas_costo_mp enable row level security;
 revoke all on ventas_costo_mp from public, anon, authenticated;
 
+-- Buscar por folio sin recorrer toda la tabla
+create index if not exists ventas_codigo_c_idx on ventas (codigo collate "C");
+
 do $$
 declare v_def text; v_nueva text;
 begin
@@ -42,7 +45,8 @@ begin
       select id into v_id from ventas where masterpos_id = (r->>'mid')::int limit 1;
     end if;
     if v_id is null and coalesce(r->>'codigo','') <> '' then
-      select id into v_id from ventas where codigo = r->>'codigo' or codigo like (r->>'codigo') || '-%' order by id limit 1;
+      select id into v_id from ventas where codigo = r->>'codigo'
+        or (codigo collate "C" >= (r->>'codigo') || '-' and codigo collate "C" < (r->>'codigo') || '.') order by id limit 1;
     end if;
     if v_id is null and coalesce((r->>'solo_abonos')::boolean, false) then continue; end if;
 
