@@ -24,6 +24,7 @@ export const EVENTOS: Record<string, { txt: string; roles: string[]; personal?: 
   tester_abierto: { txt: "Tester abierto", roles: ["admin", "gerente"] },
   conteo_faltante: { txt: "Conteo de inventario con faltantes", roles: ["admin"] },
   traspaso_diferencias: { txt: "Traspaso recibido con faltantes", roles: ["admin", "gerente"] },
+  pedido_diferencias: { txt: "Pedido de proveedor con diferencias", roles: ["admin"] },
   cita_nueva: { txt: "Cita de facial nueva", roles: ["gerente"], personal: true },
   no_asistio: { txt: "Cliente no asistió a su cita", roles: ["gerente"], personal: true },
   meta_baja: { txt: "Sucursal abajo de su meta a las 2 pm", roles: ["admin", "gerente"] },

@@ -85,6 +85,13 @@ export async function POST(req: Request) {
       titulo: `📦 Traspaso TR-${id} llegó incompleto`, cuerpo: `De ${o} a ${d} · recibió ${yo.nombre}`, url: "/traspasos" }));
   }
 
+  if (tipo === "pedido_proveedor") {
+    const { data: p } = await sb.from("pedidos_proveedor").select("id,estatus,proveedor,factura").eq("id", id).single();
+    if (!p || p.estatus !== "con_diferencias") return NextResponse.json({ ok: true, enviados: 0 });
+    return NextResponse.json(await notificar("pedido_diferencias", String(id), {
+      titulo: `📦 Pedido de ${p.proveedor} llegó con diferencias`, cuerpo: `PP-${id}${p.factura ? ` · factura ${p.factura}` : ""} · recibió ${yo.nombre}`, url: "/pedidos" }));
+  }
+
   if (tipo === "cita_nueva" || tipo === "no_asistio") {
     const { data: c } = await sb.from("citas").select("id,inicio,estatus,cliente_nombre,servicio,facialista_id,creado_por,ubicaciones(nombre)").eq("id", id).single();
     if (!c || (tipo === "no_asistio" && c.estatus !== "no_asistio")) return NextResponse.json({ ok: true, enviados: 0 });

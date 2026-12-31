@@ -28,6 +28,7 @@ const GRUPOS: { nombre: string; items: Item[] }[] = [
   { nombre: "Mercancía", items: [
     { href: "/inventario", txt: "Inventario", ver: "todos" },
     { href: "/traspasos", txt: "Traspasos", ver: "gerente_gus" },
+    { href: "/pedidos", txt: "Pedidos de proveedor", ver: "todos" },
     { href: "/proyecciones", txt: "Proyecciones y pedidos", ver: "todos" },
   ] },
   { nombre: "Operación", items: [

@@ -10,6 +10,7 @@ const EVENTOS: { id: string; txt: string; roles: string[]; personal?: boolean }[
   { id: "sin_abrir", txt: "Sucursales sin abrir a las 11:30", roles: ["admin", "gerente"] },
   { id: "tester_abierto", txt: "Tester abierto (con foto)", roles: ["admin", "gerente"] },
   { id: "traspaso_diferencias", txt: "Traspaso recibido con faltantes", roles: ["admin", "gerente"] },
+  { id: "pedido_diferencias", txt: "Pedido de proveedor con diferencias", roles: ["admin"] },
   { id: "cita_nueva", txt: "Cita de facial nueva", roles: ["gerente"], personal: true },
   { id: "no_asistio", txt: "Cliente que no asistió a su cita", roles: ["gerente"], personal: true },
   { id: "apartado_liquidado", txt: "Cuando un cliente tuyo liquida su apartado", roles: [], personal: true },

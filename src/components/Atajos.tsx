@@ -11,8 +11,13 @@ type Atajo = { href: string; txt: string; sub?: string; principal?: boolean; avi
 export default function Atajos({ porRecibir = 0, compacto = false }: { porRecibir?: number; compacto?: boolean }) {
   const { usuario, turno, ubicacion } = useSesion();
   const [pendAut, setPendAut] = useState(0);
+  const [pendPed, setPendPed] = useState(0);
   const rol = usuario?.rol || "";
   const veAut = ["admin", "gerente", "operaciones"].includes(rol);
+  useEffect(() => {
+    if (rol !== "logistica") return;
+    supabase.rpc("pedidos_lista", { p_estatus: "por_recibir" }).then(({ data }) => setPendPed(((data as unknown[]) || []).length));
+  }, [rol]);
 
   useEffect(() => {
     if (!veAut) return;
@@ -76,6 +81,7 @@ export default function Atajos({ porRecibir = 0, compacto = false }: { porRecibi
   } else if (rol === "logistica") {
     lista = [
       { href: "/traspasos", txt: "Traspasos", sub: "Mandar mercancía", principal: true },
+      { href: "/pedidos", txt: "Pedidos de proveedor", sub: "Recibir lo que llega", aviso: pendPed },
       { href: "/inventario", txt: "Inventario", sub: "Piezas por sucursal" },
       { href: "/proyecciones", txt: "Proyecciones y pedidos", sub: "Qué mandar y qué pedir" },
       { href: "/checador", txt: "Checador", sub: "Mi entrada y salida" },
