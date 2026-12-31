@@ -31,8 +31,10 @@ asesor, gerente, admin (Tom, Yuval), rrhh, logistica (Gus, `asigna_mercancia`), 
 - **70 a 74: corridas** (`supabase/instalar_70_a_77.sql` trae las ocho juntas).
 - **78 (ventas solo con contraseña): corrida (31-dic).** `buscar_ventas` solo para administración. Se quitó «Mis ventas» del menú: los asesores ven las suyas en Mi STG.
 - **79 (teléfonos): corrida (31-dic).** Cada asesor ve solo sus clientes (y los compartidos) y solo sus ventas con ellos; en Caja, Agenda y recibos el teléfono sale tapado. RPCs `buscar_cliente`, `cliente_nuevo`, `contacto_de_venta`, `telefono_de_cita`.
-- **80 (candado en tablas `clientes` y `citas`): correr DESPUÉS de publicar**, cuando las cajas ya tengan la versión nueva.
-- Siguiente número libre: **81**.
+- **80 (candado en `clientes`): corrida (31-dic).** Una pantalla sin refrescar que intente dar de alta avisa que presionen F5.
+- **81 (teléfono en `citas`): corrida (31-dic).**
+- **82 (Agenda): pendiente, falta el OK de Tom.** Desde la 68 nadie puede agendar desde la Agenda (`permission denied for function cabina_estado`); el CRM sí.
+- Siguiente número libre: **83**.
 
 Resumen de las últimas:
 - 59 solo piso abre/cierra día · 60–62 vender/abonar/cancelar sin día (flag) · 63–64 `recibos_seguimiento` (admin, operaciones, call center) · 65 call center ve asesores en Clientes · 66 Tablero de Operaciones (pods, metas empresa 750k/1M/1.35M semanal, semáforo, asesores, notas).

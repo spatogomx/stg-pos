@@ -77,3 +77,13 @@ test("clientes: cada asesor ve solo los suyos y los compartidos; los teléfonos 
   await t.como("ana"); await assert.rejects(t.db.query("select telefono from citas"), /permission denied/); assert.equal((await t.db.query("select id,cliente_nombre from citas where id=$1", [cita])).rows.length, 1);
   assert.deepEqual(await t.uno("select telefono_de_cita($1)", [cita]), { tapado: "•••••• 2222", telefono: null }); await t.como("adm"); assert.equal((await t.uno("select telefono_de_cita($1)", [cita])).telefono, "5520002222");
 });
+test("candados: una pantalla vieja avisa que refresque, y la agenda sigue agendando y cambiando citas", async () => {
+  await t.como("ana");
+  await assert.rejects(t.db.query("insert into clientes (nombre,telefono) values ('Vieja','5599998888') returning id"), /refresca la página/);
+  const c = await t.rpc("cliente_nuevo", "Nueva", "Ruta", "5599997777", "n@r.co");
+  const id = (await t.db.query("insert into citas (ubicacion_id,cabina,inicio,cliente_id,cliente_nombre) values ($1,1,now()+interval '50 days',$2,'Nueva Ruta') returning id", [t.isla, c.id])).rows[0].id;
+  assert.equal((await t.db.query("update citas set estatus='confirmada' where id=$1 returning id,estatus", [id])).rows[0].estatus, "confirmada");
+  await t.abrir(1000); await t.como("ana");
+  await t.rpc("registrar_venta", t.venta({ cliente_id: c.id, cliente_nombre: c.nombre }));
+  assert.equal((await t.db.query("select telefono from clientes where id=$1", [c.id])).rows[0].telefono, "5599997777", "ya es su clienta");
+});
