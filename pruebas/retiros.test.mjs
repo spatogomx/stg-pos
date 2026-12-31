@@ -57,3 +57,18 @@ test("retiros: diciembre es prueba, respeta la hoja y no toca enero ni la concil
   assert.equal(await conc("2026-12-01"), undefined); assert.equal((await mes()).pendientes.length, antes);
   await t.como("gina"); await assert.rejects(t.rpc("retiros_mes", "2026-12-01"), /Solo administración/); await assert.rejects(t.db.query("select * from retiros_efectivo_dia"), /permission denied/);
 });
+test("retiros: cerrar y reabrir el mismo día da un solo sobre con la suma", async () => {
+  await t.raiz();
+  await cierre(sat, "2027-01-06", 300, { divisas: { USD: 10 } }); await cierre(sat, "2027-01-06", 450, { divisas: { USD: 5 } });
+  await cierre(sat, "2027-01-07", 200); await cierre(sat, "2027-01-07", 0, { auto: true });
+  await cierre(sat, "2027-01-08", 0); await cierre(sat, "2027-01-08", 0, { auto: true });
+  await cierre(sat, "2027-01-09", 100); await cierre(sat, "2027-01-09", 0, { abierto: true });
+  const v = await t.uno("select id from ventas where codigo = 'DIC-1'");
+  await cierre(sat, "2026-12-28", 0); await cierre(sat, "2026-12-28", 0); await t.db.query("insert into pagos (venta_id, ubicacion_id, metodo, monto, fecha) values ($1,$2,'efectivo',100,'2026-12-28 13:00-06')", [v, sat]);
+  const m = await mes(), de = (dia) => m.sobres.filter((s) => s.dia === dia && s.ubicacion_id === sat);
+  for (const d of ["2027-01-06", "2027-01-07", "2027-01-08", "2027-01-09"]) assert.equal(de(d).length, 1, d);
+  assert.equal(Number(de("2027-01-06")[0].monto), 750); assert.equal(Number(de("2027-01-06")[0].divisas.USD), 15);
+  assert.equal(Number(de("2027-01-07")[0].monto), 200); assert.equal(de("2027-01-08")[0].monto, null, "falta el monto"); assert.equal(de("2027-01-09")[0].cerrado, false); assert.equal(de("2027-01-09")[0].monto, null);
+  const d = (await t.rpc("retiros_mes", "2026-12-01")).sobres.filter((s) => s.dia === "2026-12-28" && s.ubicacion_id === sat); assert.equal(d.length, 1); assert.equal(Number(d[0].monto), 100);
+  await marcar([c("2027-01-06", sat)], "recibido"); assert.equal(Number((await sobre("2027-01-06", sat)).recibido), 750);
+});

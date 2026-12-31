@@ -24,11 +24,12 @@ asesor, gerente, admin (Tom, Yuval), rrhh, logistica (Gus, `asigna_mercancia`), 
 `usuarios.vende_sin_turno` = Tom, Yuval y Joseph venden en cualquier sucursal sin abrir día. Solo asesores y gerentes abren/cierran día.
 
 ## Migraciones (carpeta `supabase/`)
-- **Todas corridas hasta la 69** (Tom lo confirmó el 30-dic, 23:43).
-- **76 (diciembre en modo prueba): escrita y probada, FALTA correrla.** Etapas de la hoja de Drive (37 «Recibido», sin montos), efectivo cobrado en STG POS y total por día del reporte del mes (1 al 18). Falta el efectivo por sucursal y día de MasterPOS. No toca `conciliaciones` ni enero.
-- **75 (bitácora de retiros): escrita y probada, FALTA correrla.** Tabla `retiros` + RPC `retiros_mes`, `retiros_marcar`, `retiros_historia` (solo admin). Pantalla `/retiros` en Administración, desde el 1-ene-2027. Etapas y colores salen de la hoja de Drive «BITACORA DE RETIRO»: en sucursal, no retirado, retirado (Gus / Yuval / otro), recibido, robo confirmado. El monto sale de `turnos.retiro`; lo recibido pasa a `conciliaciones` (efectivo).
-- **70 a 74: escritas y probadas, FALTA que Tom las corra** (`supabase/instalar_70_a_76.sql` trae las siete juntas). La app funciona igual sin ellas: lo nuevo no aparece.
-- Siguiente número libre: **77**.
+- **Todas corridas hasta la 77** (31-dic; 70 a 75 las corrió Tom, 76 y 77 se aplicaron por la conexión de Supabase con su permiso). Los interruptores siguen apagados.
+- **77:** un solo sobre por sucursal y día aunque se cierre y reabra (suma los cierres).
+- **76 (diciembre en modo prueba): corrida.** Etapas de la hoja de Drive (37 «Recibido», sin montos), efectivo cobrado en STG POS y total por día del reporte del mes (1 al 18). Falta el efectivo por sucursal y día de MasterPOS. No toca `conciliaciones` ni enero.
+- **75 (bitácora de retiros): corrida.** Tabla `retiros` + RPC `retiros_mes`, `retiros_marcar`, `retiros_historia` (solo admin). Pantalla `/retiros` en Administración, desde el 1-ene-2027. Etapas y colores salen de la hoja de Drive «BITACORA DE RETIRO»: en sucursal, no retirado, retirado (Gus / Yuval / otro), recibido, robo confirmado. El monto sale de `turnos.retiro`; lo recibido pasa a `conciliaciones` (efectivo).
+- **70 a 74: corridas** (`supabase/instalar_70_a_77.sql` trae las ocho juntas).
+- Siguiente número libre: **78**.
 
 Resumen de las últimas:
 - 59 solo piso abre/cierra día · 60–62 vender/abonar/cancelar sin día (flag) · 63–64 `recibos_seguimiento` (admin, operaciones, call center) · 65 call center ve asesores en Clientes · 66 Tablero de Operaciones (pods, metas empresa 750k/1M/1.35M semanal, semáforo, asesores, notas).
