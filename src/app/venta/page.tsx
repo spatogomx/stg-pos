@@ -27,6 +27,7 @@ export default function Venta() {
   const [productos, setProductos] = useState<Producto[]>([]);
   const [asesores, setAsesores] = useState<Asesor[]>([]);
   const [q, setQ] = useState("");
+  const [marca, setMarca] = useState("");
   const [lineas, setLineas] = useState<Linea[]>([]);
   const [ficha, setFicha] = useState<Producto | null>(null);
   const cerrarFicha = useCallback(() => setFicha(null), []);
@@ -95,9 +96,11 @@ export default function Venta() {
 
   const filtrados = useMemo(() => {
     const s = q.trim().toLowerCase();
-    const base = s ? productos.filter((p) => p.nombre.toLowerCase().includes(s) || p.sku.includes(s)) : productos;
+    const porMarca = marca ? productos.filter((p) => (p.proveedor || "Otros") === marca) : productos;
+    const base = s ? porMarca.filter((p) => p.nombre.toLowerCase().includes(s) || p.sku.includes(s)) : porMarca;
     return [...base].sort((a, b) => Number(b.existencia > 0) - Number(a.existencia > 0) || a.nombre.localeCompare(b.nombre));
-  }, [q, productos]);
+  }, [q, productos, marca]);
+  const marcas = useMemo(() => [...new Set(productos.map((p) => p.proveedor || "Otros"))].sort(), [productos]);
 
   const total = lineas.reduce((s, l) => s + (Number(l.precio) || 0) * l.cantidad, 0);
   const cobrado = Math.round(pagos.reduce((s, p) => s + pesosDe(p), 0) * 100) / 100;
@@ -239,7 +242,10 @@ export default function Venta() {
           productos={productos.filter((p) => p.lleva_tester && !p.es_paquete).map((p) => ({ id: p.id, nombre: p.nombre, cantidad: p.existencia }))} />}
         <Tarjeta titulo="Productos">
           <input className={inputCls} placeholder="Busca por nombre o SKU" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
-          <p className="mt-2 text-xs text-stone-500">{productos.length} productos de {ubicacion.nombre}</p>
+          {marcas.length > 1 && <div className="mt-2 flex flex-wrap gap-1.5">
+            {["", ...marcas].map((m) => <button key={m || "todas"} onClick={() => setMarca(m)} className={`rounded-full px-3 py-1 text-xs ${marca === m ? "bg-carbon text-oro-claro" : "border border-linea bg-white"}`}>{m || "Todas las marcas"}</button>)}
+          </div>}
+          <p className="mt-2 text-xs text-stone-500">{filtrados.length === productos.length ? `${productos.length} productos de ${ubicacion.nombre}` : `${filtrados.length} de ${productos.length} productos`}</p>
           <div className="mt-3 grid max-h-[27rem] grid-cols-2 content-start gap-1.5 overflow-auto pr-1 lg:grid-cols-3">
             {filtrados.map((p) => (
               <button key={p.id} onClick={() => setFicha(p)} title={p.nombre}

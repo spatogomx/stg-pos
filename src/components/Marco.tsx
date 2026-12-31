@@ -121,7 +121,9 @@ export default function Marco({ children }: { children: ReactNode }) {
           {!enCelular && (["asesor", "gerente"].includes(usuario.rol) || (usuario.vende_sin_turno && usuario.rol !== "admin")) && <Link href="/venta" className={`rounded-full px-4 py-1.5 text-sm font-semibold ring-1 transition ${path === "/venta" ? "bg-oro text-carbon ring-oro" : "bg-oro/15 text-oro-claro ring-oro/50 hover:bg-oro hover:text-carbon"}`}>Caja</Link>}
           <nav className="flex flex-wrap items-center gap-1 text-sm">
             {(() => {
-              const activo = (h: string) => path === h || (h !== "/" && path.startsWith(h + "/"));
+              // Una ruta "abuela" (/piso) no se marca si hay una más específica en el menú (/piso/equipo)
+              const todas = GRUPOS.flatMap((g) => g.items.map((m) => m.href));
+              const activo = (h: string) => path === h || (h !== "/" && path.startsWith(h + "/") && !todas.some((o) => o !== h && o.startsWith(h + "/") && (path === o || path.startsWith(o + "/"))));
               const grupos = (usuario.rol === "admin" ? [...GRUPOS].sort((a, b) => (b.nombre === "Reportes" ? 1 : 0) - (a.nombre === "Reportes" ? 1 : 0)) : GRUPOS).map((g) => ({ ...g, items: g.items.filter((m) => puedeVer(m.ver, m) && (!enCelular || enCel(m.href)) && (m.href !== "/videos" || enCelular)) })).filter((g) => g.items.length);
               const liga = (m: Item, enLista = false) => (
                 <Link key={m.href + m.txt} href={m.href}
