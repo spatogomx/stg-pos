@@ -34,7 +34,8 @@ asesor, gerente, admin (Tom, Yuval), rrhh, logistica (Gus, `asigna_mercancia`), 
 - **80 (candado en `clientes`): corrida (31-dic).** Una pantalla sin refrescar que intente dar de alta avisa que presionen F5.
 - **81 (teléfono en `citas`): corrida (31-dic).**
 - **82 (Agenda): pendiente, falta el OK de Tom.** Desde la 68 nadie puede agendar desde la Agenda (`permission denied for function cabina_estado`); el CRM sí.
-- Siguiente número libre: **83**.
+- **83 (Operaciones solo en teléfono): pendiente, falta el OK de Tom.** Joseph sigue como `asesor` + `ve_operaciones`; `mi_rol()` devuelve `operaciones` solo si la sesión viene de un teléfono que Tom/Yuval autorizaron en Usuarios. En una caja es asesor (Recibos ya no muestra todas las sucursales ahí).
+- Siguiente número libre: **84**.
 
 Resumen de las últimas:
 - 59 solo piso abre/cierra día · 60–62 vender/abonar/cancelar sin día (flag) · 63–64 `recibos_seguimiento` (admin, operaciones, call center) · 65 call center ve asesores en Clientes · 66 Tablero de Operaciones (pods, metas empresa 750k/1M/1.35M semanal, semáforo, asesores, notas).

@@ -1,9 +1,10 @@
 "use client";
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from "react";
 import { supabase } from "./supabase";
+import { entrarEquipo } from "./equipoOperaciones";
 import { conTiempo, esFallaDeRed, guardarCopia, leerCopia } from "./sinInternet";
 
-export type Usuario = { id: string; usuario: string; nombre: string; rol: "asesor" | "gerente" | "admin" | "rrhh" | "logistica" | "cc_asesor" | "cc_gerente" | "operaciones"; nivel: string; esquema: string; asigna_mercancia?: boolean; ve_comisiones?: boolean; ve_pl?: boolean; crm_rol?: "agente" | "jefe" | null; cambiar_contrasena?: boolean; encargada_cabinas?: boolean; vende_sin_turno?: boolean; ve_rh?: boolean };
+export type Usuario = { id: string; usuario: string; nombre: string; rol: "asesor" | "gerente" | "admin" | "rrhh" | "logistica" | "cc_asesor" | "cc_gerente" | "operaciones"; nivel: string; esquema: string; asigna_mercancia?: boolean; ve_comisiones?: boolean; ve_pl?: boolean; crm_rol?: "agente" | "jefe" | null; cambiar_contrasena?: boolean; encargada_cabinas?: boolean; vende_sin_turno?: boolean; ve_rh?: boolean; ve_operaciones?: boolean };
 export type Ubicacion = { id: number; nombre: string; tipo: string };
 export type Turno = { id: number; efectivo_inicial: number; abierto: string } | null;
 
@@ -51,6 +52,8 @@ export function SesionProvider({ children }: { children: ReactNode }) {
     const { data: u, error: eu } = await conTiempo(supabase.from("usuarios").select("*")
       .eq("auth_id", s.session.user.id).single(), ms);
     if (eu && (!navigator.onLine || esFallaDeRed(eu)) && conCopia(s.session.user.id)) return;
+    // Operaciones solo en su teléfono autorizado; en cualquier computadora sigue como asesor. La base aplica lo mismo.
+    if (u?.ve_operaciones && u.rol === "asesor" && await entrarEquipo().catch(() => "nuevo") === "autorizado") u.rol = "operaciones";
     setUsuario((u as Usuario) || null);
     const [{ data: ub }, { data: fs }] = await Promise.all([supabase.from("ubicaciones").select("id,nombre,tipo").eq("activa", true).order("id"), supabase.rpc("funciones_activas")]);
     const f = (fs as Funciones) || {};

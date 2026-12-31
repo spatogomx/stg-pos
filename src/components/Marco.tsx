@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
 import { useSesion } from "@/lib/sesion";
+import { esTelefono } from "@/lib/equipoOperaciones";
 import Logo from "./Logo";
 import AyudaSeccion from "./AyudaSeccion";
 import SinInternet from "./SinInternet";
@@ -96,6 +97,12 @@ export default function Marco({ children }: { children: ReactNode }) {
       return;
     }
     if (path !== "/") return;
+    if (usuario.rol === "operaciones" && esTelefono()) {   // la primera vez abre en su tablero; después "Más" sí llega a Inicio
+      let visto = false;
+      try { visto = sessionStorage.getItem("stg_inicio_op") === "1"; sessionStorage.setItem("stg_inicio_op", "1"); } catch {}
+      if (!visto) router.replace("/operaciones");
+      return;
+    }
     const ini = inicioDe(usuario.rol, !!ubicacion);
     if (ini !== "/") router.replace(ini);
   }, [usuario, path, ubicacion, router]);
@@ -110,6 +117,7 @@ export default function Marco({ children }: { children: ReactNode }) {
   const SOLO_CAJA = ["/venta", "/turno"];
   const enCel = (r: string) => EN_CELULAR.includes(r) || (libreEnCelular && !SOLO_CAJA.includes(r));
   const permitidaEnCelular = enCel(path);
+  const opCel = enCelular && usuario.rol === "operaciones";   // Operaciones en el teléfono: su propia vista, con botones abajo
 
   const esGerente = esGerenteRol(usuario.rol) || usuario.rol === "rrhh" || usuario.rol === "logistica";
   const extra = { crm: !!usuario.crm_rol, comisiones: !!usuario.ve_comisiones, pl: !!usuario.ve_pl, asignaMercancia: !!usuario.asigna_mercancia, enSucursal: !!ubicacion, rh: !!usuario.ve_rh, vende: !!usuario.vende_sin_turno };
@@ -119,6 +127,12 @@ export default function Marco({ children }: { children: ReactNode }) {
   const puedeVer = (q: Quien, m?: Item) => !m || (!apagada(m.href) && puedeEntrar(usuario.rol, m.href, extra) && (q !== "comisionista" || usuario.rol !== "cc_gerente") && !(m.href === "/ventas" && q === "admin" && usuario.rol !== "admin"));
   return (
     <div className="min-h-screen">
+      {opCel ? (
+        <header className="flex items-center justify-between bg-carbon px-4 py-2.5 text-stone-200">
+          <Link href="/operaciones"><Logo claro /></Link>
+          <div className="flex items-center gap-4 text-sm"><Link href="/notificaciones" title="Notificaciones" className={`rounded-full px-2 py-1 ${path === "/notificaciones" ? "bg-oro" : ""}`}>🔔</Link><button onClick={salir} className="text-stone-400">Salir</button></div>
+        </header>
+      ) : (
       <header className="bg-carbon text-stone-200">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3">
           <Link href={usuario.rol === "admin" ? "/dashboard" : "/"}><Logo claro /></Link>
@@ -166,8 +180,9 @@ export default function Marco({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
+      )}
       <SinInternet />
-      <main className="mx-auto max-w-7xl p-5">
+      <main className={opCel ? "p-4 pb-28" : "mx-auto max-w-7xl p-5"}>
         {enCelular && !permitidaEnCelular ? (
           <div className="mx-auto max-w-sm rounded-2xl border border-linea bg-white p-6 text-center">
             <div className="font-serif text-2xl">La caja se usa en laptop o tablet</div>
@@ -201,8 +216,14 @@ export default function Marco({ children }: { children: ReactNode }) {
             <p className="mt-2 text-sm text-stone-600">Entraste con la contraseña temporal. Entra a Mi STG con ella y crea la tuya; después ya puedes usar todo.</p>
             <Link href="/mi-stg" className="mt-4 inline-block rounded-xl bg-carbon px-6 py-3 font-medium text-oro-claro">Ir a Mi STG</Link>
           </div>
-        ) : <><AyudaSeccion path={path} />{children}</>}
+        ) : <>{!opCel && <AyudaSeccion path={path} />}{children}</>}
       </main>
+      {opCel && (
+        <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-linea bg-white pb-[env(safe-area-inset-bottom)] text-center text-xs">
+          {[["/operaciones", "Tablero"], ["/recibos", "Recibos"], ["/autorizaciones", "Autorizar"], ["/rh", "Asistencia"], ["/", "Más"]].map(([h, n]) => (
+            <Link key={h} href={h} className={`border-t-2 py-4 ${path === h ? "border-oro font-semibold text-carbon" : "border-transparent text-stone-500"}`}>{n}</Link>))}
+        </nav>
+      )}
     </div>
   );
 }

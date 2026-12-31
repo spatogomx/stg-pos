@@ -11,6 +11,7 @@ import MetaEnVivo from "@/components/MetaEnVivo";
 import { autoImprimir, setAutoImprimir } from "@/lib/impresora";
 import { hoyMX } from "@/lib/fmt";
 import Recibir, { type Traspaso } from "@/components/RecibirMercancia";
+import { PedirEquipo } from "@/components/EquipoOperaciones";
 import Atajos from "@/components/Atajos";
 
 export default function Inicio() {
@@ -96,9 +97,10 @@ export default function Inicio() {
 
   return (
     <div className="space-y-4">
-      {!ubicacion && sucursal}
+      {!ubicacion && usuario?.rol !== "operaciones" && sucursal}
       <h1 className="font-serif text-4xl">Hola, {usuario?.nombre}</h1>
       <Atajos porRecibir={porRecibir.length} />
+      <PedirEquipo />
       {msgMerc && <Aviso tipo={msgMerc.t}>{msgMerc.m}</Aviso>}
       {ubicacion && porRecibir.length > 0 && (
         <div id="por-recibir" className="space-y-2">

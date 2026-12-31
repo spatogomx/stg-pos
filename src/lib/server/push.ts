@@ -50,12 +50,12 @@ export async function notificar(evento: string, ref: string, payload: Payload, p
   if (dup) return { enviados: 0, repetido: true };
 
   const def = EVENTOS[evento];
-  const { data: us } = await sb.from("usuarios").select("id,rol").eq("activo", true);
+  const { data: us } = await sb.from("usuarios").select("*").eq("activo", true);
   const { data: prefs } = await sb.from("notif_prefs").select("usuario_id,activo").eq("evento", evento);
   const pref = new Map((prefs || []).map((p) => [p.usuario_id, p.activo]));
   // Le llega si su rol lo recibe o si el aviso es "suyo", y no lo apagó en sus preferencias
   const destinatarios = (us || [])
-    .filter((u) => (def.roles.includes(u.rol) || personales.includes(u.id)) && (pref.get(u.id) ?? true))
+    .filter((u) => (def.roles.includes(u.rol) || (u.ve_operaciones && def.roles.includes("operaciones")) || personales.includes(u.id)) && (pref.get(u.id) ?? true))
     .map((u) => u.id);
   if (destinatarios.length === 0) return { enviados: 0 };
 

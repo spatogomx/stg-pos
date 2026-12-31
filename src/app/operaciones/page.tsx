@@ -144,7 +144,13 @@ export default function Operaciones() {
         {/* 2. Sucursales */}
         <Tarjeta titulo="Sucursales y centros comerciales">
           <p className="mb-2 text-xs text-stone-500">Mínimo a hoy = la meta del mes de cada sucursal repartida en los días que van de la semana. Rojo: debajo del 80% · Amarillo: 80–99% · Verde: 100% o más.</p>
-          <div className="overflow-x-auto"><table className="w-full text-sm">
+          <ul className="divide-y divide-linea sm:hidden">{t.sucursales.map((s) => <li key={s.id} className="py-3">
+            <div className="flex items-center gap-2"><span className={`h-3 w-3 shrink-0 rounded-full ${semaforo(s.avance)}`} /><b className="font-medium">{s.nombre}</b><b className="ml-auto">{$(s.venta)}</b></div>
+            <div className="mt-1 flex justify-between text-sm text-stone-500"><span>{s.avance === null ? "Sin meta" : `${s.avance}% de ${$(s.minimo_a_hoy || 0)}`}</span><Var v={pct(s.venta, s.venta_ant)} /></div>
+            <div className="text-sm text-stone-500">{s.tickets} tickets{s.ticket_promedio ? ` de ${$(s.ticket_promedio)}` : ""}{s.apartados_saldo ? ` · Por cobrar ${$(s.apartados_saldo)}` : ""}</div>
+            {(s.apartados_vencidos || 0) + (s.apartados_30 || 0) > 0 && <div className="text-sm text-[#a33a2b]">Apartados: {s.apartados_vencidos || 0} vencidos, {s.apartados_30 || 0} de más de 30 días</div>}
+          </li>)}</ul>
+          <div className="hidden overflow-x-auto sm:block"><table className="w-full text-sm">
             <thead className="text-left text-xs uppercase tracking-wide text-stone-500"><tr><th className="p-2"></th><th className="p-2">Sucursal</th><th className="p-2 text-right">Venta</th><th className="p-2 text-right">Mínimo a hoy</th><th className="p-2 text-right">Avance</th><th className="p-2 text-right">Vs sem. ant.</th><th className="p-2 text-right">Tickets</th><th className="p-2 text-right">Ticket prom.</th><th className="p-2 text-right">Apartados nuevos</th><th className="p-2 text-right">Por cobrar</th><th className="p-2 text-right">Vencidos / +30 días</th></tr></thead>
             <tbody>{t.sucursales.map((s) => <tr key={s.id} className="border-t border-linea">
               <td className="p-2"><span className={`inline-block h-3 w-3 rounded-full ${semaforo(s.avance)}`} /></td>
@@ -210,7 +216,13 @@ export default function Operaciones() {
         {/* 4. Asesores */}
         <Tarjeta titulo="Asesores de la semana" accion={<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={soloRiesgo} onChange={(ev) => setSoloRiesgo(ev.target.checked)} /> Solo candidatos a strike</label>}>
           <p className="mb-2 text-xs text-stone-500">Candidato a strike: va debajo de lo que debería llevar de su meta semanal a hoy, o tiene 2+ días checados sin registrar demos. Retardo: entrada después de las 11:10.</p>
-          <div className="overflow-x-auto"><table className="w-full text-sm">
+          <ul className="divide-y divide-linea sm:hidden">{asesores.map((a) => <li key={a.id} className="py-3">
+            <div className="flex gap-2"><b className="font-medium">{a.nombre}</b><b className={`ml-auto ${a.riesgo_venta ? "text-[#a33a2b]" : ""}`}>{$(a.venta)}</b></div>
+            <div className="flex justify-between gap-2 text-sm text-stone-500"><span>{[a.nivel, a.sucursal].filter(Boolean).join(" · ")}</span>{!!a.esperado && <span>debería llevar {$(a.esperado)}</span>}</div>
+            <div className="text-sm text-stone-500">{a.demos} demos{a.conversion !== null ? ` · ${a.conversion}% conversión` : ""} · {a.dias} días{a.pendientes ? ` · ${a.pendientes} por escribir` : ""}</div>
+            {(a.dias_sin_registro > 0 || a.retardos > 0) && <div className="text-sm text-[#a33a2b]">{[a.dias_sin_registro > 0 && `${a.dias_sin_registro} días sin registro`, a.retardos > 0 && `${a.retardos} retardos`].filter(Boolean).join(" · ")}</div>}
+          </li>)}</ul>
+          <div className="hidden overflow-x-auto sm:block"><table className="w-full text-sm">
             <thead className="text-left text-xs uppercase tracking-wide text-stone-500"><tr><th className="p-2">#</th><th className="p-2">Asesor</th><th className="p-2 text-right">Venta</th><th className="p-2 text-right">Debería llevar</th><th className="p-2 text-right">Demos</th><th className="p-2 text-right">Conversión</th><th className="p-2 text-right">Ticket</th><th className="p-2 text-right">Días</th><th className="p-2 text-right">Sin registro</th><th className="p-2 text-right">Retardos</th><th className="p-2 text-right">Horas</th><th className="p-2 text-right">Clientes por escribir</th></tr></thead>
             <tbody>{asesores.map((a, i) => <tr key={a.id} className={`border-t border-linea ${a.riesgo_venta || a.riesgo_registro ? "bg-[#fbf1ef]" : ""}`}>
               <td className="p-2 text-stone-400">{i + 1}</td>

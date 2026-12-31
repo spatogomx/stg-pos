@@ -70,8 +70,14 @@ export default function Atajos({ porRecibir = 0, compacto = false }: { porRecibi
       { href: "/seguimiento-recibos", txt: "Seguimiento", sub: "Apartados por cobrar" },
       { href: "/traspasos", txt: "Traspasos", sub: "Mercancía entre sucursales" },
       { href: "/usuarios", txt: "Usuarios", sub: "Altas, bajas y accesos" },
+      { href: "/clientes", txt: "Clientes", sub: "Historial y contacto" },
+      { href: "/inventario", txt: "Inventario", sub: "Piezas por sucursal" },
+      { href: "/metricas", txt: "Métricas", sub: "Resultados del equipo" },
+      { href: "/pedidos", txt: "Pedidos de proveedor", sub: "Lo que viene en camino" },
+      { href: "/agenda", txt: "Agenda", sub: "Citas de faciales" },
+      { href: "/checador", txt: "Checador", sub: "Mi entrada y salida" },
+      { href: "/mi-stg", txt: "Mi STG", sub: "Mis ventas y comisiones" },
     ];
-    if (usuario.vende_sin_turno) lista.push({ href: "/venta", txt: "Caja", sub: ubicacion ? `Vender en ${ubicacion.nombre}` : "Elige sucursal abajo" });
   } else if (rol === "rrhh") {
     lista = [
       { href: "/rh", txt: "Asistencia", sub: "Entradas, comidas y salidas", principal: true },

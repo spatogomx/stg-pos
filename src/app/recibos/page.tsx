@@ -9,8 +9,8 @@ import DetalleVenta, { VentaRow } from "@/components/DetalleVenta";
 export default function Recibos() {
   const { ubicacion, usuario, ubicaciones } = useSesion();
   const esAsesor = usuario?.rol === "asesor";
-  // Tom, Yuval y Joseph (y administración/operaciones) ven los recibos de todas las sucursales sin cambiar de sucursal
-  const global = !!usuario && (["admin", "operaciones"].includes(usuario.rol) || !!usuario.vende_sin_turno);
+  // Administración y Operaciones ven todas las sucursales (Joseph, solo en su teléfono autorizado; en una caja, la de esa sucursal)
+  const global = !!usuario && ["admin", "operaciones"].includes(usuario.rol);
   const [filtro, setFiltro] = useState<string>("todas");
   const [q, setQ] = useState("");
   const [dia, setDia] = useState(hoyMX());

@@ -14,7 +14,7 @@ create schema auth; create schema extensions; create schema storage; create sche
 create table auth.users (id uuid primary key default gen_random_uuid(), email text, encrypted_password text, updated_at timestamptz, created_at timestamptz default now(), raw_user_meta_data jsonb);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('prueba.uid', true), '')::uuid $$;
 create function auth.role() returns text language sql stable as $$ select 'authenticated'::text $$;
-create function auth.jwt() returns jsonb language sql stable as $$ select '{}'::jsonb $$;
+create function auth.jwt() returns jsonb language sql stable as $$ select jsonb_build_object('session_id', nullif(current_setting('prueba.sesion', true), '')) $$;
 create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
 create table storage.objects (id uuid default gen_random_uuid(), bucket_id text, name text, owner uuid);
 alter table storage.objects enable row level security;
