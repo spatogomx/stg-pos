@@ -11,6 +11,7 @@ import MetaEnVivo from "@/components/MetaEnVivo";
 import { autoImprimir, setAutoImprimir } from "@/lib/impresora";
 import { hoyMX } from "@/lib/fmt";
 import Recibir, { type Traspaso } from "@/components/RecibirMercancia";
+import Atajos from "@/components/Atajos";
 
 export default function Inicio() {
   const { usuario, ubicaciones, ubicacion, elegirUbicacion, turno } = useSesion();
@@ -57,9 +58,7 @@ export default function Inicio() {
     })();
   }, [turno]);
 
-  return (
-    <div className="space-y-4">
-      <h1 className="font-serif text-4xl">Hola, {usuario?.nombre}</h1>
+  const sucursal = (<>
       <Tarjeta titulo="Sucursal de esta computadora">
         {ubicacion ? (
           <div>
@@ -89,21 +88,28 @@ export default function Inicio() {
           </>
         )}
       </Tarjeta>
-      {msgMerc && <Aviso tipo={msgMerc.t}>{msgMerc.m}</Aviso>}
-      {ubicacion && porRecibir.length > 0 && (
-        <div className="space-y-2">
-          <h2 className="font-serif text-2xl">Mercancía por recibir ({porRecibir.length})</h2>
-          <Recibir lista={porRecibir} onListo={(m) => { setMsgMerc(m); setRev((r) => r + 1); }} />
-        </div>
-      )}
       {ubicacion && libre && <Tarjeta titulo="Impresora de tickets de esta computadora">
         <label className="flex items-center gap-2"><input type="checkbox" checked={auto} onChange={(e) => { setAuto(e.target.checked); setAutoImprimir(e.target.checked); }} /> Imprimir el recibo automáticamente al cobrar</label>
         <p className="mt-1 text-xs text-stone-500">Solo afecta a esta computadora. Para que salga sin ventana de impresión, Chrome debe abrirse con el acceso directo de caja (modo impresión directa).</p>
       </Tarjeta>}
+    </>);
+
+  return (
+    <div className="space-y-4">
+      {!ubicacion && sucursal}
+      <h1 className="font-serif text-4xl">Hola, {usuario?.nombre}</h1>
+      <Atajos porRecibir={porRecibir.length} />
+      {msgMerc && <Aviso tipo={msgMerc.t}>{msgMerc.m}</Aviso>}
+      {ubicacion && porRecibir.length > 0 && (
+        <div id="por-recibir" className="space-y-2">
+          <h2 className="font-serif text-2xl">Mercancía por recibir ({porRecibir.length})</h2>
+          <Recibir lista={porRecibir} onListo={(m) => { setMsgMerc(m); setRev((r) => r + 1); }} />
+        </div>
+      )}
       {ubicacion && <div><MetaEnVivo ubicacionId={ubicacion.id} /><Link href="/meta" className="mt-1 inline-block text-xs text-stone-500 underline">Ver en pantalla completa</Link></div>}
       {ubicacion && (
         <Tarjeta titulo={turno ? "Día abierto" : "El día no está abierto"}>
-          {!turno && <p className="mb-3 text-stone-600">Para vender hay que abrir el día y contar el efectivo inicial.</p>}
+          {!turno && <p className="text-stone-600">Para vender hay que abrir el día y contar el efectivo inicial: toca «Abrir el día» arriba.</p>}
           {resumen && (
             <div className="mb-4 grid grid-cols-3 gap-3 text-center">
               <div><div className="font-serif text-4xl font-semibold">{$(resumen.cobrado)}</div><div className="text-sm text-stone-500">Cobrado hoy</div></div>
@@ -111,18 +117,9 @@ export default function Inicio() {
               <div><div className="font-serif text-4xl font-semibold">{resumen.apartados}</div><div className="text-sm text-stone-500">Apartados nuevos</div></div>
             </div>
           )}
-          <div className="flex flex-wrap gap-2">
-            {turno ? (
-              <>
-                <Link href="/venta" className="rounded-xl bg-carbon px-6 py-3.5 font-medium text-oro-claro">Nueva venta</Link>
-                <Link href="/apartados" className="rounded-xl border border-linea bg-white px-6 py-3.5 font-medium">Abonar a un apartado</Link>
-              </>
-            ) : (
-              <Link href="/turno" className="rounded-xl bg-carbon px-6 py-3.5 font-medium text-oro-claro">Abrir el día</Link>
-            )}
-          </div>
         </Tarjeta>
       )}
+      {ubicacion && sucursal}
     </div>
   );
 }

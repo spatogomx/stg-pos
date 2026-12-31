@@ -42,6 +42,14 @@ export default function Venta() {
   const [waUrl, setWaUrl] = useState<string | null>(null);
   const [anticipoPct, setAnticipoPct] = useState(1);
   const [verTester, setVerTester] = useState(false);
+  // Desde Inicio: "Abrir tester" llega directo a esta pestaña
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("tester")) setVerTester(true); }, []);
+  // Ventas en espera: el asesor guarda el carrito para atender a otra clienta y lo recupera después (como "pausar venta" de MasterPOS)
+  type Espera = { t: number; cliente: Cliente | null; comentarios: string; lineas: { id: number; cantidad: number; precio: string }[] };
+  const claveEspera = ubicacion ? `stg_espera_${ubicacion.id}` : "";
+  const [espera, setEspera] = useState<Espera[]>([]);
+  useEffect(() => { if (!claveEspera) return; try { setEspera(JSON.parse(localStorage.getItem(claveEspera) || "[]")); } catch { setEspera([]); } }, [claveEspera]);
+  const guardarEspera = (l: Espera[]) => { setEspera(l); try { localStorage.setItem(claveEspera, JSON.stringify(l)); } catch {} };
   const tcs = useTiposCambio();
   const tcDe = (p: Pago): TipoCambio | undefined => (p.moneda && p.moneda !== "MXN" ? tcs.find((t) => t.moneda === p.moneda) : undefined);
   // Monto en pesos de cada pago (los de otra moneda se convierten al tipo de cambio de la casa)
@@ -198,9 +206,26 @@ export default function Venta() {
     <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
       <div className="space-y-4">
         {!turno && <Aviso tipo="info">Vendes en <b>{ubicacion?.nombre}</b> sin día abierto: la venta descuenta inventario y cuenta para comisiones, pero no entra a ningún corte de caja. El efectivo lo guardas tú.</Aviso>}
-        <div className="flex gap-2">
+        {espera.length > 0 && !verTester && (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl bg-crema px-3 py-2 text-sm">
+            <span className="text-stone-600">En espera:</span>
+            {espera.map((e) => (
+              <span key={e.t} className="flex items-center gap-1 rounded-full bg-white px-3 py-1 ring-1 ring-linea">
+                <button className="font-medium" onClick={() => {
+                  if (lineas.length && !confirm("Tienes productos en el carrito. ¿Cambiarlos por la venta en espera? (los de ahora se pierden)")) return;
+                  const ls = e.lineas.map((x) => { const pr = productos.find((pp) => pp.id === x.id); return pr ? { p: pr, cantidad: x.cantidad, precio: x.precio } : null; }).filter(Boolean) as Linea[];
+                  setLineas(ls); setCliente(e.cliente); setComentarios(e.comentarios);
+                  guardarEspera(espera.filter((y) => y.t !== e.t));
+                }}>{e.cliente?.nombre || "Sin cliente"} · {e.lineas.reduce((a, x) => a + x.cantidad, 0)} pz · {new Date(e.t).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" })}</button>
+                <button className="px-1 text-stone-400 hover:text-[#7a2e22]" title="Descartar" onClick={() => { if (confirm("¿Descartar esta venta en espera?")) guardarEspera(espera.filter((y) => y.t !== e.t)); }}>✕</button>
+              </span>))}
+          </div>)}
+        <div className="flex flex-wrap gap-2">
           <button onClick={() => setVerTester(false)} className={`rounded-full px-4 py-1.5 text-sm ${!verTester ? "bg-carbon text-oro-claro" : "border border-linea bg-white"}`}>Venta</button>
           <button onClick={() => setVerTester(true)} className={`rounded-full px-4 py-1.5 text-sm ${verTester ? "bg-carbon text-oro-claro" : "border border-linea bg-white"}`}>Abrir tester</button>
+          {lineas.length > 0 && !verTester && <button className="ml-auto rounded-full border border-linea bg-white px-4 py-1.5 text-sm" title="Guarda este carrito para atender a otra clienta"
+            onClick={() => { guardarEspera([...espera, { t: Date.now(), cliente, comentarios, lineas: lineas.map((l) => ({ id: l.p.id, cantidad: l.cantidad, precio: l.precio })) }]);
+              setLineas([]); setCliente(null); setComentarios(""); }}>⏸ Poner en espera</button>}
         </div>
         {verTester && <AbrirTester ubicacionId={ubicacion.id} onCambio={() => setRecarga((r) => r + 1)}
           productos={productos.filter((p) => p.lleva_tester && !p.es_paquete).map((p) => ({ id: p.id, nombre: p.nombre, cantidad: p.existencia }))} />}

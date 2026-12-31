@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useSesion } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
 import { errorTexto } from "@/lib/fmt";
@@ -19,6 +19,9 @@ export default function Inventario() {
   const puedeAsignar = !!usuario?.asigna_mercancia;
   const [pendientes, setPendientes] = useState(0);
   const [msg, setMsg] = useState<{ t: "error" | "ok"; m: string } | null>(null);
+  // Mermas y daños: producto roto, caducado o perdido (como "Demos/Daños" de MasterPOS)
+  const puedeMerma = ["admin", "gerente", "operaciones", "logistica"].includes(usuario?.rol || "");
+  const [merma, setMerma] = useState<{ id: number; n: string; motivo: string; nota: string } | null>(null);
 
   const cargar = useCallback(async () => {
     if (!ubicacion) return;
@@ -44,6 +47,17 @@ export default function Inventario() {
     const { error } = await supabase.rpc("quitar_producto", { p_ubic: ubicacion.id, p_prod: f.producto_id });
     if (error) return setMsg({ t: "error", m: errorTexto(error) });
     setMsg({ t: "ok", m: `${f.productos.nombre} ya no se vende en ${ubicacion.nombre}` }); cargar();
+  };
+  const guardarMerma = async (f: Fila) => {
+    if (!merma) return;
+    const n = Number(merma.n);
+    if (!n || n < 1) return setMsg({ t: "error", m: "Escribe cuántas piezas." });
+    if (n > f.cantidad) return setMsg({ t: "error", m: `Solo hay ${f.cantidad} piezas de ${f.productos.nombre}.` });
+    if (!merma.motivo) return setMsg({ t: "error", m: "Elige el motivo." });
+    if (merma.nota.trim().length < 5) return setMsg({ t: "error", m: "Explica brevemente qué pasó (para que quede en la bitácora)." });
+    const { error } = await supabase.rpc("registrar_merma", { p_ubic: ubicacion.id, p_prod: f.producto_id, p_cant: n, p_tipo: "merma", p_com: `${merma.motivo}: ${merma.nota.trim()}` });
+    if (error) return setMsg({ t: "error", m: errorTexto(error) });
+    setMsg({ t: "ok", m: `Merma registrada: ${n} de ${f.productos.nombre}. Ya se descontó del inventario.` }); setMerma(null); cargar();
   };
   // Los asesores solo ven testers
   if (usuario?.rol === "asesor") return (
@@ -81,11 +95,22 @@ export default function Inventario() {
       <Tarjeta titulo={`Existencias · ${ubicacion.nombre}`} accion={<input className={inputBase + " w-56"} placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />}>
         <table className="w-full text-sm">
           <thead><tr className="text-left text-stone-500"><th>Producto</th><th>SKU</th><th>Marca</th><th className="text-right">Piezas</th></tr></thead>
-          <tbody>{vista.map((f) => (
-            <tr key={f.producto_id} className="border-t"><td className="py-1">{f.productos.nombre}</td><td>{f.productos.sku}</td><td>{f.productos.proveedor}</td>
+          <tbody>{vista.map((f) => (<Fragment key={f.producto_id}>
+            <tr className="border-t"><td className="py-1">{f.productos.nombre}</td><td>{f.productos.sku}</td><td>{f.productos.proveedor}</td>
               <td className={`text-right font-medium ${f.cantidad < 0 ? "text-[#7a2e22]" : ""}`}>{f.cantidad}</td>
+              {puedeMerma && <td className="text-right"><button className="text-xs text-stone-500 underline" onClick={() => setMerma(merma?.id === f.producto_id ? null : { id: f.producto_id, n: "1", motivo: "", nota: "" })}>Merma</button></td>}
               {puedeAsignar && <td className="text-right"><button className="text-xs text-stone-400 hover:text-[#7a2e22]" onClick={() => quitarProducto(f)}>Quitar</button></td>}</tr>
-          ))}</tbody>
+            {merma?.id === f.producto_id && <tr><td colSpan={6} className="bg-crema p-3">
+              <div className="grid gap-2 sm:grid-cols-[6rem_12rem_1fr_auto] sm:items-end">
+                <label className="text-xs text-stone-500">Piezas<input className={inputCls} inputMode="numeric" value={merma.n} onChange={(e) => setMerma({ ...merma, n: e.target.value.replace(/\D/g, "") })} /></label>
+                <label className="text-xs text-stone-500">Motivo<select className={inputCls} value={merma.motivo} onChange={(e) => setMerma({ ...merma, motivo: e.target.value })}>
+                  <option value="">Elige…</option>{["Dañado / roto", "Caducado", "Defecto de fábrica", "Se usó para demostración", "Faltante / extravío", "Otro"].map((m) => <option key={m}>{m}</option>)}</select></label>
+                <label className="text-xs text-stone-500">¿Qué pasó?<input className={inputCls} value={merma.nota} onChange={(e) => setMerma({ ...merma, nota: e.target.value })} placeholder="Ej. se cayó y se rompió el frasco" /></label>
+                <div className="flex gap-2"><Btn onClick={() => guardarMerma(f)}>Registrar</Btn><Btn tipo="secundario" onClick={() => setMerma(null)}>Cancelar</Btn></div>
+              </div>
+              <p className="mt-1 text-xs text-stone-500">Se descuenta del inventario y queda en la bitácora con tu nombre. Tom y Yuval la ven en el Tablero de Operaciones.</p>
+            </td></tr>}
+          </Fragment>))}</tbody>
         </table>
       </Tarjeta>
     </div>

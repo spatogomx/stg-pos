@@ -6,6 +6,7 @@ import { $, hoyMX, METODOS } from "@/lib/fmt";
 import { Tarjeta, Aviso, inputBase, Btn } from "@/components/ui";
 import { Pastel } from "@/components/Graficas";
 import Historico from "./Historico";
+import Atajos from "@/components/Atajos";
 
 type D = {
   por_sucursal: { nombre: string; zona: string; total: number; subtotal: number; tickets: number }[];
@@ -56,6 +57,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-4">
+      <Atajos compacto />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-wrap items-center gap-4">
           <h1 className="font-serif text-4xl">Dashboard</h1>
