@@ -5,7 +5,8 @@ import { EnviarReciboDeVenta } from "@/components/EnviarRecibo";
 import Link from "next/link";
 import { useSesion } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
-import { $, METODOS, errorTexto, terminalGuardada, hoyMX, masDias, diaLargo, nuevaClave } from "@/lib/fmt";
+import { $, METODOS, errorTexto, terminalGuardada, hoyMX, masDias, diaLargo, nuevaClave, soloMonto } from "@/lib/fmt";
+import FacialCortesia, { type Cortesia } from "./FacialCortesia";
 import TarjetaCobro from "@/components/TarjetaCobro";
 import { Btn, Tarjeta, Aviso, inputCls } from "@/components/ui";
 import BuscarCliente, { Cliente } from "@/components/BuscarCliente";
@@ -19,7 +20,7 @@ import Sugerencias from "./Sugerencias";
 import { conTiempo, esFallaDeRed, guardarCopia, guardarPendiente, leerCopia, type Pendiente } from "@/lib/sinInternet";
 import { useTiposCambio, aPesos, cubrir, fmtDivisa, fmtTc, type TipoCambio } from "@/lib/divisas";
 
-type Producto = { id: number; sku: string; nombre: string; proveedor: string | null; precio_minimo: number; precio_lista: number; existencia: number; imagen_url: string | null; es_paquete: boolean; lleva_tester?: boolean };
+type Producto = { id: number; sku: string; nombre: string; proveedor: string | null; precio_minimo: number; precio_lista: number; existencia: number; imagen_url: string | null; es_paquete: boolean; lleva_tester?: boolean; es_servicio?: boolean };
 type Linea = { p: Producto; cantidad: number; precio: string };
 type Asesor = { id: string; nombre: string };
 type Pago = { metodo: string; monto: string; ultimos4: string; terminal: string; msi: number; moneda?: string; recibido?: string };
@@ -40,16 +41,17 @@ export default function Venta() {
   const [limite, setLimite] = useState(() => masDias(30));
   const [pagos, setPagos] = useState<Pago[]>([{ metodo: "tarjeta_credito", monto: "", ultimos4: "", terminal: terminalGuardada(), msi: 0 }]);
   const [comentarios, setComentarios] = useState("");
+  const [cortesia, setCortesia] = useState<Cortesia | null>(null);
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
-  const [hecho, setHecho] = useState<{ id: number; codigo: string; total: number; pagado: number; tipo: string; conAsesor: boolean; limite?: string | null } | null>(null);
+  const [hecho, setHecho] = useState<{ id: number; codigo: string; total: number; pagado: number; tipo: string; conAsesor: boolean; limite?: string | null; aviso?: string } | null>(null);
   const [waUrl, setWaUrl] = useState<string | null>(null);
   const [anticipoPct, setAnticipoPct] = useState(1);
   const [verTester, setVerTester] = useState(false);
   // Desde Inicio: "Abrir tester" llega directo a esta pestaña
   useEffect(() => { if (new URLSearchParams(window.location.search).get("tester")) setVerTester(true); }, []);
   // Ventas en espera: el asesor guarda el carrito para atender a otra clienta y lo recupera después (como "pausar venta" de MasterPOS)
-  type Espera = { t: number; cliente: Cliente | null; comentarios: string; lineas: { id: number; cantidad: number; precio: string }[] };
+  type Espera = { t: number; cliente: Cliente | null; comentarios: string; cortesia?: Cortesia | null; lineas: { id: number; cantidad: number; precio: string }[] };
   const claveEspera = ubicacion ? `stg_espera_${ubicacion.id}` : "";
   const [espera, setEspera] = useState<Espera[]>([]);
   useEffect(() => { if (!claveEspera) return; try { setEspera(JSON.parse(localStorage.getItem(claveEspera) || "[]")); } catch { setEspera([]); } }, [claveEspera]);
@@ -61,7 +63,7 @@ export default function Venta() {
   const [recarga, setRecarga] = useState(0);
   // Clave única del cobro: si se va el internet y vuelven a tocar "Cobrar", el servidor no duplica la venta
   const claveCobro = useRef("");
-  useEffect(() => { claveCobro.current = ""; }, [lineas, pagos, tipo, cliente, reparto]);
+  useEffect(() => { claveCobro.current = ""; }, [lineas, pagos, tipo, cliente, reparto, cortesia]);
 
   useEffect(() => {
     if (!ubicacion) return;
@@ -70,7 +72,7 @@ export default function Venta() {
       const copia = "caja_" + ubicacion.id;
       const usarCopia = () => { const c = leerCopia<{ productos: Producto[]; asesores: Asesor[]; anticipo: number }>(copia); if (c) { setProductos(c.productos); setAsesores(c.asesores); setAnticipoPct(c.anticipo); } };
       if (!navigator.onLine) return usarCopia();
-      const { data: ps } = await conTiempo(supabase.from("productos").select("id,sku,nombre,proveedor,precio_minimo,precio_lista,imagen_url,es_paquete,lleva_tester").eq("activo", true).order("nombre"), 12_000);
+      const { data: ps } = await conTiempo(supabase.from("productos").select("id,sku,nombre,proveedor,precio_minimo,precio_lista,imagen_url,es_paquete,lleva_tester,es_servicio").eq("activo", true).order("nombre"), 12_000);
       if (!ps) return usarCopia();
       const { data: inv } = await supabase.from("inventario").select("producto_id,cantidad").eq("ubicacion_id", ubicacion.id);
       // Solo la mercancía asignada a esta sucursal; los paquetes aparecen si la sucursal tiene todos sus productos
@@ -107,7 +109,7 @@ export default function Venta() {
     const s = q.trim().toLowerCase();
     const porMarca = marca ? productos.filter((p) => (p.proveedor || "Otros") === marca) : productos;
     const base = s ? porMarca.filter((p) => p.nombre.toLowerCase().includes(s) || p.sku.includes(s)) : porMarca;
-    return [...base].sort((a, b) => Number(b.existencia > 0) - Number(a.existencia > 0) || a.nombre.localeCompare(b.nombre));
+    return [...base].sort((a, b) => Number(b.existencia > 0 || !!b.es_servicio) - Number(a.existencia > 0 || !!a.es_servicio) || a.nombre.localeCompare(b.nombre));
   }, [q, productos, marca]);
   const marcas = useMemo(() => [...new Set(productos.map((p) => p.proveedor || "Otros"))].sort(), [productos]);
 
@@ -123,7 +125,7 @@ export default function Venta() {
   const autValida = aut?.estatus === "aprobada" && autTotal !== null && total >= autTotal - 0.01;
   const pedirAutorizacion = async () => {
     setError("");
-    if (comentarios.trim().length < 3) return setError("Escribe en comentarios el motivo para pedir la autorización");
+    if (comentarios.trim().length < 3) return setError("Escribe en comentarios el motivo del precio: es lo que ve el gerente para autorizar");
     try {
       setAutTotal(total);
       await pedirAut("bajo_minimo", ubicacion!.id, { total, minimo: minimoGlobal, diferencia: -extra, comentarios: comentarios.trim(),
@@ -135,7 +137,7 @@ export default function Venta() {
   if (!turno && !usuario?.vende_sin_turno) return <Aviso tipo="info">El día no está abierto. <Link className="underline" href="/turno">Abrir el día</Link></Aviso>;
 
   const nuevaVenta = () => {
-    setHecho(null); setWaUrl(null); setLineas([]); setCliente(null); setTipo("venta"); setLimite(masDias(30)); setComentarios("");
+    setHecho(null); setWaUrl(null); setLineas([]); setCliente(null); setTipo("venta"); setLimite(masDias(30)); setComentarios(""); setCortesia(null);
     setPagos([{ metodo: "tarjeta_credito", monto: "", ultimos4: "", terminal: terminalGuardada(), msi: 0 }]); setReparto(repartoInicial());
   };
 
@@ -161,6 +163,8 @@ export default function Venta() {
           {hecho.tipo === "apartado" && <div>Pendiente: <b className="text-red-700">{$(hecho.total - hecho.pagado)}</b></div>}
           {hecho.tipo === "apartado" && hecho.limite && <div>Liquidar a más tardar: <b>{diaLargo(hecho.limite)}</b></div>}
         </div>
+        {hecho.aviso && <div className="mt-3"><Aviso tipo="error">{hecho.aviso}</Aviso></div>}
+        {cortesia && <p className="mt-3 rounded-lg bg-crema px-3 py-2 text-sm">{cortesia.cantidad === 1 ? "1 facial" : `${cortesia.cantidad} faciales`} de cortesía{cortesia.fecha ? ` · tentativa ${diaLargo(cortesia.fecha)}` : ""}. <Link className="underline" href="/agenda">Apartar la hora en la Agenda</Link></p>}
         <p className="mt-3 text-sm text-stone-500">Dale el código al cliente: con él (o con su teléfono) se busca para abonar.</p>
         <div className="mt-4 flex flex-wrap gap-2">
           {waUrl && <a href={waUrl} target="_blank" rel="noreferrer" className="rounded-xl bg-[#1f7a4d] px-4 py-2.5 font-medium text-white">Enviar indicaciones por WhatsApp</a>}
@@ -201,7 +205,8 @@ export default function Venta() {
     if (extra < 0 && !autValida) return setError("Este precio necesita autorización del gerente.");
     if (reparto.length === 0) return setError("Elige al asesor de la venta");
     if (Math.round(sumaPct * 100) !== 10000) return setError("El reparto entre asesores debe sumar 100%");
-    if (comentarios.trim().length < 3) return setError("Escribe los comentarios de la venta");
+    if (cortesia && !cliente) return setError("Elige al cliente para darle su facial de cortesía");
+    if (cortesia?.fecha && cortesia.fecha < hoyMX()) return setError("La fecha tentativa del facial ya pasó");
     if (tipo === "apartado" && !cliente) return setError("Los apartados necesitan cliente (para poder localizarlo después)");
     if (tipo === "apartado" && (!limite || limite < hoyMX())) return setError("Pon la fecha límite para liquidar el apartado");
     if (pagos.some((p) => p.metodo.startsWith("tarjeta") && Number(p.monto) > 0 && p.ultimos4.length !== 4)) return setError("Captura los últimos 4 dígitos de la tarjeta");
@@ -211,7 +216,7 @@ export default function Venta() {
     const cuerpo = {
       ubicacion_id: ubicacion.id, tipo, comentarios: comentarios.trim(),
       cliente_id: cliente?.id ?? null, cliente_nombre: cliente?.nombre ?? null,
-      items: lineas.map((l) => ({ producto_id: l.p.id, cantidad: l.cantidad, precio_unitario: Number(l.precio) })),
+      facial_cortesia: cortesia, items: lineas.map((l) => ({ producto_id: l.p.id, cantidad: l.cantidad, precio_unitario: Number(l.precio) })),
       asesores: reparto.map((r) => ({ usuario_id: r.id, porcentaje: Number(r.pct) })),
       pagos: pagos.filter((p) => Number(p.monto) > 0).map((p) => { const t = tcDe(p); return { metodo: p.metodo, monto: pesosDe(p), ultimos4: p.ultimos4,
         terminal: p.metodo.startsWith("tarjeta") ? p.terminal : null, msi: p.metodo === "tarjeta_credito" ? p.msi : 0,
@@ -239,8 +244,9 @@ export default function Venta() {
     claveCobro.current = "";
     const d = data as { id: number; codigo: string; total: number; pagado: number };
     avisar("venta", d.id);
-    if (tipo === "apartado") { const r = await supabase.rpc("fijar_fecha_limite", { p_venta: d.id, p_fecha: limite }); if (r.error) setError("El apartado quedó registrado, pero no se guardó la fecha límite: " + errorTexto(r.error)); }
-    setHecho({ ...d, tipo, conAsesor: reparto.length > 0, limite: tipo === "apartado" ? limite : null }); limpiarAut(); setAutTotal(null);
+    let aviso = "";
+    if (tipo === "apartado") { const r = await supabase.rpc("fijar_fecha_limite", { p_venta: d.id, p_fecha: limite }); if (r.error) aviso = ("El apartado quedó registrado, pero no se guardó la fecha límite: " + errorTexto(r.error)); }
+    setHecho({ ...d, tipo, conAsesor: reparto.length > 0, limite: tipo === "apartado" ? limite : null, aviso }); limpiarAut(); setAutTotal(null);
     if (autoImprimir()) imprimirRecibo(d.id);
     if (cliente?.telefono) mensajeIndicaciones(cliente.nombre, lineas.map((l) => l.p.id)).then(async (m) => {
       if (!m) return;
@@ -262,7 +268,7 @@ export default function Venta() {
                 <button className="font-medium" onClick={() => {
                   if (lineas.length && !confirm("Tienes productos en el carrito. ¿Cambiarlos por la venta en espera? (los de ahora se pierden)")) return;
                   const ls = e.lineas.map((x) => { const pr = productos.find((pp) => pp.id === x.id); return pr ? { p: pr, cantidad: x.cantidad, precio: x.precio } : null; }).filter(Boolean) as Linea[];
-                  setLineas(ls); setCliente(e.cliente); setComentarios(e.comentarios);
+                  setLineas(ls); setCliente(e.cliente); setComentarios(e.comentarios); setCortesia(e.cortesia ?? null);
                   guardarEspera(espera.filter((y) => y.t !== e.t));
                 }}>{e.cliente?.nombre || "Sin cliente"} · {e.lineas.reduce((a, x) => a + x.cantidad, 0)} pz · {new Date(e.t).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" })}</button>
                 <button className="px-1 text-stone-400 hover:text-[#7a2e22]" title="Descartar" onClick={() => { if (confirm("¿Descartar esta venta en espera?")) guardarEspera(espera.filter((y) => y.t !== e.t)); }}>✕</button>
@@ -272,8 +278,8 @@ export default function Venta() {
           <button onClick={() => setVerTester(false)} className={`rounded-full px-4 py-1.5 text-sm ${!verTester ? "bg-carbon text-oro-claro" : "border border-linea bg-white"}`}>Venta</button>
           <button onClick={() => setVerTester(true)} className={`rounded-full px-4 py-1.5 text-sm ${verTester ? "bg-carbon text-oro-claro" : "border border-linea bg-white"}`}>Abrir tester</button>
           {lineas.length > 0 && !verTester && <button className="ml-auto rounded-full border border-linea bg-white px-4 py-1.5 text-sm" title="Guarda este carrito para atender a otra clienta"
-            onClick={() => { guardarEspera([...espera, { t: Date.now(), cliente, comentarios, lineas: lineas.map((l) => ({ id: l.p.id, cantidad: l.cantidad, precio: l.precio })) }]);
-              setLineas([]); setCliente(null); setComentarios(""); }}>⏸ Poner en espera</button>}
+            onClick={() => { guardarEspera([...espera, { t: Date.now(), cliente, comentarios, cortesia, lineas: lineas.map((l) => ({ id: l.p.id, cantidad: l.cantidad, precio: l.precio })) }]);
+              setLineas([]); setCliente(null); setComentarios(""); setCortesia(null); }}>⏸ Poner en espera</button>}
         </div>
         {verTester && <AbrirTester ubicacionId={ubicacion.id} onCambio={() => setRecarga((r) => r + 1)}
           productos={productos.filter((p) => p.lleva_tester && !p.es_paquete).map((p) => ({ id: p.id, nombre: p.nombre, cantidad: p.existencia }))} />}
@@ -294,7 +300,7 @@ export default function Venta() {
                   <span className="line-clamp-2 text-xs font-medium leading-tight text-carbon">{p.es_paquete && <span className="mr-1 rounded bg-oro/20 px-1 py-px text-[9px] uppercase tracking-wider text-oro-oscuro">Paquete</span>}{p.nombre}</span>
                   <span className="mt-0.5 flex items-baseline justify-between gap-1">
                     <span className="text-sm font-semibold tabular-nums text-oro-oscuro">{$(p.precio_lista)}</span>
-                    <span className={`text-[11px] tabular-nums ${p.existencia > 0 ? "text-stone-500" : "text-[#7a2e22]"}`}>{p.existencia} pz</span>
+                    <span className={`text-[11px] tabular-nums ${p.existencia > 0 || p.es_servicio ? "text-stone-500" : "text-[#7a2e22]"}`}>{p.es_servicio ? "Servicio" : `${p.existencia} pz`}</span>
                   </span>
                 </span>
               </button>
@@ -310,12 +316,12 @@ export default function Venta() {
                   const regalo = Number(l.precio) === 0 && l.precio.trim() !== "";
                   return (
                     <tr key={l.p.id} className="border-t align-top">
-                      <td className="py-2">{l.p.nombre}{l.cantidad > l.p.existencia && <div className="text-xs font-medium text-[#7a2e22]">En sistema hay {Math.max(0, l.p.existencia)}. Revisa que sí lo tengas físicamente.</div>}
+                      <td className="py-2">{l.p.nombre}{!l.p.es_servicio && l.cantidad > l.p.existencia && <div className="text-xs font-medium text-[#7a2e22]">En sistema hay {Math.max(0, l.p.existencia)}. Revisa que sí lo tengas físicamente.</div>}
                         <div className="text-xs text-stone-400">Lista {$(l.p.precio_lista)}{regalo && <span className="ml-2 rounded bg-oro/20 px-1.5 py-0.5 uppercase tracking-wider text-oro-oscuro">Regalo</span>}</div></td>
                       <td className="py-2"><input className="w-14 rounded border px-1 py-1" inputMode="numeric" value={l.cantidad}
                         onChange={(e) => setLineas(lineas.map((x, j) => j === i ? { ...x, cantidad: Math.max(1, Number(e.target.value.replace(/\D/g, "")) || 1) } : x))} /></td>
                       <td className="py-2"><input className="w-32 rounded border px-2 py-1" inputMode="decimal" value={l.precio}
-                        onChange={(e) => setLineas(lineas.map((x, j) => j === i ? { ...x, precio: e.target.value } : x))} />
+                        onChange={(e) => setLineas(lineas.map((x, j) => j === i ? { ...x, precio: soloMonto(e.target.value) } : x))} />
                         <button className="mt-1 block text-xs text-stone-500 underline" onClick={() => setLineas(lineas.map((x, j) => j === i ? { ...x, precio: regalo ? String(x.p.precio_lista) : "0" } : x))}>{regalo ? "Quitar regalo" : "Marcar regalo"}</button></td>
                       <td className="py-2 text-right">{$((Number(l.precio) || 0) * l.cantidad)}</td>
                       <td className="py-2 text-right"><button className="text-red-600" onClick={() => setLineas(lineas.filter((_, j) => j !== i))}>✕</button></td>
@@ -372,21 +378,21 @@ export default function Venta() {
                     {tcs.map((t) => <option key={t.moneda} value={`efectivo:${t.moneda}`}>Efectivo {t.moneda}</option>)}
                   </select>
                   <input className="w-28 rounded border px-2 py-1 text-right" placeholder={tcDe(p) ? `${tcDe(p)!.simbolo} monto` : "Monto"} inputMode="decimal" value={p.monto}
-                    onChange={(e) => setPagos(pagos.map((x, j) => j === i ? { ...x, monto: e.target.value } : x))} />
+                    onChange={(e) => setPagos(pagos.map((x, j) => j === i ? { ...x, monto: soloMonto(e.target.value) } : x))} />
                   {pagos.length > 1 && <button className="text-red-600" onClick={() => setPagos(pagos.filter((_, j) => j !== i))}>✕</button>}
                 </div>
                 {tcDe(p) && (() => { const t = tcDe(p)!; const cubre = Number(p.monto) || 0; const rec = Number(p.recibido) || 0;
                   return <div className="mt-2 rounded bg-[#f3ece0] px-2 py-1.5 text-sm">
                     <div className="flex justify-between"><span>{fmtDivisa(cubre, t.simbolo)} a {fmtTc(t.casa)}</span><b>{$(aPesos(cubre, t.casa))}</b></div>
                     <label className="mt-1 flex items-center justify-between gap-2 text-xs text-stone-600">Billete(s) recibido(s) {t.moneda}
-                      <input className="w-24 rounded border bg-white px-2 py-0.5 text-right" inputMode="decimal" value={p.recibido || ""} onChange={(e) => setPagos(pagos.map((x, j) => j === i ? { ...x, recibido: e.target.value } : x))} /></label>
+                      <input className="w-24 rounded border bg-white px-2 py-0.5 text-right" inputMode="decimal" value={p.recibido || ""} onChange={(e) => setPagos(pagos.map((x, j) => j === i ? { ...x, recibido: soloMonto(e.target.value) } : x))} /></label>
                     {rec > cubre && <div className="mt-1 flex justify-between text-xs"><span>Cambio en pesos</span><b>{$(aPesos(rec - cubre, t.casa))}</b></div>}
                     {rec > 0 && rec < cubre && <div className="mt-1 text-xs text-red-700">Lo recibido no alcanza.</div>}
                   </div>; })()}
                 {p.metodo === "efectivo" && !tcDe(p) && Number(p.monto) > 0 && (() => { const rec = Number(p.recibido) || 0; return (
                   <div className="mt-2 rounded bg-[#f3ece0] px-2 py-1.5 text-sm">
                     <label className="flex items-center justify-between gap-2 text-xs text-stone-600">¿Con cuánto paga? (opcional)
-                      <input className="w-24 rounded border bg-white px-2 py-0.5 text-right" inputMode="decimal" value={p.recibido || ""} onChange={(e) => setPagos(pagos.map((x, j) => j === i ? { ...x, recibido: e.target.value } : x))} /></label>
+                      <input className="w-24 rounded border bg-white px-2 py-0.5 text-right" inputMode="decimal" value={p.recibido || ""} onChange={(e) => setPagos(pagos.map((x, j) => j === i ? { ...x, recibido: soloMonto(e.target.value) } : x))} /></label>
                     {rec > Number(p.monto) && <div className="mt-1 flex justify-between"><span>Cambio a entregar</span><b className="text-lg">{$(rec - Number(p.monto))}</b></div>}
                     {rec > 0 && rec < Number(p.monto) && <div className="mt-1 text-xs text-red-700">Lo que da no alcanza para este pago.</div>}
                   </div>); })()}
@@ -408,7 +414,8 @@ export default function Venta() {
             <div className="flex justify-between"><span>Cobrado</span><b>{$(cobrado)}</b></div>
             <div className="flex justify-between"><span>{tipo === "apartado" ? "Queda pendiente" : "Falta"}</span><b className={total - cobrado > 0.009 ? "text-red-700" : ""}>{$(Math.max(0, total - cobrado))}</b></div>
           </div>
-          <textarea className={inputCls + " mt-3"} rows={2} placeholder="Comentarios de la venta (obligatorio)" value={comentarios} onChange={(e) => setComentarios(e.target.value)} />
+          <FacialCortesia v={cortesia} onCambio={setCortesia} />
+          <textarea className={inputCls + " mt-3"} rows={2} placeholder={extra < 0 ? "Motivo del precio, para el gerente" : "Comentarios (opcional)"} value={comentarios} onChange={(e) => setComentarios(e.target.value)} />
           {error && <div className="mt-3"><Aviso tipo="error">{error}</Aviso></div>}
           {lineas.length > 0 && extra < 0 && (
             <div className="mt-3 space-y-2">
@@ -416,7 +423,7 @@ export default function Venta() {
                 : <EstadoAutorizacion aut={aut} onOtra={() => { limpiarAut(); setAutTotal(null); }} />}
               {aut?.estatus === "aprobada" && !autValida && <p className="text-xs text-[#7a2e22]">El total cambió después de la autorización. Pide otra.</p>}
             </div>)}
-          {lineas.length > 0 && (() => { const falta = [reparto.length === 0 && "elegir asesor", comentarios.trim().length < 3 && "escribir comentarios",
+          {lineas.length > 0 && (() => { const falta = [reparto.length === 0 && "elegir asesor", cortesia && !cliente && tipo !== "apartado" && "elegir cliente para el facial",
               tipo === "apartado" && !cliente && "elegir cliente", tipo === "venta" && total - cobrado > 0.009 && `cobrar ${$(total - cobrado)}`,
               tipo === "apartado" && cobrado < anticipoMin && "poner el anticipo", extra < 0 && !autValida && "autorización del gerente"].filter(Boolean);
             return falta.length > 0 && <p className="mt-3 rounded-lg bg-[#f6e7e3] px-3 py-2 text-sm text-[#7a2e22]">Para cobrar falta: {falta.join(" · ")}</p>; })()}

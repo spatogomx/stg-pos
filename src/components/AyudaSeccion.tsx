@@ -23,6 +23,7 @@ const AYUDAS: Record<string, Ayuda> = {
     "Elige siempre al asesor o asesores de la venta; sin asesor no se puede cobrar.",
     "Si el precio está debajo del permitido, el sistema pide autorización del gerente.",
     "Con tarjeta: elige la terminal (Mercado Pago o Zettle) y los meses sin intereses que eligió el cliente, igual que en la terminal.",
+    "Facial de cortesía: enciéndelo en el cobro, di cuántos, si es sencillo o doble y la fecha tentativa. Queda en la Agenda para apartar la hora.",
     "Apartado: el cliente deja un anticipo y se pone la fecha límite para liquidar (30 días si no cambias nada). Sale en su ticket.",
     "¿Paga en dólares o euros? Elige \"Efectivo USD\" o \"Efectivo EUR\", captura la cantidad en esa moneda y el sistema la convierte. El cambio se da en pesos; al cerrar el día esos billetes se cuentan aparte.",
   ] },
@@ -34,6 +35,7 @@ const AYUDAS: Record<string, Ayuda> = {
   ] },
   "/agenda": { titulo: "Agenda de faciales", puntos: [
     "Aquí se agendan y consultan las citas de faciales de la sucursal.",
+    "«Cortesías por agendar» son los faciales que se regalaron en la caja y todavía no tienen hora: toca Agendar y luego un espacio libre.",
     "Registra cada cita con el teléfono del cliente para que quede en su historial.",
     "Colores: amarillo = sin facialista (la atiende un asesor de isla), beige = VIP, gris = bloqueada.",
     "Solo la encargada de cabinas (Claudia) configura facialista y día de descanso de cada cabina, y bloquea cabinas, en \"Cabinas y bloqueos\".",

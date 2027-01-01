@@ -23,6 +23,9 @@ export const METODOS: Record<string, string> = {
   migracion: "Histórico MasterPOS",
 };
 
+// Lo que se teclea en un monto: acepta "1,000" o "$1,000" y se queda con 1000
+export const soloMonto = (s: string) => s.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1");
+
 export const errorTexto = (e: unknown) => {
   const m = (e as { message?: string })?.message || String(e);
   return m.replace(/^.*?ERROR:\s*/, "");

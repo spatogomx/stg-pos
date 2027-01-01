@@ -3,7 +3,7 @@ import { sinIdentificarse } from "@/lib/permisos";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSesion } from "@/lib/sesion";
 import Identidad, { BarraQuien, type Quien } from "@/components/Identidad";
-import { $, METODOS, errorTexto, terminalGuardada, diaLargo, hoyMX, nuevaClave } from "@/lib/fmt";
+import { $, METODOS, errorTexto, terminalGuardada, diaLargo, hoyMX, nuevaClave, soloMonto } from "@/lib/fmt";
 import TarjetaCobro from "@/components/TarjetaCobro";
 import { Btn, Tarjeta, Aviso, inputCls } from "@/components/ui";
 import DetalleVenta, { VentaRow } from "@/components/DetalleVenta";
@@ -137,7 +137,7 @@ function Apartados({ q: quien, salir }: { q: Quien; salir: () => void }) {
                   {["efectivo", "tarjeta_credito", "tarjeta_debito", "transferencia"].map((m) => <option key={m} value={m}>{METODOS[m]}</option>)}
                   {tcs.map((t) => <option key={t.moneda} value={`efectivo:${t.moneda}`}>Efectivo {t.moneda}</option>)}
                 </select>
-                <input className="w-32 rounded border px-2 py-2 text-right" placeholder={tc ? `${tc.simbolo} monto` : "Monto"} inputMode="decimal" value={monto} onChange={(e) => setMonto(e.target.value)} />
+                <input className="w-32 rounded border px-2 py-2 text-right" placeholder={tc ? `${tc.simbolo} monto` : "Monto"} inputMode="decimal" value={monto} onChange={(e) => setMonto(soloMonto(e.target.value))} />
               </div>
               {tc && Number(monto) > 0 && <p className="rounded bg-[#f3ece0] px-2 py-1.5 text-sm">{fmtDivisa(Number(monto), tc.simbolo)} a {fmtTc(tc.casa)} = <b>{$(aPesos(Number(monto), tc.casa))}</b> de abono. Si te da más, el cambio va en pesos.</p>}
               <TarjetaCobro metodo={metodo} terminal={term} msi={msi} onCambio={(t, m) => { setTerm(t); setMsi(m); }} />

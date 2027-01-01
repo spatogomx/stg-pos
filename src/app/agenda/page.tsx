@@ -7,6 +7,7 @@ import { hoyMX, errorTexto } from "@/lib/fmt";
 import { Btn, Tarjeta, Aviso, inputCls, inputBase, Campo } from "@/components/ui";
 import BuscarCliente, { Cliente } from "@/components/BuscarCliente";
 import { avisar } from "@/lib/avisar";
+import Cortesias, { type CortesiaPend } from "./Cortesias";
 
 type Ubic = { id: number; nombre: string; cabinas: number; tipo: string };
 type Cita = { id: number; ubicacion_id: number; cabina: number; inicio: string; duracion_min: number; cliente_id: number | null; cliente_nombre: string;
@@ -66,6 +67,8 @@ export default function Agenda() {
   const [verCanceladas, setVerCanceladas] = useState(false);
   const [cabs, setCabs] = useState<CabDia[]>([]);
   const [config, setConfig] = useState(false);
+  const [cortesia, setCortesia] = useState<CortesiaPend | null>(null);
+  const [verCort, setVerCort] = useState(0);
 
   useEffect(() => {
     (async () => {
@@ -203,9 +206,12 @@ export default function Agenda() {
           {config && ubic && <ConfigCabinas ubic={ubic} dia={dia} cabs={cabs} facialistas={facialistas} onCerrar={() => setConfig(false)}
             onCambio={async (m) => { if (m) setMsg({ t: "ok", m }); await cargar(); }} onError={(m) => setMsg({ t: "error", m })} />}
           {nueva && ubic && <NuevaCita ubic={ubic} dia={dia} slot={nueva} servicios={servicios} facialistas={facialistas} cabs={cabs}
-            onCancel={() => setNueva(null)} onOk={async (m) => { setNueva(null); setMsg({ t: "ok", m }); await cargar(); }} onError={(m) => setMsg({ t: "error", m })} />}
+            cortesia={cortesia} onCancel={() => setNueva(null)} onOk={async (m) => { setNueva(null); setCortesia(null); setVerCort((n) => n + 1); setMsg({ t: "ok", m }); await cargar(); }} onError={(m) => setMsg({ t: "error", m })} />}
           {sel && <DetalleCita cita={sel} ubic={ubic} facialistas={facialistas} esGerente={esGerenteRol(usuario?.rol || "")}
-            onCambio={async (c) => { setSel(c); await cargar(); }} onError={(m) => setMsg({ t: "error", m })} onCerrar={() => setSel(null)} />}
+            onCambio={async (c) => { setSel(c); setVerCort((n) => n + 1); await cargar(); }} onError={(m) => setMsg({ t: "error", m })} onCerrar={() => setSel(null)} />}
+          {cortesia && !nueva && <Aviso tipo="info">Toca un espacio libre para el facial de <b>{cortesia.cliente}</b>{cortesia.doble ? " (doble)" : ""}. Puedes cambiar de día arriba. <button className="underline" onClick={() => setCortesia(null)}>Cancelar</button></Aviso>}
+          {ubicId && !nueva && !sel && !config && <Cortesias ubicId={ubicId} ver={verCort} elegida={cortesia?.id ?? null} onError={(m) => setMsg({ t: "error", m })}
+            onAgendar={(c) => { setMsg(null); setCortesia(c); if (c.fecha_tentativa && c.fecha_tentativa >= hoyMX()) setDia(c.fecha_tentativa); }} />}
           {!nueva && !sel && !config && (
             <Tarjeta titulo="Citas del día">
               <ul className="divide-y divide-crema">
@@ -225,16 +231,16 @@ export default function Agenda() {
   );
 }
 
-function NuevaCita({ ubic, dia, slot, servicios, facialistas, cabs, onCancel, onOk, onError }: {
-  ubic: Ubic; dia: string; slot: { cabina: number; min: number }; servicios: string[]; facialistas: { id: string; nombre: string }[]; cabs: CabDia[];
+function NuevaCita({ cortesia, ubic, dia, slot, servicios, facialistas, cabs, onCancel, onOk, onError }: {
+  ubic: Ubic; dia: string; slot: { cabina: number; min: number }; servicios: string[]; facialistas: { id: string; nombre: string }[]; cabs: CabDia[]; cortesia: CortesiaPend | null;
   onCancel: () => void; onOk: (m: string) => void; onError: (m: string) => void }) {
-  const [cliente, setCliente] = useState<Cliente | null>(null);
+  const [cliente, setCliente] = useState<Cliente | null>(cortesia ? { id: cortesia.cliente_id, nombre: cortesia.cliente, telefono: cortesia.telefono } : null);
   const [cabina, setCabina] = useState(slot.cabina);
   const [hora, setHora] = useState(hhmm(slot.min));
   const [dur, setDur] = useState(60);
   const [servicio, setServicio] = useState("");
   const [facialista, setFacialista] = useState("");
-  const [notas, setNotas] = useState("");
+  const [notas, setNotas] = useState(cortesia ? `Cortesía de la venta ${cortesia.codigo}${cortesia.doble ? ", facial doble" : ""}` : "");
   const [guardando, setGuardando] = useState(false);
   const [vip, setVip] = useState(false);
   useEffect(() => { setCabina(slot.cabina); setHora(hhmm(slot.min)); setVip(false); }, [slot]);
@@ -251,7 +257,7 @@ function NuevaCita({ ubic, dia, slot, servicios, facialistas, cabs, onCancel, on
     const { data: nuevaCita, error } = await supabase.from("citas").insert({
       ubicacion_id: ubic.id, cabina, inicio: new Date(`${dia}T${hora}:00-06:00`).toISOString(), duracion_min: dur,
       cliente_id: cliente.id, cliente_nombre: cliente.nombre, servicio: servicio || null,
-      facialista_id: facialista || null, notas: notas || null }).select("id").single();
+      facialista_id: facialista || null, notas: notas || null, ...(cortesia && cliente.id === cortesia.cliente_id ? { cortesia_id: cortesia.id } : {}) }).select("id").single();
     setGuardando(false);
     if (error) return onError(errorTexto(error));
     if (nuevaCita) avisar("cita_nueva", nuevaCita.id);

@@ -38,10 +38,11 @@ asesor, gerente, admin (Tom, Yuval), rrhh, logistica (Gus, `asigna_mercancia`), 
 - **84 (tasas del banco solo dirección): corrida (31-dic).** Su primera versión quitó el select de tabla en `ventas` y rompió la impresión de tickets de 1:50 a 3:30 pm; se regresó.
 - **85 (costo de MasterPOS fuera de `ventas`): corrida el 1-ene-2027.** La columna `ventas.costo_mp` ya no existe; el costo vive en `ventas_costo_mp`, que la app no puede leer.
 - Antes de quitar permisos en una tabla: `pruebas/pantallas.test.mjs` revisa que todo lo que leen las pantallas siga abierto (ojo con los `select("*")`).
+- **89 (facial de cortesía): PENDIENTE de correr.** La caja guarda cuántos, doble/sencillo y fecha tentativa (`faciales_cortesia`); sale en el ticket y en la Agenda («Cortesías por agendar»). Comentarios de la venta opcionales. Correrla ANTES de publicar la pantalla.
 - **88 (apartados en el conteo): corrida y publicada el 1-ene-2027.** El apartado sigue quitando la pieza de lo vendible, pero el conteo la espera en la tienda hasta que se liquida (`piezas_apartadas`).
 - **86 (historial de sucursales cerradas): corrida el 31-dic.** Ventas viejas importadas no abren CRM ni vencimiento; `importar_historial` acepta `cli_seguro` y guarda el costo en `ventas_costo_mp`. Atizapán 1 (MasterPOS 16, mar-2023 a sep-2026) **ya está cargada** (31-dic): 1,291 ventas y 604 apartados; la sucursal quedó inactiva. También cargadas e inactivas (31-dic): Buenavista (20), Vía Vallejo (18), Satélite 2 (14) y STG Universidad (12), 5,212 registros. Salen de los `sales_export_AAAA.csv` por año, que ya traen todas las sucursales: no hace falta bajar un Sales Details por sucursal. También Tlalne 2 (22), Toreo 2 (8), Atizapán Gratiae (23), Serdán (19), Tezontle (4), Metepec (1), Parque Toreo (6) y Cosmopol (3): 14,433 registros. Con eso está todo el historial de MasterPOS 2016–2026 que traen los archivos; las cerradas entran sin productos por venta. Se puede correr antes o después de la 85.
 - **87 (índice de pagos por venta): corrida el 31-dic.** El tablero de operaciones tardaba 8 s con el historial nuevo.
-- Siguiente número libre: **89**.
+- Siguiente número libre: **90**.
 
 Resumen de las últimas:
 - 59 solo piso abre/cierra día · 60–62 vender/abonar/cancelar sin día (flag) · 63–64 `recibos_seguimiento` (admin, operaciones, call center) · 65 call center ve asesores en Clientes · 66 Tablero de Operaciones (pods, metas empresa 750k/1M/1.35M semanal, semáforo, asesores, notas).

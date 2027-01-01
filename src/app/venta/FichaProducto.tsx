@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { supabase } from "@/lib/supabase";
 import { $ } from "@/lib/fmt";
 
-type P = { id: number; sku: string; nombre: string; proveedor: string | null; precio_minimo: number; precio_lista: number; existencia: number; imagen_url: string | null; es_paquete: boolean };
+type P = { id: number; sku: string; nombre: string; proveedor: string | null; precio_minimo: number; precio_lista: number; existencia: number; imagen_url: string | null; es_paquete: boolean; es_servicio?: boolean };
 
 // Ficha del producto en Caja: foto grande, precio, modo de uso y el mínimo escondido (se ve al tocar el precio)
 export default function FichaProducto({ p, enCarrito, onAgregar, onCerrar }: { p: P; enCarrito: number; onAgregar: (cantidad: number) => void; onCerrar: () => void }) {
@@ -45,7 +45,7 @@ export default function FichaProducto({ p, enCarrito, onAgregar, onCerrar }: { p
                 {verMin ? `ref ${Math.round(p.precio_minimo).toLocaleString("es-MX")}` : "ref ···"}
               </button>
             </div>
-            <div className={`text-sm tabular-nums ${p.existencia > 0 ? "text-stone-600" : "text-[#7a2e22]"}`}>{p.existencia} pz en sucursal</div>
+            <div className={`text-sm tabular-nums ${p.existencia > 0 || p.es_servicio ? "text-stone-600" : "text-[#7a2e22]"}`}>{p.es_servicio ? "Servicio" : `${p.existencia} pz en sucursal`}</div>
           </div>
           {modo && <details className="rounded-xl border border-linea bg-marfil px-3 py-2 text-sm">
             <summary className="cursor-pointer font-medium text-carbon">Modo de uso</summary>
