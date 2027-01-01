@@ -42,7 +42,8 @@ asesor, gerente, admin (Tom, Yuval), rrhh, logistica (Gus, `asigna_mercancia`), 
 - **88 (apartados en el conteo): corrida y publicada el 1-ene-2027.** El apartado sigue quitando la pieza de lo vendible, pero el conteo la espera en la tienda hasta que se liquida (`piezas_apartadas`).
 - **86 (historial de sucursales cerradas): corrida el 31-dic.** Ventas viejas importadas no abren CRM ni vencimiento; `importar_historial` acepta `cli_seguro` y guarda el costo en `ventas_costo_mp`. Atizapán 1 (MasterPOS 16, mar-2023 a sep-2026) **ya está cargada** (31-dic): 1,291 ventas y 604 apartados; la sucursal quedó inactiva. También cargadas e inactivas (31-dic): Buenavista (20), Vía Vallejo (18), Satélite 2 (14) y STG Universidad (12), 5,212 registros. Salen de los `sales_export_AAAA.csv` por año, que ya traen todas las sucursales: no hace falta bajar un Sales Details por sucursal. También Tlalne 2 (22), Toreo 2 (8), Atizapán Gratiae (23), Serdán (19), Tezontle (4), Metepec (1), Parque Toreo (6) y Cosmopol (3): 14,433 registros. Con eso está todo el historial de MasterPOS 2016–2026 que traen los archivos; las cerradas entran sin productos por venta. Se puede correr antes o después de la 85.
 - **87 (índice de pagos por venta): corrida el 31-dic.** El tablero de operaciones tardaba 8 s con el historial nuevo.
-- Siguiente número libre: **90**.
+- 90: columna `productos.nota` (garantía, usos), visible en la ficha de la caja; ya corrida. 81 instructivos oficiales y 36 notas cargados directo en la base (20 por confirmar y 7 sin manual, en el Excel de Tom).
+- Siguiente número libre: **91**.
 
 Resumen de las últimas:
 - 59 solo piso abre/cierra día · 60–62 vender/abonar/cancelar sin día (flag) · 63–64 `recibos_seguimiento` (admin, operaciones, call center) · 65 call center ve asesores en Clientes · 66 Tablero de Operaciones (pods, metas empresa 750k/1M/1.35M semanal, semáforo, asesores, notas).

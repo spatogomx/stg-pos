@@ -11,10 +11,11 @@ export default function FichaProducto({ p, enCarrito, onAgregar, onCerrar }: { p
   const [cant, setCant] = useState(1);
   const [verMin, setVerMin] = useState(false);
   const [modo, setModo] = useState<string | null>(null);
+  const [nota, setNota] = useState<string | null>(null);
   const t = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
-    setCant(1); setVerMin(false); setModo(null);
-    supabase.from("productos").select("modo_uso").eq("id", p.id).maybeSingle().then(({ data }) => setModo((data?.modo_uso as string) || null));
+    setCant(1); setVerMin(false); setModo(null); setNota(null);
+    supabase.from("productos").select("modo_uso,nota").eq("id", p.id).maybeSingle().then(({ data }) => { setModo((data?.modo_uso as string) || null); setNota((data?.nota as string) || null); });
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onCerrar();
     window.addEventListener("keydown", esc);
     return () => { window.removeEventListener("keydown", esc); if (t.current) clearTimeout(t.current); };
@@ -47,6 +48,7 @@ export default function FichaProducto({ p, enCarrito, onAgregar, onCerrar }: { p
             </div>
             <div className={`text-sm tabular-nums ${p.existencia > 0 || p.es_servicio ? "text-stone-600" : "text-[#7a2e22]"}`}>{p.es_servicio ? "Servicio" : `${p.existencia} pz en sucursal`}</div>
           </div>
+          {nota && <p className="rounded-xl border border-linea bg-marfil px-3 py-2 text-sm text-carbon">{nota}</p>}
           {modo && <details className="rounded-xl border border-linea bg-marfil px-3 py-2 text-sm">
             <summary className="cursor-pointer font-medium text-carbon">Modo de uso</summary>
             <p className="mt-2 whitespace-pre-line text-stone-600">{modo}</p>

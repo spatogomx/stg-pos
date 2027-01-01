@@ -7,4 +7,4 @@ export async function costosProductos(): Promise<Map<number, number>> {
   return new Map((data as { id: number; costo: number }[]).map((r) => [r.id, Number(r.costo)]));
 }
 // Columnas de productos que se pueden leer sin ser administración
-export const COLS_PRODUCTO = "id,sku,nombre,proveedor,precio_minimo,precio_lista,activo,imagen_url,lleva_tester,modo_uso,es_paquete,es_servicio,categoria";
+export const COLS_PRODUCTO = "id,sku,nombre,proveedor,precio_minimo,precio_lista,activo,imagen_url,lleva_tester,modo_uso,nota,es_paquete,es_servicio,categoria";

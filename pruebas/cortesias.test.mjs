@@ -34,3 +34,10 @@ test("apartado con cortesía, cliente obligatorio y venta cancelada", async () =
   await assert.rejects(t.db.query("select * from faciales_cortesia"), /permission denied/);
   await t.como("adm"); await t.rpc("cancelar_venta", v.id, "se arrepintió"); assert.equal((await pend()).length, 0);
 });
+test("la nota del producto la lee el equipo, pero el costo sigue cerrado", async () => {
+  await t.raiz(); await t.db.query("update productos set nota='Garantía de por vida' where id=$1", [t.A]);
+  await t.como("ana"); assert.equal(await t.uno("select nota from productos where id=$1", [t.A]), "Garantía de por vida");
+  await assert.rejects(t.db.query("select costo from productos"), /permission denied/);
+  await t.db.query("update productos set nota='x' where id=$1", [t.A]).catch(() => {});
+  assert.equal(await t.uno("select nota from productos where id=$1", [t.A]), "Garantía de por vida");
+});

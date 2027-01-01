@@ -14,7 +14,7 @@ import Paquetes from "./Paquetes";
 import Metas from "./Metas";
 import Usuarios from "@/components/Usuarios";
 
-type P = { id: number; sku: string; nombre: string; proveedor: string | null; costo: number; precio_minimo: number; precio_lista: number; activo: boolean; imagen_url: string | null; lleva_tester: boolean; modo_uso?: string | null };
+type P = { id: number; sku: string; nombre: string; proveedor: string | null; costo: number; precio_minimo: number; precio_lista: number; activo: boolean; imagen_url: string | null; lleva_tester: boolean; modo_uso?: string | null; nota?: string | null };
 
 type Tab = "usuarios" | "productos" | "mercancia" | "sucursales" | "cambio" | "metas" | "base";
 const TABS: [Tab, string][] = [["usuarios", "Usuarios"], ["productos", "Productos y precios"], ["mercancia", "Mercancía por sucursal"], ["sucursales", "Sucursales y recibo"], ["cambio", "Tipo de cambio"], ["metas", "Metas"], ["base", "Base de datos"]];
@@ -154,6 +154,12 @@ function Productos() {
     setMsg(error ? error.message : `Modo de uso de ${p.nombre} guardado`);
     if (!error) setPs(ps.map((x) => (x.id === p.id ? { ...x, modo_uso: texto.trim() || null } : x)));
   };
+  const guardarNota = async (p: P, texto: string) => {
+    const nota = texto.trim() || null;
+    const { error } = await supabase.from("productos").update({ nota }).eq("id", p.id);
+    setMsg(error ? error.message : `Nota de ${p.nombre} guardada`);
+    if (!error) setPs(ps.map((x) => (x.id === p.id ? { ...x, nota } : x)));
+  };
   const guardar = async (p: P, campo: keyof P, valor: string | boolean) => {
     const v = typeof valor === "string" ? Number(valor) : valor;
     const { error } = await supabase.from("productos").update({ [campo]: v }).eq("id", p.id);
@@ -232,6 +238,8 @@ function Productos() {
               <textarea className={inputCls} rows={4} defaultValue={p.modo_uso || ""} autoFocus
                 placeholder="Cómo se usa: cuándo, cuánto, frecuencia, recomendaciones. Esto se le manda al cliente por WhatsApp después de su compra."
                 onBlur={(e) => e.target.value.trim() !== (p.modo_uso || "") && guardarUso(p, e.target.value)} />
+              <input className={`${inputCls} mt-2`} maxLength={300} defaultValue={p.nota || ""} placeholder="Nota para el equipo: garantía, usos. Se ve en la ficha de la caja; no se le manda al cliente."
+                onBlur={(e) => e.target.value.trim() !== (p.nota || "") && guardarNota(p, e.target.value)} />
             </td></tr>
           ),
         ])}</tbody>
