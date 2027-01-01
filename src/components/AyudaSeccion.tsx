@@ -29,6 +29,7 @@ const AYUDAS: Record<string, Ayuda> = {
   "/apartados": { titulo: "Apartados", puntos: [
     "Aquí están los apartados abiertos de la sucursal. Si buscas por teléfono, código o nombre, ves los de toda la empresa.",
     "Para abonar, abre el apartado, escribe el monto y la forma de pago. Cuando se liquida, el producto se entrega.",
+    "El producto apartado se queda en la tienda: ya no se puede vender a otra persona, pero sí se cuenta al abrir y al cerrar.",
     "Los que pasaron su fecha límite se marcan como vencidos: llama al cliente para que venga.",
   ] },
   "/agenda": { titulo: "Agenda de faciales", puntos: [

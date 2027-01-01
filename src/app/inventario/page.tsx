@@ -2,6 +2,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useSesion } from "@/lib/sesion";
 import { supabase } from "@/lib/supabase";
+import { piezasApartadas } from "@/lib/apartadas";
 import { errorTexto } from "@/lib/fmt";
 import Link from "next/link";
 import { Btn, Tarjeta, Aviso, inputCls, inputBase } from "@/components/ui";
@@ -19,6 +20,7 @@ export default function Inventario() {
   const [asignar, setAsignar] = useState("");
   const [filas, setFilas] = useState<Fila[]>([]);
   const [q, setQ] = useState("");
+  const [apart, setApart] = useState<Record<number, number>>({}); // siguen en la tienda, pero ya no se pueden vender
   const puedeAsignar = !!usuario?.asigna_mercancia;
   const [pendientes, setPendientes] = useState(0);
   const [msg, setMsg] = useState<{ t: "error" | "ok"; m: string } | null>(null);
@@ -39,6 +41,7 @@ export default function Inventario() {
     if (!ubicacion) return;
     const { data } = await supabase.from("inventario").select("producto_id,cantidad,productos(nombre,sku,proveedor,lleva_tester)").eq("ubicacion_id", ubicacion.id);
     setFilas(((data as unknown as Fila[]) || []).filter((f) => f.productos).sort((a, b) => a.productos.nombre.localeCompare(b.productos.nombre)));
+    setApart(await piezasApartadas(ubicacion.id));
     const { count } = await supabase.from("traspasos").select("id", { count: "exact", head: true }).eq("destino_id", ubicacion.id).eq("estatus", "en_transito");
     setPendientes(count || 0);
     const { data: cat } = await supabase.from("productos").select("id,nombre").eq("activo", true).order("nombre");
@@ -109,7 +112,7 @@ export default function Inventario() {
           <thead><tr className="text-left text-stone-500"><th>Producto</th><th>SKU</th><th>Marca</th><th className="text-right">Piezas</th></tr></thead>
           <tbody>{vista.map((f) => (<Fragment key={f.producto_id}>
             <tr className="border-t"><td className="py-1">{puedeMerma ? <button className="text-left underline decoration-linea underline-offset-2 hover:decoration-oro" title="Ver historial de movimientos" onClick={() => verHistorial(f.producto_id)}>{f.productos.nombre}</button> : f.productos.nombre}</td><td>{f.productos.sku}</td><td>{f.productos.proveedor}</td>
-              <td className={`text-right font-medium ${f.cantidad < 0 ? "text-[#7a2e22]" : ""}`}>{f.cantidad}</td>
+              <td className={`text-right font-medium ${f.cantidad < 0 ? "text-[#7a2e22]" : ""}`}>{f.cantidad}{apart[f.producto_id] ? <span className="block text-[11px] font-normal text-stone-500">+ {apart[f.producto_id]} en apartado</span> : null}</td>
               {puedeMerma && <td className="text-right"><button className="text-xs text-stone-500 underline" onClick={() => setMerma(merma?.id === f.producto_id ? null : { id: f.producto_id, n: "1", motivo: "", nota: "" })}>Merma</button></td>}
               {puedeAsignar && <td className="text-right"><button className="text-xs text-stone-400 hover:text-[#7a2e22]" onClick={() => quitarProducto(f)}>Quitar</button></td>}</tr>
             {hist?.id === f.producto_id && <tr><td colSpan={6} className="bg-marfil p-3">

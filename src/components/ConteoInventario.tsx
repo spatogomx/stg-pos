@@ -3,9 +3,10 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { inputBase } from "./ui";
 import { imprimirListaConteo } from "@/lib/impresora";
+import { piezasApartadas } from "@/lib/apartadas";
 
 export type ConteoLinea = { producto_id: number; contado: string; comentario: string };
-type Prod = { producto_id: number; cantidad: number; productos: { nombre: string; imagen_url: string | null; es_paquete: boolean; activo?: boolean; es_servicio?: boolean } };
+type Prod = { producto_id: number; cantidad: number; apartadas?: number; productos: { nombre: string; imagen_url: string | null; es_paquete: boolean; activo?: boolean; es_servicio?: boolean } };
 
 // Conteo a ciegas: el asesor no ve lo que dice el sistema. Si cuenta menos, la tarjeta se pinta de rojo y debe explicar.
 export default function ConteoInventario({ ubicacionId, onCambio }: { ubicacionId: number; onCambio: (lineas: ConteoLinea[], completo: boolean, faltantes: number) => void }) {
@@ -20,8 +21,8 @@ export default function ConteoInventario({ ubicacionId, onCambio }: { ubicacionI
 
   useEffect(() => {
     (async () => {
-      const { data } = await supabase.from("inventario").select("producto_id,cantidad,productos(nombre,imagen_url,es_paquete,activo,es_servicio)").eq("ubicacion_id", ubicacionId);
-      setProds(((data as unknown as Prod[]) || []).filter((p) => !p.productos.es_paquete && !p.productos.es_servicio && p.productos.activo !== false).sort((a, b) => a.productos.nombre.localeCompare(b.productos.nombre)));
+      const [{ data }, ap] = await Promise.all([supabase.from("inventario").select("producto_id,cantidad,productos(nombre,imagen_url,es_paquete,activo,es_servicio)").eq("ubicacion_id", ubicacionId), piezasApartadas(ubicacionId)]);
+      setProds(((data as unknown as Prod[]) || []).map((p) => ({ ...p, apartadas: ap[p.producto_id] || 0, cantidad: p.cantidad + (ap[p.producto_id] || 0) })).filter((p) => !p.productos.es_paquete && !p.productos.es_servicio && p.productos.activo !== false).sort((a, b) => a.productos.nombre.localeCompare(b.productos.nombre)));
     })();
   }, [ubicacionId]);
 
@@ -66,6 +67,7 @@ export default function ConteoInventario({ ubicacionId, onCambio }: { ubicacionI
                 {e === "falta" && <div className="absolute inset-0 rounded-lg bg-[#b3261e]/45 mix-blend-multiply" />}
               </div>
               <div className="mt-1.5 line-clamp-2 min-h-[2.5rem] text-xs font-medium leading-snug"><span className="mr-1 font-bold text-oro-oscuro">{num[p.producto_id]}.</span>{p.productos.nombre}</div>
+              {!!p.apartadas && <div className="mt-1 rounded-lg bg-crema px-2 py-1 text-[11px] font-medium text-oro-oscuro">Cuenta también {p.apartadas === 1 ? "la pieza apartada" : `las ${p.apartadas} apartadas`}</div>}
               <input className={`mt-1 w-full rounded-lg border px-2 py-1.5 text-center text-lg font-semibold ${e === "falta" ? "border-[#7a2e22]" : "border-linea"}`} inputMode="numeric" placeholder="Piezas"
                 value={c[p.producto_id]?.contado ?? ""} onChange={(ev) => poner(p.producto_id, "contado", ev.target.value.replace(/\D/g, ""))} />
               {e === "falta" && (

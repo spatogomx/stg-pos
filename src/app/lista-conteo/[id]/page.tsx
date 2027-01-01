@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { piezasApartadas } from "@/lib/apartadas";
 
 type Prod = { producto_id: number; cantidad: number; productos: { nombre: string; sku: string; es_paquete: boolean; activo?: boolean; es_servicio?: boolean } };
 
@@ -13,13 +14,14 @@ export default function ListaConteo() {
   const [suc, setSuc] = useState<{ nombre: string; lista_con_cantidades: boolean } | null>(null);
   const [error, setError] = useState("");
   useEffect(() => { (async () => {
-    const [u, i] = await Promise.all([
+    const [u, i, ap] = await Promise.all([
       supabase.from("ubicaciones").select("nombre,lista_con_cantidades").eq("id", id).single(),
       supabase.from("inventario").select("producto_id,cantidad,productos(nombre,sku,es_paquete,activo,es_servicio)").eq("ubicacion_id", id),
+      piezasApartadas(id),
     ]);
     if (u.error || i.error) return setError("No se pudo preparar la lista");
     setSuc(u.data as never);
-    setProds(((i.data as unknown as Prod[]) || []).filter((p) => !p.productos.es_paquete && !p.productos.es_servicio && p.productos.activo !== false).sort((a, b) => a.productos.nombre.localeCompare(b.productos.nombre)));
+    setProds(((i.data as unknown as Prod[]) || []).map((p) => ({ ...p, cantidad: p.cantidad + (ap[p.producto_id] || 0) })).filter((p) => !p.productos.es_paquete && !p.productos.es_servicio && p.productos.activo !== false).sort((a, b) => a.productos.nombre.localeCompare(b.productos.nombre)));
   })(); }, [id]);
   useEffect(() => { if (prods && new URLSearchParams(window.location.search).get("imprimir") === "1") setTimeout(() => window.print(), 300); }, [prods]);
 
@@ -48,7 +50,7 @@ export default function ListaConteo() {
       `}</style>
       <div className="h">SPA TO GO · CONTEO DE INVENTARIO</div>
       <div className="c">{suc.nombre} · {ahora}</div>
-      <div className="c" style={{ marginTop: 2 }}>{conCant ? "✓ si cuadra con DEBE; si no, escribe cuántas hay." : "Escribe cuántas piezas hay."} Captura en la app con el mismo número.</div>
+      <div className="c" style={{ marginTop: 2 }}>{conCant ? "✓ si cuadra con DEBE; si no, escribe cuántas hay." : "Escribe cuántas piezas hay."} Incluye lo apartado. Captura en la app con el mismo número.</div>
       <table>
         <thead><tr><th className="n">#</th><th>Producto</th>{conCant && <th className="q">DEBE</th>}<th className="b">{conCant ? "✓/HAY" : "HAY"}</th></tr></thead>
         <tbody>{prods.map((p, k) => (
